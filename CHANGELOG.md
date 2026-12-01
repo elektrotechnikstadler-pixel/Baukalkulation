@@ -37,6 +37,18 @@
 
 ---
 
+## v3.0.31 – Lexware-Übertragung: Einzelpreise mit 2 Nachkommastellen
+
+### Behoben
+- **Übertragung an Lexware Office schlug fehl**, wenn Einzelpreise mehr als zwei Nachkommastellen hatten (z. B.
+  Material mit Aufschlag). Einzelpreise werden jetzt auf 2 Stellen gerundet; die Belegsumme entspricht dem, was Lexware
+  erhält, und kann dadurch um wenige Cent von der Summe in Baukalkulation abweichen.
+- Kunden-Übertragung: Privatpersonen ohne Nachnamen erhalten einen Ersatz (Pflichtfeld bei Lexware), ungültige
+  E-Mail-Adressen werden nicht mitgesendet.
+- Keine Datenbankänderung; alte Sicherungen bleiben importierbar.
+
+---
+
 ## v3.0.30 – Lexware-Ablehnungen verständlich, Sicherheits-Härtung
 
 ### Neu
