@@ -74,6 +74,7 @@ class TerminActions
             jsonOut(['error' => 'Keine Berechtigung zum Verwalten von Terminen.'], 403);
             return;
         }
+        Auth::requirePost();
 
         $id    = $this->body['id'] ?? null;
         $titel = trim($this->body['titel'] ?? '');
@@ -128,6 +129,7 @@ class TerminActions
             jsonOut(['error' => 'Keine Berechtigung.'], 403);
             return;
         }
+        Auth::requirePost();
 
         $id = (int)($this->body['id'] ?? 0);
         if ($id <= 0) {

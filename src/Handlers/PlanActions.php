@@ -16,6 +16,7 @@ class PlanActions
     public function saveWochenplanung(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $newPlan = $this->body['plan'] ?? [];
         $username = $_SESSION['username'];
         $role     = $_SESSION['role'] ?? 'normal';
@@ -135,6 +136,11 @@ class PlanActions
         // Optionaler Personen-Filter: nur zulässig, wenn der Aufrufer alle Daten
         // sehen darf (sonst enthält der Feed ohnehin nur die eigenen Einträge).
         $reqUsers   = $this->body['users'] ?? null;
+        // M7-Ausnahme (AP-20261119-sammel-aenderungen B2c): ohne `users` bleibt der
+        // Aufruf GET-fähig (Token-Erstellung/-Abruf); mit `users` wird der Filter
+        // geschrieben und verlangt POST (Korrekturrunde 1, E-094: dieselbe
+        // Bedingung wie beim Speichern unten – `!== null`, nicht nur `is_array`).
+        if ($reqUsers !== null) Auth::requirePost();
         $filterJson = '';
         if (is_array($reqUsers)) {
             $perms   = Auth::loadPermissions($this->db);
@@ -465,6 +471,7 @@ class PlanActions
     public function saveSchnellnotiz(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $text = trim($this->body['text'] ?? '');
         if ($text === '') jsonOut(['error' => 'Notiztext fehlt.'], 400);
 
@@ -504,6 +511,7 @@ class PlanActions
     {
         Auth::requireAuth();
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $noteId = (int)($this->body['id'] ?? 0);
         $this->db->prepare("UPDATE schnellnotizen SET archiviert = 1, archiviertAm = ?, archiviertVon = ? WHERE id = ?")
                   ->execute([date('Y-m-d H:i:s'), $_SESSION['username'] ?? '', $noteId]);
@@ -525,9 +533,7 @@ class PlanActions
             jsonOut(['error' => 'Keine Berechtigung fuer diese Notiz.'], 403);
         }
         // Zustandsändernd – erst nach der Rechteprüfung per GET ablehnen (E-015).
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            jsonOut(['error' => 'Bearbeiten nur per POST.'], 405);
-        }
+        Auth::requirePost();
         if ((bool)$note['archiviert']) {
             jsonOut(['error' => 'Archivierte Notizen können nicht bearbeitet werden.'], 409);
         }
@@ -595,6 +601,8 @@ class PlanActions
     {
         Auth::requireAuth();
         Auth::requireRole('admin', 'master');
+        // L5 (AP-20261119-sammel-aenderungen B2c): bisher per GET auslösbar.
+        Auth::requirePost();
         $this->db->prepare("UPDATE schnellnotizen SET archiviert = 1, archiviertAm = ?, archiviertVon = ? WHERE archiviert = 0")
                   ->execute([date('Y-m-d H:i:s'), $_SESSION['username'] ?? '']);
         jsonOut(['ok' => true]);
@@ -604,6 +612,7 @@ class PlanActions
     {
         Auth::requireAuth();
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $noteId = (int)($this->body['id'] ?? 0);
         $this->db->prepare("DELETE FROM schnellnotizen WHERE id = ?")->execute([$noteId]);
         jsonOut(['ok' => true]);

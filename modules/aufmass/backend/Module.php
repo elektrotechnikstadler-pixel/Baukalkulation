@@ -37,10 +37,10 @@ class Module extends AbstractModule
 
             case 'list':        $this->requirePerm('canReadAufmass');  $this->listAufmasse();    break;
             case 'load':        $this->requirePerm('canReadAufmass');  $this->loadAufmass();     break;
-            case 'save':        $this->requirePerm('canWriteAufmass'); $this->saveAufmass();     break;
-            case 'delete':      $this->requirePerm('canWriteAufmass'); $this->deleteAufmass();   break;
-            case 'status':      $this->statusChange();                                            break;
-            case 'uebernehmen': $this->requirePerm('canApproveAufmass'); $this->uebernehmen();   break;
+            case 'save':        $this->requirePerm('canWriteAufmass'); Auth::requirePost(); $this->saveAufmass();     break;
+            case 'delete':      $this->requirePerm('canWriteAufmass'); Auth::requirePost(); $this->deleteAufmass();   break;
+            case 'status':      Auth::requirePost(); $this->statusChange();                                            break;
+            case 'uebernehmen': $this->requirePerm('canApproveAufmass'); Auth::requirePost(); $this->uebernehmen();   break;
 
             // ── Foto-OCR für Positionserkennung ──────────────
             case 'foto_ocr': $this->requirePerm('canReadAufmass'); $this->fotoOcr(); break;

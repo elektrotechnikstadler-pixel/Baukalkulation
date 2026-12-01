@@ -63,6 +63,7 @@ class ZeiterfassungActions
     public function save(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $username = $_SESSION['username'];
         $entries  = $this->body['entries'] ?? [];
         if (!is_array($entries)) {
@@ -1436,6 +1437,7 @@ class ZeiterfassungActions
     public function repairBooking(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $username = trim((string)($this->body['username'] ?? ''));
         $entryId  = isset($this->body['entryId']) ? (int)$this->body['entryId'] : 0;
         $aktion   = (string)($this->body['aktion'] ?? 'nachtragen');
@@ -1547,6 +1549,7 @@ class ZeiterfassungActions
     public function repairBookingsBulk(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $items = $this->body['items'] ?? null;
         if (!is_array($items)) jsonOut(['error' => 'items-Array ist erforderlich.'], 400);
 
@@ -1801,6 +1804,7 @@ class ZeiterfassungActions
     public function setSollstunden(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $target      = trim($this->body['username'] ?? '');
         $sollstunden = (float)($this->body['sollstunden'] ?? 0);
         if (strtolower($target) === 'systemadmin') jsonOut(['error' => 'Eigenschaften von Systemadmin nicht änderbar.'], 403);
@@ -1827,6 +1831,7 @@ class ZeiterfassungActions
     public function setSollstundenTag(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $target = trim($this->body['username'] ?? '');
         $fields = [];
         $params = [];
@@ -1872,6 +1877,7 @@ class ZeiterfassungActions
     public function setSollTageWoche(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $target = trim($this->body['username'] ?? '');
         $val    = (float)($this->body['sollTageWoche'] ?? 5);
         if ($val < 1) $val = 1;
@@ -1887,6 +1893,7 @@ class ZeiterfassungActions
     public function setUrlaubstage(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $target     = trim($this->body['username'] ?? '');
         $year       = (int)($this->body['year'] ?? date('Y'));
         $urlaubstage = Sollzeit::urlaubstageNormalisieren($this->body['urlaubstage'] ?? 30);
@@ -1938,6 +1945,7 @@ class ZeiterfassungActions
         // Wirkt auf die Projektbuchungen aller Mitarbeiter – wie der Knopf in
         // „Allgemein“ nur für Administratoren.
         Auth::requireRole('admin');
+        Auth::requirePost();
         $settings = Auth::loadSettings($this->db);
         if (empty($settings['auto_import_stunden'])) jsonOut(['error' => 'Auto-Import ist deaktiviert.'], 400);
 
@@ -1997,6 +2005,7 @@ class ZeiterfassungActions
         if (!Auth::canDo($this->db, 'canSeeStundenauswertung')) {
             jsonOut(['error' => 'Keine Berechtigung.'], 403);
         }
+        Auth::requirePost();
         $target   = trim($this->body['username'] ?? '');
         $betrag   = (float)($this->body['betrag'] ?? 0);
         $kommentar = trim($this->body['kommentar'] ?? '');
@@ -2018,6 +2027,7 @@ class ZeiterfassungActions
         if (!Auth::canDo($this->db, 'canSeeStundenauswertung')) {
             jsonOut(['error' => 'Keine Berechtigung.'], 403);
         }
+        Auth::requirePost();
         $target  = trim($this->body['username'] ?? '');
         $entryId = (int)($this->body['entryId'] ?? 0);
         if (!$target || !$entryId) jsonOut(['error' => 'Ungültige Parameter.'], 400);
@@ -2115,6 +2125,7 @@ class ZeiterfassungActions
         if (!Auth::canDo($this->db, 'canSeeStundenauswertung')) {
             jsonOut(['error' => 'Keine Berechtigung.'], 403);
         }
+        Auth::requirePost();
         $target      = trim($this->body['username'] ?? '');
         $datum       = trim($this->body['datum']    ?? '');
         $datumBis    = trim($this->body['datumBis'] ?? '');
@@ -2240,6 +2251,7 @@ class ZeiterfassungActions
         if (!Auth::canDo($this->db, 'canSeeStundenauswertung')) {
             jsonOut(['error' => 'Keine Berechtigung.'], 403);
         }
+        Auth::requirePost();
         $target  = trim($this->body['username'] ?? '');
         $entryId = (int)($this->body['entryId'] ?? 0);
         if (!$target || !$entryId) jsonOut(['error' => 'Ungültige Parameter.'], 400);
@@ -2408,6 +2420,7 @@ class ZeiterfassungActions
         if (!Auth::canDo($this->db, 'canSeeWochenpruefung')) {
             jsonOut(['error' => 'Keine Berechtigung.'], 403);
         }
+        Auth::requirePost();
 
         $username  = trim($this->body['username'] ?? '');
         $kw        = trim($this->body['kw'] ?? '');
@@ -2531,6 +2544,7 @@ class ZeiterfassungActions
         if (!Auth::canDo($this->db, 'canSeeWochenpruefung')) {
             jsonOut(['error' => 'Keine Berechtigung.'], 403);
         }
+        Auth::requirePost();
 
         $username  = trim($this->body['username'] ?? '');
         $datum     = trim($this->body['datum'] ?? '');

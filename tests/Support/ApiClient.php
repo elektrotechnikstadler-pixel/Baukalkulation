@@ -17,6 +17,18 @@ final class ApiClient
         return $this->request('GET', $action, $query);
     }
 
+    /**
+     * GET mit JSON-Body (Korrekturrunde 1, E-094): einige Aktionen lesen Parameter
+     * ausschließlich aus dem Request-Body, nicht aus der Query – zum Nachweis, dass
+     * ein body-adressiertes GET trotzdem `Auth::requirePost()` auslöst.
+     */
+    public function getRaw(string $action, array $body = [], array $query = []): ApiResponse
+    {
+        return $this->request('GET', $action, $query, [
+            CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE),
+        ], ['Content-Type: application/json']);
+    }
+
     /** @param list<string> $headers zusätzliche Kopfzeilen, z. B. `Origin: …` */
     public function post(string $action, array $body = [], array $query = [], array $headers = []): ApiResponse
     {

@@ -9566,7 +9566,7 @@ async function repairArchivProjekte() {
     );
     if (!ok) return;
     // 2) Ausführen
-    const r = await fetch('api.php?action=repair_archiv_projekte&confirm=1').then(r => r.json());
+    const r = await fetch('api.php?action=repair_archiv_projekte&confirm=1', { method: 'POST' }).then(r => r.json());
     if (!r.ok) { alert(r.error || 'Reparatur fehlgeschlagen.'); return; }
     showNotification(
       `Reparatur fertig: ${r.wiederhergestellt||0} aus Archiv, ${r.platzhalterAngelegt||0} Platzhalter, ` +
@@ -9593,7 +9593,7 @@ async function clearArchive() {
     );
     if (!ok) return;
     // 2) Ausführen
-    const r = await fetch('api.php?action=clear_archive&confirm=1').then(r => r.json());
+    const r = await fetch('api.php?action=clear_archive&confirm=1', { method: 'POST' }).then(r => r.json());
     if (!r.ok) { alert(r.error || 'Archiv leeren fehlgeschlagen.'); return; }
     showNotification(
       `Archiv geleert: ${r.dateienGeloescht||0} Dateien entfernt, ` +

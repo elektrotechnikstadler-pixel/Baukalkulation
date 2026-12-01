@@ -90,6 +90,7 @@ class DashboardActions
             jsonOut(['error' => 'Keine Berechtigung zum Schreiben von Dashboard-Einträgen.'], 403);
             return;
         }
+        Auth::requirePost();
 
         $id           = isset($this->body['id']) ? (int)$this->body['id'] : null;
         $typ          = in_array($this->body['typ'] ?? '', ['aufgabe','notiz','erinnerung'], true)
@@ -167,6 +168,7 @@ class DashboardActions
             jsonOut(['error' => 'Keine Berechtigung.'], 403);
             return;
         }
+        Auth::requirePost();
 
         $id = (int)($this->body['id'] ?? 0);
         if (!$id) {
@@ -204,6 +206,7 @@ class DashboardActions
             jsonOut(['error' => 'Keine Berechtigung.'], 403);
             return;
         }
+        Auth::requirePost();
 
         $id     = (int)($this->body['id'] ?? 0);
         $status = in_array($this->body['status'] ?? '', ['offen','erledigt'], true)
@@ -244,6 +247,7 @@ class DashboardActions
             jsonOut(['error' => 'Keine Berechtigung.'], 403);
             return;
         }
+        Auth::requirePost();
 
         $items = $this->body['items'] ?? [];
         if (!is_array($items)) {

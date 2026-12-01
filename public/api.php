@@ -206,6 +206,24 @@ if ($action === 'list_modules') {
     if (!$moduleLoader) jsonOut(['ok' => true, 'modules' => []]);
     jsonOut(['ok' => true, 'modules' => $moduleLoader->listForFrontend()]);
 }
+// ── Erzwungener Passwort-Wechsel beim ersten Login ──
+// Wenn der angemeldete User mustChangePassword=1 hat, sind nur
+// wenige Aktionen erlaubt, bis das Passwort geändert wurde.
+// Muss VOR dem action=module-Zweig greifen (E-075, 2. Auftreten: der
+// ModuleLoader-Dispatch hat eigenen exit und erreichte sonst nie den
+// $routes-Dispatch weiter unten, in dem diese Sperre früher allein stand).
+$allowedDuringPwChange = ['check', 'logout', 'change_password', 'features'];
+if (!empty($_SESSION['authenticated']) && !in_array($action, $allowedDuringPwChange, true)) {
+    $stmt = $db->prepare("SELECT mustChangePassword FROM users WHERE username = ?");
+    $stmt->execute([$_SESSION['username'] ?? '']);
+    $mustChange = (int)$stmt->fetchColumn() === 1;
+    // Offenes Statement blockiert sonst WAL-Checkpoint/VACUUM im Handler.
+    unset($stmt);
+    if ($mustChange) {
+        jsonOut(['error' => 'Bitte zuerst das Passwort ändern.', 'mustChangePassword' => true], 403);
+    }
+}
+
 if ($action === 'module') {
     if (!$moduleLoader) jsonOut(['error' => 'Modul-System nicht verfügbar.'], 500);
     $modName = $_GET['module'] ?? ($body['module'] ?? '');
@@ -443,21 +461,6 @@ $routes = [
 
 // ── Dispatch ─────────────────────────────────────────────────
 if (isset($routes[$action])) {
-    // ── Erzwungener Passwort-Wechsel beim ersten Login ──
-    // Wenn der angemeldete User mustChangePassword=1 hat, sind nur
-    // wenige Aktionen erlaubt, bis das Passwort geändert wurde.
-    $allowedDuringPwChange = ['check', 'logout', 'change_password', 'features'];
-    if (!empty($_SESSION['authenticated']) && !in_array($action, $allowedDuringPwChange, true)) {
-        $stmt = $db->prepare("SELECT mustChangePassword FROM users WHERE username = ?");
-        $stmt->execute([$_SESSION['username'] ?? '']);
-        $mustChange = (int)$stmt->fetchColumn() === 1;
-        // Offenes Statement blockiert sonst WAL-Checkpoint/VACUUM im Handler.
-        unset($stmt);
-        if ($mustChange) {
-            jsonOut(['error' => 'Bitte zuerst das Passwort ändern.', 'mustChangePassword' => true], 403);
-        }
-    }
-
     [$class, $method] = $routes[$action];
     // Klasse stammt aus der festen Routing-Tabelle, nie direkt aus der Anfrage.
     (new $class($db, $body))->$method(); // nosemgrep: php.lang.security.injection.tainted-object-instantiation.tainted-object-instantiation

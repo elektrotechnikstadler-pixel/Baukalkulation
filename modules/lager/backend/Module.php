@@ -36,16 +36,16 @@ class Module extends AbstractModule
 
             // ── Lagerorte ──────────────────────────────────
             case 'orte_list':   $this->requirePerm('canReadLager');       $this->orteList();   break;
-            case 'ort_save':    $this->requirePerm('canManageLagerorte'); $this->ortSave();    break;
-            case 'ort_delete':  $this->requirePerm('canManageLagerorte'); $this->ortDelete();  break;
+            case 'ort_save':    $this->requirePerm('canManageLagerorte'); Auth::requirePost(); $this->ortSave();    break;
+            case 'ort_delete':  $this->requirePerm('canManageLagerorte'); Auth::requirePost(); $this->ortDelete();  break;
 
             // ── Artikel ────────────────────────────────────
             case 'artikel_list':   $this->requirePerm('canReadLager');  $this->artikelList();   break;
-            case 'artikel_save':   $this->requirePerm('canWriteLager'); $this->artikelSave();   break;
-            case 'artikel_delete': $this->requirePerm('canWriteLager'); $this->artikelDelete(); break;
+            case 'artikel_save':   $this->requirePerm('canWriteLager'); Auth::requirePost(); $this->artikelSave();   break;
+            case 'artikel_delete': $this->requirePerm('canWriteLager'); Auth::requirePost(); $this->artikelDelete(); break;
 
             // ── Bestandsbuchung ────────────────────────────
-            case 'buchung': $this->requirePerm('canWriteLager'); $this->buchung(); break;
+            case 'buchung': $this->requirePerm('canWriteLager'); Auth::requirePost(); $this->buchung(); break;
 
             // ── Match Offenes Material ─────────────────────
             case 'match_offenes_material': $this->requirePerm('canReadLager'); $this->matchOffenesMaterial(); break;

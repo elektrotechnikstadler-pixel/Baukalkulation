@@ -37,6 +37,7 @@ class CrudActions
     {
         Auth::requireAuth();
         if (!Auth::canDo($this->db, 'canWriteKunden')) jsonOut(['error' => 'Keine Berechtigung.'], 403);
+        Auth::requirePost();
 
         $kunde = $this->body;
         if (empty(trim($kunde['nachname'] ?? '')) && empty(trim($kunde['firma'] ?? ''))) {
@@ -148,6 +149,7 @@ class CrudActions
     {
         Auth::requireAuth();
         if (!Auth::canDo($this->db, 'canWriteKunden')) jsonOut(['error' => 'Keine Berechtigung.'], 403);
+        Auth::requirePost();
         $delId = (int)($this->body['id'] ?? 0);
         if ($delId <= 0) jsonOut(['error' => 'Ungültige ID.'], 400);
         $cnt = $this->db->prepare("DELETE FROM kunden WHERE id = ?");
@@ -214,6 +216,7 @@ class CrudActions
     public function dsgvoDeleteKunde(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $id = (int)($this->body['id'] ?? 0);
         if ($id <= 0) jsonOut(['error' => 'Ungültige ID.'], 400);
 
@@ -279,6 +282,7 @@ class CrudActions
     public function addDienstleister(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $firma = trim($this->body['firma'] ?? '');
         if ($firma === '') jsonOut(['error' => 'Firmenname ist erforderlich.'], 400);
         $this->db->prepare("INSERT INTO dienstleister (firma, kontakt, telefon, email, notizen) VALUES (?,?,?,?,?)")
@@ -292,6 +296,7 @@ class CrudActions
     public function editDienstleister(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $dlId = (int)($this->body['id'] ?? 0);
         if ($dlId <= 0) jsonOut(['error' => 'Ungültige ID.'], 400);
         $sets = []; $params = [];
@@ -309,6 +314,7 @@ class CrudActions
     public function deleteDienstleister(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $dlId = (int)($this->body['id'] ?? 0);
         if ($dlId <= 0) jsonOut(['error' => 'Ungültige ID.'], 400);
         $cnt = $this->db->prepare("DELETE FROM dienstleister WHERE id = ?");
@@ -381,6 +387,7 @@ class CrudActions
     public function saveRechnung(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $rechnung = $this->body['rechnung'] ?? [];
         if (empty($rechnung['typ']) || !in_array($rechnung['typ'], ['rechnung', 'angebot'])) {
             jsonOut(['error' => 'Ungültiger Typ.'], 400);
@@ -510,6 +517,7 @@ class CrudActions
         if (RechnungsModus::inLexware(Auth::loadSettings($this->db))) {
             jsonOut(['error' => RechnungsModus::MELDUNG_DEAKTIVIERT], 403);
         }
+        Auth::requirePost();
         $delId = $this->body['id'] ?? '';
         $existing = Database::fetchOne($this->db, "SELECT typ, baustelleId FROM rechnungen WHERE id = ?", [$delId]);
         if (!$existing) jsonOut(['error' => 'Nicht gefunden.'], 404);

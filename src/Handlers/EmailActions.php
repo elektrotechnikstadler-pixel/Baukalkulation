@@ -65,6 +65,7 @@ class EmailActions
         if (!Auth::canDo($this->db, 'canReadVde0100')) {
             \jsonOut(['error' => 'Keine Berechtigung für VDE 0100.'], 403);
         }
+        Auth::requirePost();
         [$to, $subject] = $this->_params();
         $protokollId = (int)($this->body['protokollId'] ?? 0);
         if ($protokollId <= 0) \jsonOut(['error' => 'protokollId fehlt.'], 400);
@@ -129,6 +130,7 @@ class EmailActions
         if (!Auth::canDo($this->db, 'canManageRechnungen') && !Auth::canDo($this->db, 'canSeeRechnungen')) {
             \jsonOut(['error' => 'Keine Berechtigung für Rechnungen.'], 403);
         }
+        Auth::requirePost();
         [$to, $subject] = $this->_params();
         $rechnungId = (int)($this->body['rechnungId'] ?? 0);
         if ($rechnungId <= 0) \jsonOut(['error' => 'rechnungId fehlt.'], 400);
@@ -206,6 +208,7 @@ class EmailActions
         if (!Auth::canDo($this->db, 'canManageAngebote') && !Auth::canDo($this->db, 'canSeeAngebote')) {
             \jsonOut(['error' => 'Keine Berechtigung für Angebote.'], 403);
         }
+        Auth::requirePost();
         [$to, $subject] = $this->_params();
         // Der Client sendet `angebotId`; `rechnungId` bleibt für ältere Aufrufer gültig.
         $rechnungId = (int)($this->body['angebotId'] ?? $this->body['rechnungId'] ?? 0);
@@ -270,6 +273,7 @@ class EmailActions
             \jsonOut(['error' => 'Keine Berechtigung für DIN EN 1090.'], 403);
         }
         require_feature('din1090', 'DIN EN 1090');
+        Auth::requirePost();
         [$to, $subject] = $this->_params();
         $pdfBase64 = trim($this->body['pdf_base64'] ?? '');
         if (!$pdfBase64) \jsonOut(['error' => 'pdf_base64 fehlt.'], 400);
@@ -302,6 +306,7 @@ class EmailActions
     public function testSmtp(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $cfg = $this->_cfg();
         $to  = $this->body['to'] ?? $cfg['firma_email'];
         if (!$to || !filter_var($to, FILTER_VALIDATE_EMAIL)) {

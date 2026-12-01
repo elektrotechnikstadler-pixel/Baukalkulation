@@ -94,6 +94,7 @@ class AuthActions
     /** setup – Erstbenutzer anlegen */
     public function setup(): void
     {
+        Auth::requirePost();
         $cnt = (int)$this->db->query("SELECT COUNT(*) FROM users")->fetchColumn();
         if ($cnt > 0) jsonOut(['error' => 'Setup bereits abgeschlossen. Loggen Sie sich ein.'], 403);
 
@@ -121,6 +122,7 @@ class AuthActions
     /** login */
     public function login(): void
     {
+        Auth::requirePost();
         $username = trim($this->body['username'] ?? '');
         $password = $this->body['password'] ?? '';
 
@@ -207,6 +209,7 @@ class AuthActions
     public function changePassword(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $oldPw = $this->body['old'] ?? '';
         $newPw = $this->body['new'] ?? '';
         if (mb_strlen($newPw) < 6) jsonOut(['error' => 'Neues Passwort mindestens 6 Zeichen.'], 400);

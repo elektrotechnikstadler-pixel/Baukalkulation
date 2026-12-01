@@ -76,9 +76,7 @@ final class SystemJobActions
     public function einstellungenSpeichern(): void
     {
         Auth::requireRole('admin');
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            jsonOut(['error' => 'Speichern nur per POST.'], 405);
-        }
+        Auth::requirePost();
         $hatSicherung = array_key_exists('sicherung', $this->body);
         $hatUeberwachung = array_key_exists('ueberwachung', $this->body);
         $hatNas = array_key_exists('nas', $this->body);
@@ -201,9 +199,7 @@ final class SystemJobActions
     public function testmail(): void
     {
         Auth::requireRole('admin');
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            jsonOut(['error' => 'Testmail nur per POST.'], 405);
-        }
+        Auth::requirePost();
 
         $stampPfad = rtrim(DATA_DIR, '/\\') . '/run/ueberwachung_testmail.stamp';
         $runDir = dirname($stampPfad);
@@ -271,9 +267,7 @@ final class SystemJobActions
     public function nasVerbindungTesten(): void
     {
         Auth::requireRole('admin');
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            jsonOut(['error' => 'Verbindungstest nur per POST.'], 405);
-        }
+        Auth::requirePost();
 
         $stampPfad = rtrim(DATA_DIR, '/\\') . '/run/nas_verbindungstest.stamp';
         $runDir = dirname($stampPfad);
@@ -319,9 +313,7 @@ final class SystemJobActions
     public function secretKeyAnzeigen(): void
     {
         Auth::requireRole('admin');
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            jsonOut(['error' => 'Nur per POST.'], 405);
-        }
+        Auth::requirePost();
         header('Cache-Control: no-store');
 
         $username = (string)($_SESSION['username'] ?? '');
@@ -445,9 +437,7 @@ final class SystemJobActions
     public function auftragAnfordern(): void
     {
         Auth::requireRole('admin');
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            jsonOut(['error' => 'Anfordern nur per POST.'], 405);
-        }
+        Auth::requirePost();
         $job = (string)($this->body['job'] ?? '');
         if (!in_array($job, self::ANFORDERBARE_JOBS, true)) {
             jsonOut(['error' => 'Unbekannter Job.'], 400);

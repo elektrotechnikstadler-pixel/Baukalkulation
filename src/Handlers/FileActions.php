@@ -194,6 +194,7 @@ class FileActions
     public function uploadFile(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $baustelleId = (int)($_POST['baustelleId'] ?? 0);
         if (!$baustelleId) jsonOut(['error' => 'Keine Baustellen-ID.'], 400);
         // H5 (v1.8.0): Sichtbarkeitsprüfung – Master darf nur Dateien zu
@@ -253,6 +254,7 @@ class FileActions
     public function saveGeneratedFile(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $baustelleId = (int)($this->body['baustelleId'] ?? 0);
         $category    = trim($this->body['category'] ?? 'Dateien');
         $fileName    = basename($this->body['fileName'] ?? '');
@@ -376,6 +378,7 @@ class FileActions
     public function moveFile(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $baustelleId = (int)($this->body['baustelleId'] ?? 0);
         $fileName    = basename($this->body['fileName'] ?? '');
         $fromCat     = trim($this->body['fromCategory'] ?? '');
@@ -497,6 +500,7 @@ class FileActions
     public function deleteFile(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $baustelleId = (int)($this->body['baustelleId'] ?? 0);
         $fileName    = basename($this->body['fileName'] ?? '');
         $category    = trim($this->body['category'] ?? '');
@@ -536,6 +540,7 @@ class FileActions
     public function renameFile(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $baustelleId = (int)($this->body['baustelleId'] ?? 0);
         $fileName    = basename($this->body['fileName'] ?? '');
         $alias       = trim($this->body['alias'] ?? '');
@@ -591,6 +596,7 @@ class FileActions
     public function saveTagesbuchExport(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $baustelleId = (int)($_GET['baustelleId'] ?? 0);
         $htmlContent = $this->body['html'] ?? '';
         if (!$baustelleId || !$htmlContent) jsonOut(['error' => 'Fehlende Parameter.'], 400);
@@ -610,6 +616,7 @@ class FileActions
     public function saveWeeklyExport(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $fileContent = $this->body['content'] ?? '';
         $fileName    = basename($this->body['fileName'] ?? ('Export_' . date('Y-m-d') . '.xlsx'));
         $fileName    = preg_replace('/[^a-zA-Z0-9äöüÄÖÜß_\-. ]/u', '_', $fileName);
@@ -624,6 +631,7 @@ class FileActions
     public function saveTagesbericht(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $baustelleId = (int)($this->body['baustelleId'] ?? 0);
         $datumVon    = trim($this->body['datumVon'] ?? $this->body['datum'] ?? date('Y-m-d'));
         $datumBis    = trim($this->body['datumBis'] ?? $datumVon);

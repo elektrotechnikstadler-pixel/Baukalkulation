@@ -42,6 +42,7 @@ class DataActions
     public function save(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $data = $this->body['data'] ?? null;
         if ($data === null) jsonOut(['error' => 'Keine Daten übermittelt.'], 400);
         if (!is_array($data)) jsonOut(['error' => 'Ungültiges Datenformat.'], 400);
@@ -323,9 +324,7 @@ class DataActions
     {
         Auth::requireRole('admin', 'master');
         // Zustandsändernd – nicht per GET-Link auslösbar (CSRF).
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            jsonOut(['error' => 'Wiederherstellen nur per POST.'], 405);
-        }
+        Auth::requirePost();
         $date = preg_replace('/[^0-9\-_a-zA-Z]/', '', $_GET['date'] ?? '');
         try {
             if ($date !== '' && is_file(BACKUP_DIR . $date . '/' . BackupArchive::FILE_JSON)) {
@@ -352,6 +351,7 @@ class DataActions
     public function projectHeartbeat(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $baustelleId = isset($this->body['baustelleId']) ? (int)$this->body['baustelleId'] : 0;
         $username = (string)($_SESSION['username'] ?? '');
         if (!$username) { \jsonOut(['ok' => true]); return; }
@@ -401,6 +401,8 @@ class DataActions
     public function backupCreate(): void
     {
         Auth::requireRole('admin', 'master');
+        // L5 (AP-20261119-sammel-aenderungen B2c): bisher per GET auslösbar.
+        Auth::requirePost();
         $dirName = self::backupDirName(trim($this->body['name'] ?? ''));
 
         // Verifiziertes Schreiben: Schlägt ein Schritt fehl, wird die unvollständige
@@ -502,6 +504,7 @@ class DataActions
     public function backupUpload(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $this->_runRestore($this->_openUploadedArchive(), Importer::MODE_MERGE, 'upload', 'backup_restore_upload', 'Upload');
     }
 
@@ -518,6 +521,7 @@ class DataActions
     public function backupUploadReplace(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $this->_runRestore($this->_openUploadedArchive(), Importer::MODE_REPLACE, 'replace', 'backup_replace_upload', 'Upload');
     }
 

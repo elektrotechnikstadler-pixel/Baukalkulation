@@ -20,6 +20,7 @@ class BaustelleActions
     public function archive(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
 
         // Eingabe normalisieren -> immer Liste $items
         $items = $this->body['items'] ?? null;
@@ -224,6 +225,7 @@ class BaustelleActions
     public function uploadArchiveJson(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $uploaded = $_FILES['archive'] ?? null;
         if (!$uploaded || ($uploaded['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             jsonOut(['error' => 'Keine gültige Datei hochgeladen.'], 400);
@@ -252,6 +254,7 @@ class BaustelleActions
     public function uploadArchiveAll(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $uploaded = $_FILES['archive'] ?? null;
         if (!$uploaded || ($uploaded['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             jsonOut(['error' => 'Kein gültiges ZIP hochgeladen.'], 400);
@@ -323,6 +326,7 @@ class BaustelleActions
     public function reimport(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $fileBase = preg_replace('/[^a-zA-Z0-9äöüÄÖÜß_\-]/u', '', $this->body['file'] ?? '');
         $jsonPath = ARCHIVE_DIR . $fileBase . '.json';
         if (!$fileBase || !file_exists($jsonPath)) jsonOut(['error' => 'Archiv-Datei nicht gefunden.'], 404);
@@ -446,6 +450,7 @@ class BaustelleActions
     public function deleteArchive(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $fileBase = preg_replace('/[^a-zA-Z0-9äöüÄÖÜß_\-]/u', '', $this->body['file'] ?? '');
         if (!$fileBase) jsonOut(['error' => 'Kein Dateiname.'], 400);
         $jsonPath = ARCHIVE_DIR . $fileBase . '.json';
@@ -493,6 +498,9 @@ class BaustelleActions
     {
         Auth::requireRole('admin');
         $confirm = !empty($_GET['confirm']) || !empty($this->body['confirm']);
+        // M6 (AP-20261119-sammel-aenderungen): Vorschau (ohne confirm) bleibt per GET
+        // möglich, das destruktive Ausführen (confirm=1) nur noch per POST (L5).
+        if ($confirm) Auth::requirePost();
         $files   = glob(ARCHIVE_DIR . '*.json') ?: [];
 
         // Referenzierte Baustellen (durch Stunden genutzt) dürfen ihre Zeile behalten.
@@ -569,6 +577,9 @@ class BaustelleActions
     {
         Auth::requireRole('admin', 'master');
         $confirm = !empty($_GET['confirm']) || !empty($this->body['confirm']);
+        // M6 (AP-20261119-sammel-aenderungen): Vorschau (ohne confirm) bleibt per GET
+        // möglich, das destruktive Ausführen (confirm=1) nur noch per POST (L5).
+        if ($confirm) Auth::requirePost();
 
         // Je Projekt-ID gewinnt das jüngste Archiv (ein Projekt kann mehrfach
         // archiviert und reimportiert worden sein).
@@ -821,6 +832,7 @@ class BaustelleActions
     {
         Auth::requireAuth();
         if (!Auth::canDo($this->db, 'canSeeAuswertung')) jsonOut(['error' => 'Keine Berechtigung.'], 403);
+        Auth::requirePost();
         $baustelleId = (int)($this->body['baustelleId'] ?? 0);
         $include     = (bool)($this->body['include'] ?? true);
         if (!$baustelleId) jsonOut(['error' => 'Keine Baustellen-ID.'], 400);
@@ -852,6 +864,7 @@ class BaustelleActions
                 jsonOut(['error' => 'Keine Berechtigung für diese Aktion.'], 403);
             }
         }
+        Auth::requirePost();
         $baustelleId = (int)($this->body['baustelleId'] ?? 0);
         $materialIds = $this->body['materialIds'] ?? [];
         if (!$baustelleId || empty($materialIds)) jsonOut(['error' => 'Fehlende Parameter.'], 400);
@@ -888,6 +901,7 @@ class BaustelleActions
     public function archiveOffenesMaterial(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $excelBase64 = $this->body['excelBase64'] ?? '';
         if (!$excelBase64) jsonOut(['error' => 'Keine Excel-Daten.'], 400);
 
@@ -914,6 +928,7 @@ class BaustelleActions
     public function saveSubSortOrder(): void
     {
         Auth::requireRole('admin', 'master', 'normal');
+        Auth::requirePost();
         $parentId = (int)($this->body['parentId'] ?? 0);
         $order    = $this->body['order'] ?? [];
         if (!$parentId || !is_array($order) || empty($order)) {
@@ -963,6 +978,7 @@ class BaustelleActions
     public function movePosition(): void
     {
         Auth::requireRole('admin', 'master', 'normal');
+        Auth::requirePost();
 
         $zeitEntryId     = (int)($this->body['zeitEntryId'] ?? 0);
         $zeitUser        = trim((string)($this->body['zeitUser'] ?? ''));

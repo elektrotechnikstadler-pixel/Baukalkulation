@@ -11,6 +11,7 @@ class UserActions
     public function addUser(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $username = trim($this->body['username'] ?? '');
         $password = $this->body['password'] ?? '';
         $role     = $this->body['role'] ?? 'normal';
@@ -60,6 +61,7 @@ class UserActions
     public function deleteUser(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $del = trim($this->body['username'] ?? '');
         if ($del === $_SESSION['username']) jsonOut(['error' => 'Sie können sich nicht selbst löschen.'], 400);
         if (strtolower($del) === 'systemadmin') jsonOut(['error' => 'Systemadmin kann nicht gelöscht werden.'], 403);
@@ -118,6 +120,7 @@ class UserActions
     public function unlockUser(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $target = trim($this->body['username'] ?? '');
         if (!$target) jsonOut(['error' => 'Benutzername fehlt.'], 400);
         $stmt = $this->db->prepare("UPDATE users SET isLocked = 0, failedLoginAttempts = 0 WHERE username = ?");
@@ -158,6 +161,7 @@ class UserActions
     public function setRole(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $target  = trim($this->body['username'] ?? '');
         $newRole = $this->body['role'] ?? 'normal';
         if (!in_array($newRole, ['admin','master','normal'])) jsonOut(['error' => 'Ungültige Rolle.'], 400);
@@ -171,6 +175,7 @@ class UserActions
     public function setKuerzel(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $target = trim($this->body['username'] ?? '');
         if (strtolower($target) === 'systemadmin') jsonOut(['error' => 'Eigenschaften von Systemadmin nicht änderbar.'], 403);
         $kz = mb_strtoupper(mb_substr(trim($this->body['kuerzel'] ?? ''), 0, 2));
@@ -204,6 +209,7 @@ class UserActions
     public function setPersonalnummer(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $target = trim($this->body['username'] ?? '');
         if (strtolower($target) === 'systemadmin') jsonOut(['error' => 'Eigenschaften von Systemadmin nicht änderbar.'], 403);
         $pn = trim((string)($this->body['personalnummer'] ?? ''));
@@ -216,6 +222,7 @@ class UserActions
     public function setVisibility(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $target  = trim($this->body['username'] ?? '');
         if (strtolower($target) === 'systemadmin') jsonOut(['error' => 'Eigenschaften von Systemadmin nicht änderbar.'], 403);
         $visible = $this->body['visibleBaustellen'] ?? 'all';
@@ -230,6 +237,7 @@ class UserActions
     public function setShowInZeitverwaltung(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $target = trim($this->body['username'] ?? '');
         if (strtolower($target) === 'systemadmin') jsonOut(['error' => 'Eigenschaften von Systemadmin nicht änderbar.'], 403);
         $show = (int)(bool)($this->body['show'] ?? true);
@@ -242,6 +250,7 @@ class UserActions
     public function setShowInWochenplanung(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $target = trim($this->body['username'] ?? '');
         if (strtolower($target) === 'systemadmin') jsonOut(['error' => 'Eigenschaften von Systemadmin nicht änderbar.'], 403);
         $show = (int)(bool)($this->body['show'] ?? true);
@@ -254,6 +263,7 @@ class UserActions
     public function adminResetPassword(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $target = trim($this->body['username'] ?? '');
         $newPw  = $this->body['password'] ?? '';
         if (mb_strlen($newPw) < 6) jsonOut(['error' => 'Neues Passwort mindestens 6 Zeichen.'], 400);
@@ -268,6 +278,7 @@ class UserActions
     public function setSubunternehmer(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $target = trim($this->body['username'] ?? '');
         if (strtolower($target) === 'systemadmin') jsonOut(['error' => 'Eigenschaften von Systemadmin nicht änderbar.'], 403);
         $isSub = (int)(bool)($this->body['isSubunternehmer'] ?? false);
@@ -282,6 +293,7 @@ class UserActions
     public function setStundenKategorie(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $target    = trim($this->body['username'] ?? '');
         $kategorie = trim($this->body['stundenKategorie'] ?? '');
         $cnt = $this->db->prepare("UPDATE users SET stundenKategorie = ? WHERE username = ?");
@@ -294,6 +306,7 @@ class UserActions
     public function setTheme(): void
     {
         Auth::requireAuth();
+        Auth::requirePost();
         $theme = in_array($this->body['theme'] ?? '', ['light', 'dark'], true)
             ? $this->body['theme']
             : 'light';
@@ -340,6 +353,7 @@ class UserActions
     public function saveUserProfile(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $target = trim($this->body['username'] ?? '');
         if (!$target) jsonOut(['error' => 'Username fehlt.'], 400);
 

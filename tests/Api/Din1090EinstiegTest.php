@@ -98,6 +98,13 @@ final class Din1090EinstiegTest extends ApiTestCase
         $r = $client->din1090('list_projects');
         $this->assertSame(403, $r->status, $r->describe());
         $this->assertTrue($r->json()['mustChangePassword'] ?? false, $r->describe());
+
+        // B2c (E-075, 2. Auftreten): dieselbe Sperre muss auch über
+        // action=module&module=din1090 greifen (ModuleLoader-Dispatch lag vorher
+        // VOR der mustChangePassword-Prüfung in api.php).
+        $rModul = $client->module('din1090', 'list_projects');
+        $this->assertSame(403, $rModul->status, $rModul->describe());
+        $this->assertTrue($rModul->json()['mustChangePassword'] ?? false, $rModul->describe());
     }
 
     // ── M5: Lizenz-Gate (wie ModuleLoader::userHasAccess()); feature_enabled('din1090')

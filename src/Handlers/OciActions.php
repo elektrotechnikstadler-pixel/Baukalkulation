@@ -43,6 +43,7 @@ class OciActions
     public function saveLieferant(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
 
         $id       = isset($this->body['id']) ? (int)$this->body['id'] : 0;
         $name     = trim($this->body['name']     ?? '');
@@ -83,6 +84,7 @@ class OciActions
     public function deleteLieferant(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $id = (int)($this->body['id'] ?? 0);
         if ($id <= 0) {
             jsonOut(['error' => 'Ungültige ID.'], 400);

@@ -29,9 +29,7 @@ class AiActions
             \jsonOut(['error' => 'Keine Berechtigung für die KI-Belegerkennung.'], 403);
         }
         // Zustandsändernd/kostenpflichtig – nicht per GET-Link auslösbar (E-015).
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            \jsonOut(['error' => 'Nur per POST erlaubt.'], 405);
-        }
+        Auth::requirePost();
 
         $settings = Auth::loadSettings($this->db);
         $apiKey   = trim((string)($settings['gemini_api_key'] ?? ''));

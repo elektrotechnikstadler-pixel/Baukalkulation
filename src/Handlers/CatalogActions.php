@@ -29,6 +29,8 @@ class CatalogActions
     public function datanormReindex(): void
     {
         Auth::requireRole('admin', 'master');
+        // L5 (AP-20261119-sammel-aenderungen B2c): bisher per GET auslösbar.
+        Auth::requirePost();
         $datanormDir = defined('DATANORM_DIR') ? DATANORM_DIR : (dirname(__DIR__, 2) . '/Datanorm/');
         $datanormDir = rtrim($datanormDir, '/\\') . '/';
         $indexFile   = DATA_DIR . 'datanorm_index.tsv';
@@ -282,6 +284,7 @@ class CatalogActions
     public function datanormUpload(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $dir = defined('DATANORM_DIR') ? DATANORM_DIR : (DATA_DIR . 'datanorm/');
         $dir = rtrim($dir, '/\\') . '/';
         if (!is_dir($dir) && !@mkdir($dir, 0750, true)) {
@@ -332,6 +335,8 @@ class CatalogActions
     public function datanormClear(): void
     {
         Auth::requireRole('admin', 'master');
+        // L5 (AP-20261119-sammel-aenderungen B2c): bisher per GET auslösbar.
+        Auth::requirePost();
         $dir = defined('DATANORM_DIR') ? DATANORM_DIR : (DATA_DIR . 'datanorm/');
         $dir = rtrim($dir, '/\\') . '/';
         $deleted = [];
@@ -367,6 +372,7 @@ class CatalogActions
     public function metallzuschlagSet(): void
     {
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
         $del = $this->body['delNotierung'] ?? null;
         $del = (is_int($del) || is_float($del) || (is_string($del) && is_numeric($del))) ? (float)$del : NAN;
         if (!is_finite($del) || $del < Kupferpreis::PREIS_MIN || $del > Kupferpreis::PREIS_MAX) {
@@ -397,9 +403,7 @@ class CatalogActions
         if ($force) Auth::requireRole('admin', 'master');
         if (!$this->kupferAktiv()) jsonOut(['delNotierung' => 0, 'aktiv' => false]);
         // force überschreibt den manuellen Wert – nicht per GET-Link auslösbar (CSRF).
-        if ($force && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            jsonOut(['error' => 'Erzwungener Abruf nur per POST.'], 405);
-        }
+        if ($force) Auth::requirePost();
 
         $roh = $this->loadMetallzuschlagRoh();
         $data = self::decodeMetallzuschlag($roh);
@@ -495,6 +499,8 @@ class CatalogActions
     public function metallprofileAutoUpdate(): void
     {
         Auth::requireRole('admin', 'master');
+        // L5 (AP-20261119-sammel-aenderungen B2c): bisher per GET auslösbar.
+        Auth::requirePost();
         $state = $this->ensureMetallProfileCatalog(true);
         jsonOut([
             'ok' => true,
@@ -835,6 +841,8 @@ class CatalogActions
     public function hicadImport(): void
     {
         Auth::requireRole('admin', 'master');
+        // L5 (AP-20261119-sammel-aenderungen B2c): bisher per GET auslösbar.
+        Auth::requirePost();
 
         $baseDir = dirname(__DIR__, 2);
         $dir     = $baseDir . '/Materialbibliothek HiCAD';

@@ -17,7 +17,7 @@ const PRECACHE_URLS = [
   './modules/lexoffice/lexoffice.css?v=4',
   './uebersicht-summen.js?v=2',
   './datei-anzeige.js?v=2',
-  './script.min.js?v=258',
+  './script.min.js?v=259',
   './dist/core.js?v=100',
   './manifest.json',
   './icons/icon-512.png',

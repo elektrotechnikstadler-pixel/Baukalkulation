@@ -45,35 +45,35 @@ class Module extends AbstractModule
             // ── Protokolle ────────────────────────────────────
             case 'protokoll_list':    $this->requirePerm('canReadVde0100');   $this->protokollList();    break;
             case 'protokoll_get':     $this->requirePerm('canReadVde0100');   $this->protokollGet();     break;
-            case 'protokoll_save':    $this->requirePerm('canWriteVde0100');  $this->protokollSave();    break;
-            case 'protokoll_delete':  $this->requirePerm('canWriteVde0100');  $this->protokollDelete();  break;
-            case 'protokoll_fixieren':       $this->requirePerm('canFixateVde0100'); $this->protokollFixieren();       break;
-            case 'protokoll_kopieren':        $this->requirePerm('canWriteVde0100'); $this->protokollKopieren();        break;
-            case 'protokoll_save_pruefdatum': $this->requirePerm('canWriteVde0100'); $this->protokollSavePruefDatum(); break;
+            case 'protokoll_save':    $this->requirePerm('canWriteVde0100');  Auth::requirePost(); $this->protokollSave();    break;
+            case 'protokoll_delete':  $this->requirePerm('canWriteVde0100');  Auth::requirePost(); $this->protokollDelete();  break;
+            case 'protokoll_fixieren':       $this->requirePerm('canFixateVde0100'); Auth::requirePost(); $this->protokollFixieren();       break;
+            case 'protokoll_kopieren':        $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->protokollKopieren();        break;
+            case 'protokoll_save_pruefdatum': $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->protokollSavePruefDatum(); break;
             case 'protokoll_pdf':             $this->requirePerm('canReadVde0100');   $this->protokollPdf();             break;
 
             // ── Gebäude ───────────────────────────────────────
-            case 'gebaeude_save':   $this->requirePerm('canWriteVde0100'); $this->gebaeudeeSave();   break;
-            case 'gebaeude_delete': $this->requirePerm('canWriteVde0100'); $this->gebaeudeDelete(); break;
+            case 'gebaeude_save':   $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->gebaeudeeSave();   break;
+            case 'gebaeude_delete': $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->gebaeudeDelete(); break;
 
             // ── Verteiler ─────────────────────────────────────
-            case 'verteiler_save':   $this->requirePerm('canWriteVde0100'); $this->verteilerSave();   break;
-            case 'verteiler_delete': $this->requirePerm('canWriteVde0100'); $this->verteilerDelete(); break;
-            case 'verteiler_ki_scan':   $this->requirePerm('canWriteVde0100'); $this->verteilerKiScan();   break;
-            case 'verteiler_ki_import': $this->requirePerm('canWriteVde0100'); $this->verteilerKiImport(); break;
+            case 'verteiler_save':   $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->verteilerSave();   break;
+            case 'verteiler_delete': $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->verteilerDelete(); break;
+            case 'verteiler_ki_scan':   $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->verteilerKiScan();   break;
+            case 'verteiler_ki_import': $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->verteilerKiImport(); break;
 
             // ── RCD ───────────────────────────────────────────────
-            case 'rcd_save':   $this->requirePerm('canWriteVde0100'); $this->rcdSave();   break;
-            case 'rcd_delete': $this->requirePerm('canWriteVde0100'); $this->rcdDelete(); break;
+            case 'rcd_save':   $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->rcdSave();   break;
+            case 'rcd_delete': $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->rcdDelete(); break;
 
             // ── Sicherungen ───────────────────────────────────
-            case 'sicherung_save':   $this->requirePerm('canWriteVde0100'); $this->sicherungSave();   break;
-            case 'sicherung_delete': $this->requirePerm('canWriteVde0100'); $this->sicherungDelete(); break;
+            case 'sicherung_save':   $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->sicherungSave();   break;
+            case 'sicherung_delete': $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->sicherungDelete(); break;
             // ── Gruppen-Vorlagen ──────────────────────────────────
             case 'template_list':   $this->requirePerm('canReadVde0100');  $this->templateList();   break;
-            case 'template_save':   $this->requirePerm('canWriteVde0100'); $this->templateSave();   break;
-            case 'template_delete': $this->requirePerm('canWriteVde0100'); $this->templateDelete(); break;
-            case 'template_insert': $this->requirePerm('canWriteVde0100'); $this->templateInsert(); break;
+            case 'template_save':   $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->templateSave();   break;
+            case 'template_delete': $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->templateDelete(); break;
+            case 'template_insert': $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->templateInsert(); break;
             default:
                 \jsonOut(['error' => 'Unbekannte VDE-0100-Aktion: ' . htmlspecialchars($action, ENT_QUOTES, 'UTF-8')], 400);
         }

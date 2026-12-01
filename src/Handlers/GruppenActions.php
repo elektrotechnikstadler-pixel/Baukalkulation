@@ -81,6 +81,7 @@ class GruppenActions
     {
         Auth::requireAuth();
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
 
         $id         = isset($this->body['id']) ? (int)$this->body['id'] : null;
         $name       = trim($this->body['name'] ?? '');
@@ -124,6 +125,7 @@ class GruppenActions
     {
         Auth::requireAuth();
         Auth::requireRole('admin', 'master');
+        Auth::requirePost();
 
         $id = (int)($this->body['id'] ?? 0);
         if (!$id) {

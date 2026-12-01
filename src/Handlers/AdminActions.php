@@ -25,6 +25,7 @@ class AdminActions
     public function setPermissions(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $newPerms = $this->body['permissions'] ?? null;
         if (!$newPerms) jsonOut(['error' => 'Keine Daten übermittelt.'], 400);
         Auth::savePermissions($this->db, $newPerms);
@@ -42,6 +43,7 @@ class AdminActions
     public function saveSettingsAction(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         if (array_key_exists('firma_logo_url', $this->body)) {
             $logo = $this->body['firma_logo_url'];
             if (($logo !== null && !is_string($logo)) || !FirmenLogo::isValidSetting(trim((string)$logo))) {
@@ -80,6 +82,7 @@ class AdminActions
     public function uploadLogo(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         if (empty($_FILES['logo'])) jsonOut(['error' => 'Keine Datei.'], 400);
         $file = $_FILES['logo'];
         // SVG absichtlich ausgeschlossen: SVG-Dateien können JavaScript enthalten
@@ -180,6 +183,7 @@ class AdminActions
     public function saveStoragePaths(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $newPaths = $this->body['paths'] ?? [];
         $allowed  = ['backups','archiv','exports','bautagebuch','uploads','datanorm'];
         $cfg = [];
@@ -285,6 +289,8 @@ class AdminActions
     public function triggerErinnerung(): void
     {
         Auth::requireRole('admin');
+        // L5 (AP-20261119-sammel-aenderungen B2c): bisher per GET auslösbar.
+        Auth::requirePost();
         if (!function_exists('exec')) {
             jsonOut(['ok' => false, 'hint' => 'exec() ist auf diesem Server nicht verfügbar.']);
         }
@@ -305,6 +311,7 @@ class AdminActions
     public function triggerMaterialErinnerung(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $output = []; $code = 0;
         exec('php ' . escapeshellarg(__DIR__ . '/../../cron_material_erinnerung.php') . ' 2>&1', $output, $code);
         jsonOut(['ok' => $code === 0, 'output' => implode("\n", $output)]);
@@ -313,6 +320,7 @@ class AdminActions
     public function triggerBackupEmail(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
 
         $cronPath = realpath(__DIR__ . '/../../cron_backup_email.php');
         if ($cronPath === false || !file_exists($cronPath)) {
@@ -337,6 +345,7 @@ class AdminActions
     public function triggerStundenauswertungEmail(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
 
         $cronPath = realpath(__DIR__ . '/../../cron_stundenauswertung_email.php');
         if ($cronPath === false || !file_exists($cronPath)) {
@@ -386,6 +395,7 @@ class AdminActions
     public function saveErinnerungSettings(): void
     {
         Auth::requireRole('admin');
+        Auth::requirePost();
         $empfaenger = trim($this->body['backup_email_empfaenger'] ?? '');
         if ($empfaenger !== '' && !filter_var($empfaenger, FILTER_VALIDATE_EMAIL)) {
             jsonOut(['error' => 'Ungültige Backup-Empfänger-E-Mail-Adresse.'], 400);
@@ -457,9 +467,7 @@ class AdminActions
     public function updateStart(): void
     {
         Auth::requireRole('admin');
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            jsonOut(['error' => 'Update nur per POST.'], 405);
-        }
+        Auth::requirePost();
         $version = $this->body['version'] ?? null;
         if (!is_string($version)) {
             jsonOut(['error' => 'Zielversion fehlt.'], 400);
