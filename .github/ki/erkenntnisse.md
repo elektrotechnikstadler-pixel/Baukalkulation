@@ -19,7 +19,7 @@ Eintrag: `E-Nr` · **Regel** (eine Zeile, positiv, prüfbar) · Warum · Quelle 
 
 | Nr | Regel | Warum | Quelle | Umgesetzt in |
 |---|---|---|---|---|
-| E-010 | Geheime Einstellungen über `Auth::SECRET_SETTINGS`/`SecretBox` speichern | Klartext in DB und Backups | Sicherheits-Umbau | php-backend.instructions.md |
+| E-010 | Geheime Einstellungen über `Auth::SECRET_SETTINGS`/`SecretBox` speichern; ein leerer oder fehlender Wert ändert ein Geheimnis nie – gelöscht wird nur über ein ausdrückliches `{key}_loeschen`-Flag (mit Audit des Schlüssels); serververwaltete Geheimnisse zusätzlich in `SERVER_SETTINGS` | Klartext in DB und Backups; mobiler Gleitzeit-Pfad sendete alle Einstellungen und löschte `smtp_pass`/API-Keys, Anzeige-Token per `save_settings` überschreibbar (B2d, 2 Runden) | Sicherheits-Umbau, AP-20261119-sammel-aenderungen B2d | php-backend.instructions.md (Grundregel) |
 | E-011 | Secrets nicht nur als Docker-Env anbieten, wenn Cron-Jobs sie brauchen | Cron sieht die Container-Umgebung nicht | Sicherheits-Umbau | nur hier |
 | E-012 | Einstellungen, die als Dateipfad dienen, auf feste Dateinamen im Datenverzeichnis abbilden – auch Werte aus Sicherungen | `firma_logo_url` erlaubte Lesen beliebiger Dateien | AP-20260929-sicherheit | nur hier |
 | E-013 | Ohne Anmeldung erreichbare Endpunkte (`check`, `get_logo` …) in jedem AP auf ungefilterte Ausgabe prüfen | `check` lieferte IBAN/SMTP an Anonyme | AP-20260929-sicherheit | nur hier |

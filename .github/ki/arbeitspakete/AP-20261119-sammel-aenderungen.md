@@ -2,11 +2,11 @@
 
 | Feld | Wert |
 |---|---|
-| Status | in Umsetzung (B1 + B2a abgeschlossen, Release 3.0.27; B2b + B2c abgeschlossen; B2d, B3–B9 offen) |
+| Status | in Umsetzung (B1 + B2a abgeschlossen, Release 3.0.27; B2b–B2d abgeschlossen, Release 3.0.30; B3–B9 offen) |
 | Typ | Feature · Bugfix · Sicherheit (Sammelplan) |
 | Testläufe rot | 1 |
-| Review-Runden | 2 (B2a), 1 (B2b), 1 (B2c) |
-| Commit | 4e8997c (B1), 95fbc02 (B2a), 9035f65 (B2b) |
+| Review-Runden | 2 (B2a), 1 (B2b), 1 (B2c), 2 (B2d) |
+| Commit | 4e8997c (B1), 95fbc02 (B2a), 9035f65 (B2b), 82afcad (B2c), B2d siehe `git log` (Release v3.0.30) |
 
 ## 1. Auftrag
 
@@ -631,6 +631,35 @@ Abweichungen vom Plan:
 - §3 oben: Zahl der umgestellten Alt-Checks (9→10) und `CACHE_VERSION`-Angabe korrigiert; Aussage zur strukturellen Abdeckung präzisiert.
 - Geprüft: `node scripts/pruefen.mjs --filter "PostPflicht|Din1090Einstieg|EndpunktInventar|Wochenplan" --stan` (SQLite und PostgreSQL).
 
+**B2d** (Runde 1) – M9/F-B2-1, F-B2-2/L8, M12/L13, Tester-Nachträge B2b
+
+Dateien: `src/Handlers/PlanActions.php` (`loadWochenplanungDisplay` minimiert + Token-Pflicht `requireWochenplanDisplayAccess`, neue Aktion `getWochenplanDisplayToken`, `buildPlanStructure($von,$bis)` optional); `src/Auth.php` (`wochenplan_display_token` in `SECRET_SETTINGS`+Default); `public/api.php`+`public/din1090_api.php` (`SchemaTooNewException` feste Meldung); `src/Handlers/{Email,Baustelle,ZeiterfassungActions}.php`, `modules/{aufmass,lager}/backend/Module.php`, `modules/din1090/Din1090Actions.php` (M12: `$e->getMessage()` → feste Meldung + `error_log`); `public/script.js`/`index.html`/`sw.js` (Admin-UI „Anzeige-Link erzeugen/erneuern“, Cache-Busting v259→v260/`bk-es-v267`); `public/wochenplan_display.html` (Token im Request, 403-Hinweis ohne Reload-Spam); `public/bedienungsanleitung.html`; `tests/Api/WochenplanDisplayTest.php` (neu); `tests/Api/Din1090EinstiegTest.php` (Timeout-Test, `delete_project`-Positivtest); `tests/Api/PostPflichtTest.php`+`tests/fixtures/endpunkt-luecken.json` (Einordnung/Austrag).
+
+E-088-Nachweis (`load_all_zeiterfassung`): grep aller Aufrufer (`script.js` 8, `mobile.html` 3, `mobile_light.html` 0) zeigt durchgängig `e.bemerkung||fallback`, `(e.von||e.vonZeit)`-Guards vor Zugriff und `e.errorCode`-Filter (leer bei Fremdbuchung = kein Treffer) – kein Absturz bei fehlenden Feldern, nur reduzierte Anzeige (Admin/Master behalten `canSeeAllStunden`/`canSeeStundenauswertung` stets).
+
+Zeitfenster `load_wochenplanung_display`: Kalenderjahr ±7 Tage (deckt den per KW-Selektor tatsächlich angezeigten Bereich inkl. Jahreswechsel-Überlauf ab).
+
+Prüfungen: `node scripts/pruefen.mjs --filter "WochenplanDisplay|Zeiterfassung|Din1090Einstieg|PostPflicht|EndpunktInventar|Wochenplan|RechteHaertung|BelegPdf|MigrationTest|AuthTest" --stan --versionen` → GRÜN (224 Tests), dasselbe mit `--pgsql` → GRÜN (224 Tests SQLite+PostgreSQL identisch); `npm run test:js` 55/55; `check-versions --strict` OK.
+
+Abweichungen: `CatalogActions::metallprofileCatalog`-`fetchError` war bereits eine feste Meldung (kein Code-Änderungsbedarf, nur verifiziert). Token-Speicherung als neuer `SECRET_SETTINGS`-Key in `settings` (SecretBox-verschlüsselt) statt eigener Tabelle – „keine Schemaänderung“ eingehalten, Muster iCal nur konzeptionell (Erzeugung/Vergleich/Erneuern) übernommen. `tests/Api/MigrationTest.php::testNeueresSchemaAlsDerCodeWirdAbgelehnt` (nicht im Plan gelistet) an die neue feste M12-Meldung angepasst – notwendige Folge der Datenminimierung, keine Abschwächung.
+
+**B2d Korrekturrunde 1** (E-094, schmal; Review CHANGES_REQUESTED, Befundtabelle B2d Runde 1)
+
+- Major 1: `wochenplan_display_token` in `Auth::SERVER_SETTINGS` aufgenommen – `save_settings` überschreibt/löscht ihn nicht mehr, auch wenn der Body `''`/einen Fremdwert enthält. Beleg zur Zusatzfrage: **Ja**, `smtp_pass`/`gemini_api_key`/`lexoffice_api_key` werden vom mobilen Gleitzeit-Pfad (`mobile.html:6453`, sendet komplettes `appSettings` aus `check`/`publicSettings`, dort immer `''`) tatsächlich gelöscht (per Testaufruf nachgestellt und bestätigt, danach wieder entfernt) – eigenes Bündel nötig, hier nicht geändert.
+- Major 2: `PlanActions::anzeigeFenster()` – Montag dieser Woche −7 Tage bis +8 Wochen (Sonntag), eine Quelle für Serverfilter und Client; Response liefert additiv `fensterVon`/`fensterBis` (E-088). `wochenplan_display.html`: KW-Selektor baut direkt aus dem Fenster, `navWeek`/`jumpToWeek`/`jumpToToday` klemmen auf das Fenster, Blätter-Buttons am Rand `disabled`.
+- Minor: `MailConfigException` (neu) für die bewusste Domänenmeldung in `MailService.php`; `EmailActions` reicht sie unverändert durch, nur generische Versandfehler werden weiter ersetzt.
+- Hinweis: `get_wochenplan_display_token` per GET (Admin) zeigt den bestehenden Link/`null`, ohne ihn zu erneuern; POST bleibt Erzeugen/Erneuern. Klassifizierung in `PostPflichtTest` auf `GET_AUSNAHME` verschoben.
+- Tests ergänzt: Token übersteht `save_settings`, Fenster-Grenztest (inkl. Jahreswechsel, da Testlauf im Dezember), Domänenmeldung bleibt erhalten, GET zeigt ohne Erneuern.
+- Geprüft: `node scripts/pruefen.mjs --filter "WochenplanDisplay|PostPflicht|EndpunktInventar|Email|Settings|AdminSettings|Backup" --stan --versionen` → GRÜN (95 Tests), dasselbe mit `--pgsql` → GRÜN (95 Tests SQLite+PostgreSQL identisch); `npm run test:js` 55/55; `check-versions --strict` OK; Cache-Busting v260→v261/`bk-es-v268`.
+
+**B2d Korrekturrunde 2** (Leitstand-Entscheidung 2026-12-01, schmal)
+
+- Reproduktion zuerst rot: `tests/Api/SettingsSecretsTest.php` (neu) simuliert exakt den mobilen Gleitzeit-Request → `smtp_pass`/`gemini_api_key`/`lexoffice_api_key` wurden gelöscht; nach dem Fix grün.
+- a) `mobile.html:saveGleitzeitStartdatumMobile` sendet nur `{gleitzeit_startdatum}` statt des kompletten `appSettings` (wie die Desktop-Entsprechung `saveGleitzeitStartdatum`, `script.js:16001` – belegt per grep, `save_settings` mergt bereits teilweise).
+- b) `AdminActions::saveSettingsAction`: `SECRET_SETTINGS`-Keys nur mit nicht-leerem Wert ändern; leer/fehlend behält den Bestand. Bewusstes Löschen (per grep bestätigt: `lexoffice_api_key`-Button + Feld-leeren bei `smtp_pass`/`gemini_api_key` sendeten bisher `''` allein) bleibt über das **bestehende** Flag-Muster `{key}_loeschen` (Vorbild `backup_email_passwort_loeschen`) erhalten; `script.js:updateSetting()` sendet das Flag jetzt statt `''`. Alte gecachte Clients (nur `''` ohne Flag) ändern Geheimnisse dadurch nicht mehr – geschützt.
+- `tests/Api/AuthTest.php::testGeheimeEinstellungBleibtBeiAnderenAenderungenErhalten` an die neue Regel angepasst (alte Annahme „leer löscht“ war genau die Lücke).
+- Cache-Busting (`mobile.html`/`script.js`): v261→v262/`bk-es-v269`. Geprüft: `pruefen.mjs --filter "SettingsSecrets|Settings|AdminSettings|Lexoffice|Email|WochenplanDisplay|Backup" --stan --versionen` → GRÜN (126 Tests), `--pgsql` → GRÜN (126 Tests identisch); zusätzlich kompletter `tests/Api`-Lauf (SQLite) GRÜN (471 Tests).
+
 ## 4. Tests
 
 
@@ -826,6 +855,42 @@ Lernpunkt-Kandidaten:
 
 **Entscheidung Leitstand B2c (2026-12-01):** APPROVE angenommen. Beide Minor und die Hinweise zu Positivtests/Doku vor dem Commit in **B2c Korrekturrunde 1** (§3) behoben: Wächter prüft jetzt alle 108 Schreibaktionen + 27 Modul-Schreib-subs per GET → 405 (keine Ausnahmen), `get_wochenplan_cal_token` POST-Pflicht an derselben Bedingung wie das Speichern, Positivtests zusätzlich `< 500`. Kein drittes Review: Änderungen folgen exakt den Reviewer-Vorschlägen und sind testgesichert (SQLite + PostgreSQL grün, `--voll` aus Runde 1 grün). `tests/Support/ApiClient.php` additiv um `getRaw()` erweitert.
 **Folgepunkte aus B2c:** `DashboardActions::saveItem()` ohne `linkTyp` → 500 (Undefined array key, vorbestehend, durch `< 500`-Prüfung gefunden); `list_users` ergänzt beim Lesen automatisch `personalnummer` (Schreibseiteneffekt in Leseaktion, vorbestehend); alte Clients v3.0.29 erhalten beim Bestätigen von `clear_archive`/`repair_archiv_projekte` 405, bis die Seite neu geladen ist (geplant, M6).
+
+**B2d** Runde 1 – **CHANGES_REQUESTED**
+
+Geprüft: Diff (21 Dateien + `WochenplanDisplayTest`, ohne `UrlaubHalbtageTest`). In Ordnung sind: Token per `random_bytes(32)`, Vergleich per `hash_equals`, wobei ein leeres gespeichertes oder übergebenes Token immer 403 ergibt. Erneuern macht das alte Token ungültig. Das Token steht nicht in Audit, Log oder `publicSettings`. Backups und alte Sicherungen bleiben importierbar (Default `''`, fremder Schlüssel ergibt `''`). Die Migration `encrypt_settings_secrets` bleibt harmlos. Die F-B2-2-Reduktion und ihre Aufrufer (Auswertung nutzt nur `typ/stunden/tagesanteil`) sind korrekt. Die `MigrationTest`-Änderung betrifft nur die Meldung, 503 bleibt abgesichert. Ausgabe per `esc`, kein `@`. Selbst ausgeführt: `pruefen.mjs --filter WochenplanDisplay --versionen` → GRÜN.
+
+| Schwere | Datei:Zeile | Problem | Vorschlag |
+|---|---|---|---|
+| Major | src/Auth.php:16; src/Handlers/AdminActions.php:54–64; public/mobile.html:6453–6456 | `wochenplan_display_token` ist per `save_settings` frei schreibbar. `saveGleitzeitStartdatumMobile` sendet das ganze `appSettings` mit, in dem `publicSettings` das Token auf `''` gesetzt hat. Ändert ein Admin mobil das Gleitzeit-Startdatum, wird das Token gelöscht und alle Anzeigen liefern stumm 403. Außerdem kann ein Admin ein beliebiges, schwaches Token setzen. | Key in `SERVER_SETTINGS` aufnehmen. Test: `save_settings` mit `wochenplan_display_token: ''` → altes Token gilt weiter. |
+| Major | src/Handlers/PlanActions.php:111–113; public/wochenplan_display.html:267–269,460 | Fenster „Kalenderjahr ±7 Tage“ ≠ angezeigter Bereich (M9). Mit ‹/› lässt sich unbegrenzt blättern. Jetzt im Dezember zeigen die Januarwochen ab dem 8.1. einen leeren Plan, der TV meldet trotzdem „Verbunden“. Auch der KW-Selektor enthält in manchen Jahren KW 1 des Folgejahres (z. B. 2027 → 3.–8.1.2028, Sa fehlt). | Fenster relativ zu heute (z. B. Jahresanfang −7 Tage bis max(Jahresende, heute + N Wochen)) und `navWeek`/Selektor auf dasselbe Fenster begrenzen. Grenztest. |
+| Minor | src/Handlers/EmailActions.php:111,191,263,303 | Auch die laut M12 erlaubte Domänenmeldung `MailService.php:71` („Absender-E-Mail nicht konfiguriert …“) wird durch „E-Mail konnte nicht gesendet werden.“ ersetzt. Der Nutzer verliert damit den Handlungshinweis. | Eigene Exception-Klasse für Konfigurationsfehler oder Vorprüfung in `EmailActions`. Nur `ErrorInfo` verbergen. |
+| Hinweis | public/wochenplan_display.html:409–427 (Vorversion) | Ein bereits laufender alter Anzeige-Tab (ohne Reload) ignoriert 403 und zeigt veraltete Daten mit grünem Status (E-088). | In der Anleitung bzw. den Release-Notes „Anzeige neu laden“ erwähnen. |
+| Hinweis | src/Handlers/PlanActions.php:192; public/script.js:20041 | Der bestehende Link lässt sich nicht erneut anzeigen. Jeder Abruf erneuert ihn und macht damit die eingerichteten Anzeigen ungültig. | Akzeptabel (Bestätigungsdialog vorhanden). Optional eine Admin-Leseaktion. |
+| Hinweis | tests/Api/WochenplanDisplayTest.php:224–236 | Der M12-Test dupliziert `MigrationTest`. Es fehlen Tests für „Token übersteht `save_settings`“ und für die Fenstergrenzen. | Mit den beiden Major-Befunden ergänzen. |
+
+Lernpunkt-Kandidaten:
+- (Sicherheit/Backup) Ein neuer Key in `SECRET_SETTINGS`, der nicht im UI editierbar ist, gehört auch in `SERVER_SETTINGS`. Clients dürfen nie das gesamte `appSettings` an `save_settings` senden, sonst werden Geheimnisse geleert. Die Vorbedingung im Code betrifft auch `smtp_pass`/API-Keys (→ Folgepunkt). E-010 erweitern, E-003 verwandt.
+- (Planung) Ein serverseitiges Zeitfenster muss alle Navigationswege der UI abdecken (Selektor, Blättern, „Heute“) oder sie begrenzen. Keine E-Nr vorhanden, 1. Auftreten.
+
+**B2d** Runde 2 (nur Korrekturrunden 1 + 2, E-094) – **APPROVE**
+
+Geprüft per Diff und grep. Beide Major-Befunde sind behoben. Das Token steht in `SERVER_SETTINGS` (`Auth.php:16`), wird also nicht in `$allowed` aufgenommen; die Tests für den leeren und den schwachen Wert sind vorhanden. Server und Client nutzen dasselbe Fenster: `anzeigeFenster()` reicht von Montag −7 Tage bis Montag +8 Wochen −1 Tag, der Client leitet daraus `getWeekMonday(fensterVon/Bis)` ab. Blättern, Selektor und „Heute“ werden auf dieses Fenster begrenzt; ein Jahreswechsel ist unkritisch, weil das Fenster nicht vom Kalenderjahr abhängt. Der Secrets-Fix wirkt generisch für alle `SECRET_SETTINGS` (`AdminActions.php:65–72`). Alle UI-Wege zum Löschen laufen über `updateSetting()` (SMTP, Gemini, Lexoffice-Button `script.js:12689`). Sonst sendet kein Client mehr das komplette `appSettings`; `mobile_light` ruft `save_settings` nicht auf. Die `_loeschen`-Flags werden nicht gespeichert, weil `$allowed` nur Default-Keys enthält. `backup_email_passwort` sowie Backup-Import und -Export sind nicht betroffen. Die `AuthTest`-Änderung ist nach E-090 begründet und prüft jetzt beide Richtungen. `check-versions --strict` OK (`bk-es-v269`, `?v=262`), `script.min.js` ist neu erzeugt (enthält `_loeschen`). Weder `@` noch Secrets erscheinen in Antworten oder Logs.
+
+| Schwere | Datei:Zeile | Problem | Vorschlag |
+|---|---|---|---|
+| Minor | src/Handlers/AdminActions.php:93 | Wird ein Geheimnis nur per Flag gelöscht, schreibt das Audit „Einstellungen aktualisiert: “ ohne Schlüsselnamen (`array_intersect_key` kennt `*_loeschen` nicht). Das Löschen eines API-Keys ist damit nicht nachvollziehbar. | Gelöschte Secret-Keys sammeln und im Audit nennen (nur den Namen, keinen Wert). |
+| Hinweis | public/script.js:11618–11620, 11659–11660 | Vorbestehend: Die Felder für SMTP und Gemini starten leer, daher löst ein „Leeren“ kein `onchange('')` aus. Ein Admin kann diese Geheimnisse praktisch nur löschen, wenn er vorher etwas eingetippt hat. Lexoffice hat dafür einen eigenen Button. | Optional einen „Löschen“-Button wie bei Lexoffice anbieten (Folgepunkt). |
+| Hinweis | public/script.js:12758–12776 (Altstand v3.0.29) | Ein gecachter Alt-Client sendet `''`. Der Server ignoriert das, der Client setzt aber für SMTP und Gemini lokal `_gesetzt=false`, bis neu geladen wird. Lexoffice lädt neu (Z. 12782) und zeigt deshalb den korrekten Stand. Es gehen keine Daten verloren. | Akzeptabel. Das Cache-Busting erzwingt den neuen Client. |
+| Hinweis | public/wochenplan_display.html:458–460 | Scheitert der erste `loadData` mit einem Netzwerkfehler, bleibt der KW-Selektor leer und die Buttons bleiben aktiv, bis ein Laden gelingt. Es ist kein JS-Test für die Begrenzung vorhanden. | Akzeptabel. Der Auto-Refresh holt das nach 30 s nach. |
+
+Lernpunkt-Kandidaten:
+- (Sicherheit/Backup) Geheimnisse ändern sich nur bei einem nicht-leeren Wert; gelöscht wird ausschließlich über ein explizites Flag (gilt jetzt einheitlich). Ein Kandidat zur Erweiterung von E-010; verwandt mit dem Lernpunkt aus Runde 1, also 2. Auftreten → E-Nr prüfen.
+- (Sicherheit) Löschen per Flag muss im Audit den betroffenen Schlüssel nennen. Keine E-Nr, 1. Auftreten.
+
+**Entscheidung Leitstand B2d (2026-12-01):** APPROVE Runde 2 angenommen, Commit und Release **3.0.30** (zusammen mit dem Lexoffice-Nachtrag „Ablehnungen verständlich“). Korrekturrunde 2 hat zusätzlich den vorbestehenden Datenverlust behoben (mobiler Gleitzeit-Pfad löschte `smtp_pass`/API-Keys) – Leitstand-Entscheidung, weil Datenverlust und derselbe Mechanismus. Gesamtlauf `pruefen.mjs --voll` parallel zum Review gestartet (Review änderte keinen Code).
+**Folgepunkte aus B2d:** Audit-Eintrag beim Löschen eines Geheimnisses per `_loeschen`-Flag nennt den Schlüssel nicht (Minor, `AdminActions.php:93`); SMTP-/Gemini-Geheimnis in der Oberfläche ohne eigenen Löschen-Knopf (vorbestehend); Wochenplan-Anzeige: KW-Auswahl leer, bis der erste Ladevorgang gelingt (Auto-Refresh holt nach 30 s nach); laufende Anzeige-Tabs mit altem JS zeigen nach Token-Einführung bis zum Neuladen alte Daten.
+**Neuer Folgepunkt B2e (Leitstand-Analyse 2026-12-01, Nutzerfrage „Downgrade über die Updateoberfläche?“):** Über die Oberfläche kein Downgrade (App `UpdateAuftrag::anfordern` und `updater.sh` Z. 425–441 prüfen unabhängig „veröffentlichte Release“ + „streng neuer“). Aber `updater.sh` `current_version()` liest `/var/www/html/VERSION` aus dem App-Container, und `Dockerfile.app` kopiert den Code mit `--chown=www-data` → bei bereits erlangter Codeausführung als www-data könnte `VERSION` gesenkt und ein dauerhafter Downgrade auf eine ältere (verwundbare) Release ausgelöst werden (E-018-Muster). Maßnahme: Updater bestimmt die installierte Version aus einer von ihm kontrollierten Quelle (Image-Label `org.opencontainers.image.version` bzw. `APP_IMAGE_TAG` in `.env`); optional App-Code read-only (`root:www-data`, nur `data/` beschreibbar) – gesondert prüfen. Schwere: mittel (setzt Kompromittierung voraus).
 
 ## 6. Lernpunkte
 
