@@ -2,11 +2,11 @@
 
 | Feld | Wert |
 |---|---|
-| Status | in Umsetzung (B1 + B2a abgeschlossen, Release 3.0.27; B2b abgeschlossen; B2c–B2d, B3–B9 offen) |
+| Status | in Umsetzung (B1 + B2a abgeschlossen, Release 3.0.27; B2b + B2c abgeschlossen; B2d, B3–B9 offen) |
 | Typ | Feature · Bugfix · Sicherheit (Sammelplan) |
 | Testläufe rot | 1 |
-| Review-Runden | 2 (B2a), 1 (B2b) |
-| Commit | 4e8997c (B1), 95fbc02 (B2a) |
+| Review-Runden | 2 (B2a), 1 (B2b), 1 (B2c) |
+| Commit | 4e8997c (B1), 95fbc02 (B2a), 9035f65 (B2b) |
 
 ## 1. Auftrag
 
@@ -572,7 +572,67 @@ Abweichungen vom Plan:
 - Ablauf: Entwickler-Aufruf brach nach vollständiger Umsetzung vor den Prüfläufen ab (Sitzungsunterbrechung); Leitstand hat laut E-097 Diff und Arbeitsbaum geprüft und nur die Prüfungen + Doku selbst ergänzt. Den übrig gebliebenen Wegwerf-Container `bk-pg-test` (Port 55432) entfernt.
 - Nicht in B2b (Folgepunkt, vorbestehend): `din1090_api.php:100` gibt bei `SchemaTooNewException` `$e->getMessage()` aus (E-014; gleiches Muster wie `api.php`, an Admins/Nutzer → in B2d bei M12 mitnehmen). Feature-Flag-Fall ohne eigenen Test (Flag im Testserver nicht umschaltbar → Tester prüft).
 
+**B2c** (Runde 1, 2026-12-01) – M6, M7, M8 (Modul-Teil lager/aufmass/vde0100), L5, L12, E-075 (2. Auftreten, aus B2b-Leitstandentscheidung)
+
+Inventartabelle (Handler/Modul → Aktionen mit neuer POST-Pflicht → dokumentierte GET-Ausnahmen):
+
+| Handler/Modul | POST-Pflicht (`Auth::requirePost()`) | GET-Ausnahmen (Fundstelle Frontend) |
+|---|---|---|
+| AuthActions | `setup`, `login`, `change_password` | `logout` (mobile_light.html:450) |
+| UserActions | `add_user`, `delete_user`, `set_role`, `set_kuerzel`, `set_personalnummer`, `set_visibility`, `set_show_in_zeitverwaltung`, `set_show_in_wochenplanung`, `admin_reset_password`, `unlock_user`, `set_subunternehmer`, `set_stunden_kategorie`, `set_theme`, `save_user_profile` | – |
+| DataActions | `save`, `project_heartbeat`, `restore`, `backup_create` (L5), `backup_upload`, `backup_upload_replace` | `project_presence` (script.js:1681), `backup_download` |
+| SystemJobActions | `system_einstellungen_speichern`, `job_anfordern`, `ueberwachung_testmail`, `nas_verbindung_testen`, `secret_key_anzeigen` | – |
+| EmailActions | `send_vde`, `send_rechnung`, `send_angebot`, `send_din1090`, `test_smtp` | – |
+| BaustelleActions | `archive_baustelle`, `upload_archive_json`, `upload_archive_all`, `reimport_baustelle`, `delete_archive`, `mark_ordered`, `archive_offenes_material`, `toggle_auswertung_flag`, `save_sub_sort_order`, `move_position`, `clear_archive`/`repair_archiv_projekte` (M6, nur bei `confirm=1`) | `list_archive`, `search_archive`, `view_archive`, `download_archive_excel/json/all`, Vorschau `clear_archive`/`repair_archiv_projekte` ohne `confirm` |
+| ZeiterfassungActions | `save_zeiterfassung`, `repair_booking`, `repair_bookings_bulk`, `set_sollstunden`, `set_sollstunden_tag`, `set_soll_tage_woche`, `set_urlaubstage`, `auto_import_stunden` (L5), `save_gleitzeitkonto_buchung`, `admin_edit/add/delete_zeiterfassung`, `save_wochenpruefung`, `save_tagespruefung` | – |
+| PlanActions | `save_wochenplanung`, `save_schnellnotiz`, `update_schnellnotiz`, `archive_schnellnotiz`, `archive_all_schnellnotizen` (L5), `delete_schnellnotiz` | `get_wochenplan_cal_token` (nur **ohne** `users`, mobile.html:6100), `export_wochenplan_ical` (anonymer Token-Feed) |
+| TerminActions | `save_termin`, `delete_termin` | – |
+| DashboardActions | `save_dashboard_item`, `delete_dashboard_item`, `update_dashboard_item_status`, `update_dashboard_sort` | – |
+| GruppenActions | `save_gruppe`, `delete_gruppe` | – |
+| CrudActions | `save_kunde`, `delete_kunde`, `dsgvo_delete_kunde`, `add/edit/delete_dienstleister`, `save_rechnung`, `delete_rechnung` | `load_kunden` |
+| FileActions | `upload_file`, `delete_file`, `rename_file`, `move_file`, `save_generated_file`, `save_tagebuch_export`, `save_weekly_export`, `save_tagesbericht` | `list_files`, `download_file` |
+| AdminActions | `set_permissions`, `save_settings`, `upload_logo`, `save_storage_paths`, `update_start`, `trigger_erinnerung/material_erinnerung/backup_email/stundenauswertung_email` (L5), `save_erinnerung_settings` | `update_check` (nur ohne `force`) |
+| CatalogActions | `datanorm_reindex`/`datanorm_clear` (L5), `datanorm_upload`, `metallzuschlag_set`, `metallprofile_auto_update` (L5), `hicad_import` (L5) | `metallzuschlag_auto_fetch` (nur ohne `force`), `metallprofile_catalog`, `datanorm_status` |
+| AiActions | `ai_scan_material` (bestehender 405 vereinheitlicht) | – |
+| OciActions | `oci_save_lieferant`, `oci_delete_lieferant` | `oci_prepare`, `oci_start`, `oci_hook` |
+| Modul lager | `ort_save`, `ort_delete`, `artikel_save`, `artikel_delete`, `buchung` (5) | `orte_list`, `artikel_list`, `match_offenes_material`, `foto_ocr`, `foto_ai`/`foto_ai_available` |
+| Modul aufmass | `save`, `delete`, `status`, `uebernehmen` (4) | `list`, `load`, `foto_ocr` |
+| Modul vde0100 | `protokoll_save/delete/fixieren/kopieren/save_pruefdatum`, `gebaeude_save/delete`, `verteiler_save/delete/ki_scan/ki_import`, `rcd_save/delete`, `sicherung_save/delete`, `template_save/delete/insert` (18) | `protokoll_list/get/pdf`, `template_list` |
+
+Summen: 106 `api.php`-Aktionen + 27 Modul-Schreib-subs (lager 5, aufmass 4, vde0100 18) = 133 neue `Auth::requirePost()`-Aufrufe; 10 bestehende manuelle 405-Prüfungen (`DataActions::restore`, `SystemJobActions` ×5, `AdminActions::updateStart`, `CatalogActions::metallzuschlagAutoFetch`, `PlanActions::updateSchnellnotiz`, `AiActions::scanMaterial`) auf den Helfer umgestellt (Status/Reihenfolge unverändert, Meldungstext vereinheitlicht – kein Test prüfte den alten Wortlaut; Korrekturrunde 1, E-094: Zahl korrigiert); 19 GET-Ausnahmen (M7-Startliste + `export_wochenplan_ical`, `repair_archiv_projekte`/`clear_archive` ohne `confirm`); 55 rein lesende Aktionen unverändert. Klassifizierungs-Wächter (`PostPflichtTest::testJedeApiRouteIstGenauEinmalKlassifiziert`) belegt 106+19+55=180=Gesamtzahl der `$routes`-Einträge.
+
+Geänderte Dateien:
+- `public/api.php` – `mustChangePassword`-Sperre vor den `action=module`-Zweig verschoben (E-075, 2. Auftreten: ModuleLoader-Dispatch hatte eigenen `exit`, erreichte die Sperre im `$routes`-Dispatch nie); Duplikat dort entfernt; gleiche Ausnahmeliste (`check`, `logout`, `change_password`, `features`) beibehalten.
+- `src/Handlers/{Auth,User,Data,SystemJob,Email,Baustelle,Zeiterfassung,Plan,Termin,Dashboard,Gruppen,Crud,File,Admin,Catalog,Ai,Oci}Actions.php` – `Auth::requirePost()` je Schreibmethode nach der Rechteprüfung (bzw. vor 404, wenn das Objekt nur über den Body adressiert wird); M6 bedingt nur bei `confirm=1`; `get_wochenplan_cal_token` bedingt nur bei gesetztem `users`.
+- `modules/lager/backend/Module.php`, `modules/aufmass/backend/Module.php`, `modules/vde0100/backend/Module.php` – `Auth::requirePost()` im `dispatch`-Zweig direkt nach `requirePerm()` für alle Schreib-subs.
+- `public/script.js` – `repairArchivProjekte()`/`clearArchive()`: `confirm=1`-Aufrufe auf `{method:'POST'}` umgestellt (M6).
+- `public/script.min.js` (neu erzeugt), `public/index.html` (`script.min.js?v=259`), `public/sw.js` (Precache `?v=259`; `CACHE_VERSION` war bereits `bk-es-v266` und blieb unverändert – die Precache-Änderung genügt für das SW-Update, Korrekturrunde 1, E-094: Angabe korrigiert) – Cache-Busting zu M6.
+- `tests/Api/PostPflichtTest.php` (neu) – Klassifizierungs-Wächter (a), L5-Datenprovider vollständig (b), repräsentative Schreibaktion je Handler (b), M6 Vorschau/Confirm (c), je ein Modul-Schreib-sub lager/aufmass/vde0100 per GET → 405 (d).
+- `tests/Api/Din1090EinstiegTest.php` – `testMustChangePasswordIst403` um den Modul-Weg (`module('din1090','list_projects')`) ergänzt (E-075).
+- `tests/fixtures/endpunkt-luecken.json` – 5 jetzt per Literal-Aufruf getestete Einträge ausgetragen (`repair_archiv_projekte`, `clear_archive`, `module.lager.ort_save`, `module.aufmass.save`, `module.vde0100.protokoll_save`); Datenprovider-Aufrufe (L5/repräsentativ) bleiben wegen des regex-basierten Wächters (nur literale Strings erkennbar) weiterhin gelistet, obwohl funktional getestet (siehe Abweichungen).
+
+Ausgeführte Prüfungen (`node scripts/pruefen.mjs --php <WinGet-PHP>`):
+- `--filter "PostPflicht|Din1090|RechteHaertung|EndpunktInventar" --stan --versionen` → GRÜN (129 Tests/1636 Assertions; phpstan OK; test:js 55/55; versionen ok).
+- dasselbe mit `--pgsql` → GRÜN (129 Tests, SQLite und PostgreSQL identisch).
+- `--voll` → GRÜN (SQLite 841 Tests/7729 Assertions/4 skipped; PostgreSQL 842 Tests/7731 Assertions/5 skipped; phpstan OK; test:js 55/55; versionen ok).
+- Übrig gebliebenen `bk-pg-test`-Container vor dem zweiten Lauf entfernt (Port 55432 belegt).
+
+Abweichungen vom Plan:
+- `login`/`setup`/`change_password` (AuthActions) waren im Plantext nicht einzeln benannt, sind aber zustandsändernd und laut grep (aktuell **und** v3.0.29) immer POST → im Sinne von M7 zusätzlich gehärtet (keine Erweiterung über die Regel hinaus, nur konsequente Anwendung).
+- `get_wochenplan_cal_token`: als GET-Ausnahme nur **ohne** `users` behandelt (mit `users` schreibt die Aktion den Filter) – konditionale `requirePost()` analog `metallzuschlag_auto_fetch`/`update_check`, im Plantext nicht explizit vorgezeichnet, aber von derselben Regel gedeckt.
+- Getestet wurde je Handler/Modul eine repräsentative Aktion (plus L5 vollständig) statt aller 133 Schreibaktionen, wie im Auftrag vorgesehen; vollständige strukturelle Abdeckung (Einordnung in `SCHREIBEND`/`GET_AUSNAHME`/`LESEND`) blieb durch den Klassifizierungs-Wächter sichergestellt – ob `requirePost()` je Aktion tatsächlich aufgerufen wird, prüfte bis Korrekturrunde 1 (E-094) nur die repräsentative Teilmenge; seither deckt `testAlleSchreibendenAktionenGetIst405`/`testAlleModulSchreibSubsGetIst405` auch dieses Verhalten über alle Aktionen ab.
+- `endpunkt-luecken.json`: Einträge, die nur über Datenprovider (Variable statt Literal) getestet werden, erfüllen `EndpunktInventarTest`s Regex nicht und blieben bewusst gelistet (`set_theme`, `project_heartbeat`, `archive_offenes_material`, `set_sollstunden`, `archive_all_schnellnotizen`, `save_dashboard_item`, `save_weekly_export`, 4× `trigger_*`, `datanorm_clear`, `metallprofile_auto_update`, `hicad_import`, `oci_save_lieferant`) – der Wächter bleibt alleinige Quelle der Wahrheit, keine manuelle Zusatzkorrektur ohne entsprechenden Testumbau.
+
+**B2c Korrekturrunde 1** (E-094, schmal; Review APPROVE mit Minor-Befunden, Befundtabelle B2c Runde 1)
+
+- `tests/Api/PostPflichtTest.php` – Verhaltensprüfung ergänzt: ein Admin-Lauf über alle 108 `SCHREIBEND`-Aktionen sowie alle 27 Modul-Schreib-subs (GET → 405), statt nur die bisherige repräsentative Teilmenge; Ausnahmeliste für 400/404-Vorabbrüche geprüft und leer (grep-Nachweis), `update_schnellnotiz` über eine echte Notiz-ID mitgetestet statt übersprungen; Positivtests (L5, repräsentativ, Modul-subs) prüfen jetzt zusätzlich `< 500`.
+- `tests/Support/ApiClient.php` – `getRaw()` ergänzt (GET mit JSON-Body), nötig für den body-adressierten `get_wochenplan_cal_token`-Test.
+- `src/Handlers/PlanActions.php:142` – `requirePost()`-Bedingung von `is_array($reqUsers)` auf `$reqUsers !== null` vereinheitlicht (identisch zur Speicherbedingung Zeile 156); neuer Test `testGetWochenplanCalTokenMitUsersAlsStringGetIst405UndFilterUnveraendert`.
+- §3 oben: Zahl der umgestellten Alt-Checks (9→10) und `CACHE_VERSION`-Angabe korrigiert; Aussage zur strukturellen Abdeckung präzisiert.
+- Geprüft: `node scripts/pruefen.mjs --filter "PostPflicht|Din1090Einstieg|EndpunktInventar|Wochenplan" --stan` (SQLite und PostgreSQL).
+
 ## 4. Tests
+
 
 <!-- Tester: GRÜN/ROT, neue Tests, Ergebnis SQLite/PostgreSQL (je Runde) -->
 
@@ -747,6 +807,25 @@ Lernpunkt-Kandidaten:
 - (Sicherheit/Planung) Globale Sperren (`mustChangePassword`, Wartung, Rechte) für **jeden Dispatch-Zweig** prüfen, auch für frühe `exit`-Zweige innerhalb eines Einstiegs (`action=module`) – E-075 vorhanden (nur Einstiegsdateien), 2. Auftreten → E-075 erweitern.
 
 **Entscheidung Leitstand B2b (2026-12-01):** APPROVE angenommen, Commit. Minor `mustChangePassword` vor dem `action=module`-Zweig in `api.php` → **B2c** (berührt ohnehin den Router; Test `testMustChangePasswordIst403` um den Modul-Weg ergänzen). Hinweise → B2c-Tester: Timeout-Zweig-Test, Positivtest „`delete_project` per POST“; Rollenliste aus `module.json` im DIN-Gate → Folgepunkt. E-075 erweitert (2. Auftreten). Prüfläufe ab B2c über `node scripts/pruefen.mjs` (E-100).
+
+**B2c** Runde 1 – **APPROVE**
+
+Geprüft: kompletter Diff (28 Dateien ohne Fremdänderung `UrlaubHalbtageTest`). Aufrufer per Skript gegen alle 106 SCHREIBEND-Aktionen geprüft, aktuell und `v3.0.29` (`script.js`, `mobile*.html`, `login.html`, `wochenplan_display.html`, Modul-JS, 336 Fundstellen): Alle senden POST, ausgenommen die geplanten M6-Alt-Aufrufe `v3.0.29:script.js:9569,9596`. Auch `login`/`setup`/`change_password`, `save`, `save_zeiterfassung` (mobile_light), `project_heartbeat`, Wochenplanung, Notizen und `upload_file` sind POST. Es gibt kein `sendBeacon`, kein `<form>`/`href` auf Schreibaktionen, und dynamische `'action=' + x` laufen alle über POST. Die Modul-`api()` hat POST als Default, GET nur bei Lese-subs. Die Offline-Queue (`mobile.html:2461`) sendet POST, `sw.js` cacht und ersetzt nur GET. Reihenfolge stimmt: `requirePost()` steht überall nach `requireAuth/Role/canDo/requirePerm`, `ModuleLoader::dispatch` prüft vorher 401/404/403. Die Alt-Checks liefern weiter 405 mit gleicher `force`-Logik, `update_check` ist unverändert. Bei der Verschiebung von `mustChangePassword` sind Ausnahmeliste und Wartungsreihenfolge gleich geblieben. `check-versions --strict` OK. Selbst ausgeführt: `pruefen.mjs --filter "PostPflicht|Din1090Einstieg" --versionen` → GRÜN (47 Tests).
+
+| Schwere | Datei:Zeile | Problem | Vorschlag |
+|---|---|---|---|
+| Minor | tests/Api/PostPflichtTest.php:125–140; AP §3 Z. 623 | Der Wächter prüft nur, dass jede Route in einer Liste steht. Ob eine SCHREIBEND-Aktion `requirePost()` wirklich aufruft, prüft er nicht. Fehlt der Aufruf außerhalb der ~30 getesteten Aktionen (neu oder entfernt), bleibt der Test grün. Die Aussage „vollständige strukturelle Abdeckung“ stimmt daher nicht. | Datenprovider über alle `SCHREIBEND` (Admin, GET → 405 + `Allow`), Feature-gesperrte gezielt ausnehmen. Alternativ die Aussage in §3 korrigieren. |
+| Minor | src/Handlers/PlanActions.php:142 vs. 156 | `requirePost()` greift nur bei `is_array($reqUsers)`, das `UPDATE` aber schon bei `$reqUsers !== null`. Ein GET mit Body `{"users":"x"}` löscht den Filter ohne POST. Per CSRF nicht auslösbar, weil ein GET aus dem Browser keinen Body hat. | Beide Bedingungen auf `$reqUsers !== null` vereinheitlichen. |
+| Hinweis | tests/Api/PostPflichtTest.php:188,222,265,278,291 | `assertNotSame(405)` ist auch bei 500 grün. Trotzdem tragen diese Tests Einträge aus `endpunkt-luecken.json` aus (z. B. `aufmass.save`, `vde0100.protokoll_save`). | Mindestens `< 500` fordern oder den erwarteten Status prüfen. |
+| Hinweis | tests/Api/PostPflichtTest.php:105; src/Handlers/UserActions.php:438–450 | `list_users`/`list_users_basic` stehen in LESEND („nie zustandsändernd“), schreiben aber per Autofill `personalnummer` (idempotent). Umgekehrt steht das bedingt schreibende M6 in SCHREIBEND, `update_check` dagegen in GET_AUSNAHME. | Kommentar bzw. Einordnung angleichen. |
+| Hinweis | modules/aufmass/backend/Module.php:42 | Bei `status` greift 405 vor der inneren 403-Prüfung `canApproveAufmass` (E-015). Es gibt kein Leck, weil Modulzugriff und Body-Adressierung schon vorher geprüft sind. | Akzeptabel, ggf. kommentieren. |
+| Hinweis | AP §3 Z. 602, 615 | Es sind 10 statt 9 Alt-Checks (`SystemJobActions` ×5). `CACHE_VERSION` war schon `bk-es-v266` und wurde nicht neu gesetzt (die Precache-Änderung genügt für das SW-Update). | Doku korrigieren. |
+
+Lernpunkt-Kandidaten:
+- (Tests) Klassifizierungs-Wächter sollen die Einordnung auch gegen das Verhalten prüfen (Liste ↔ 405), nicht nur auf Vollständigkeit. Ein reiner Negativtest (`≠ 405`) darf keine Lückenliste leeren. Keine E-Nr vorhanden, 1. Auftreten.
+
+**Entscheidung Leitstand B2c (2026-12-01):** APPROVE angenommen. Beide Minor und die Hinweise zu Positivtests/Doku vor dem Commit in **B2c Korrekturrunde 1** (§3) behoben: Wächter prüft jetzt alle 108 Schreibaktionen + 27 Modul-Schreib-subs per GET → 405 (keine Ausnahmen), `get_wochenplan_cal_token` POST-Pflicht an derselben Bedingung wie das Speichern, Positivtests zusätzlich `< 500`. Kein drittes Review: Änderungen folgen exakt den Reviewer-Vorschlägen und sind testgesichert (SQLite + PostgreSQL grün, `--voll` aus Runde 1 grün). `tests/Support/ApiClient.php` additiv um `getRaw()` erweitert.
+**Folgepunkte aus B2c:** `DashboardActions::saveItem()` ohne `linkTyp` → 500 (Undefined array key, vorbestehend, durch `< 500`-Prüfung gefunden); `list_users` ergänzt beim Lesen automatisch `personalnummer` (Schreibseiteneffekt in Leseaktion, vorbestehend); alte Clients v3.0.29 erhalten beim Bestätigen von `clear_archive`/`repair_archiv_projekte` 405, bis die Seite neu geladen ist (geplant, M6).
 
 ## 6. Lernpunkte
 
