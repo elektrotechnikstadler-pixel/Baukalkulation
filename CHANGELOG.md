@@ -37,6 +37,19 @@
 
 ---
 
+## v3.0.33 – Lexware: fehlende Rechnungsadresse wird ergänzt
+
+### Behoben
+- **Rechnungen/Angebote an Lexware Office wurden abgelehnt (HTTP 406)**, wenn der verknüpfte Lexware-Kontakt keine
+  Rechnungsadresse hatte („Referenced contact needs to have exactly one billing address“). Vor dem Senden ergänzt die App
+  die Rechnungsadresse jetzt aus Straße, PLZ und Ort des Kunden. Fehlt die Adresse auch im Kunden, erscheint vor dem
+  Senden der Hinweis „Rechnungsadresse des Kunden fehlt“ mit Sprung zum Kunden.
+- Einzelpreise werden wieder mit bis zu 4 Nachkommastellen übertragen (wie von Lexware erlaubt) – die Rundung auf
+  2 Stellen aus v3.0.31 war nicht nötig und konnte Cent-Abweichungen erzeugen.
+- Keine Datenbankänderung; alte Sicherungen bleiben importierbar.
+
+---
+
 ## v3.0.32 – Lexware-Ablehnungen nachvollziehbar
 
 ### Behoben
