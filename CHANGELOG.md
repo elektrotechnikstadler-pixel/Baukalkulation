@@ -37,7 +37,7 @@
 
 ---
 
-## v3.0.36 – Offener Betrag durchgehend netto (in Vorbereitung)
+## v3.0.36 – Offener Betrag durchgehend netto
 
 ### Behoben
 - **Bezahlte interne Rechnungen** mindern den offenen Betrag jetzt netto (wie Lexware-Belege seit v3.0.35). Die
@@ -46,7 +46,11 @@
   abgeglichen. Bis dahin würden sie mit dem Gesamtbetrag statt mit dem nach Abzug der Abschläge geforderten Betrag zählen.
   Ein manueller Abgleich ist nicht mehr nötig.
 - **Übersichts-PDF (Kundenansicht)** zeigt keine unproduktiven Stunden mehr.
-- Datenbank: Migration `20261203000000` (Datenkorrektur, kein Schemawechsel); alte Sicherungen bleiben importierbar.
+- Datenbank: Migration `20261203000000` (Datenkorrektur, kein Schemawechsel). Ältere Sicherungen bleiben importierbar und
+  werden beim Import mitkorrigiert. Sicherungen ab v3.0.36 lassen sich nicht in ältere Versionen einspielen (wie bei
+  jeder Migration).
+- Abwärtskompatibel: Arbeitszeit-Excel ohne Spalte „Unproduktiv“ (bis v3.0.34) wird weiter importiert; neue Felder im
+  Projekt und in API-Antworten sind optional.
 
 ## v3.0.35 – Sammeländerungen: Übersicht, Stundenerfassung, Benutzer, Kalkulation, KI-Scan
 
