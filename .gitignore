@@ -17,3 +17,6 @@
 /playwright-report/
 /test-results/
 /tests/tmp/
+
+# Testläufe unter Linux erzeugen Pfade mit Backslash (tests\tmp\…)
+tests\\tmp*
