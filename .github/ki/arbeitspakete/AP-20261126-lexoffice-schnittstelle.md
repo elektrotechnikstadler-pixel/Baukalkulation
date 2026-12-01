@@ -359,6 +359,18 @@ verweigert (`LEXWARE_ZUGANG`) sofort, sonst (`LEXWARE_ABGLEICH`) nach 24 h; kein
 Zustandswechsel. Anzeige über die vorhandene Überwachung der Serverjobs (keine eigene Oberfläche), Hinweis in der Lexware-Karte.
 **Nicht in B6 (Serie 2, Modus A):** Zahlstatus-Abgleich für Rechnungen der Baukalkulation, Storno → Gutschrift.
 **Später (R2 Hinweis H2):** bezahlter Beleg ohne `paidDate` wird stündlich erneut abgefragt (2 GET) – bei Bedarf deckeln.
+
+**Nachtrag Ablehnungshinweise (Leitstand, 2026-12-01, Nutzerwunsch „damit man weiß, was man anpassen muss“):**
+`LexofficeClient::probleme()` wertet beide Lexware-Fehlerformate aus (alt `IssueList` für Kontakte, neu `details` für
+Angebote/Rechnungen – das neue Format wurde bis dahin nicht ausgewertet), nur Feldnamen/Verstoßart, nie Freitexte (E-014).
+`LexofficeHinweise` (rein, Fallliste `tests/fixtures/lexoffice/hinweise.json`) übersetzt in Titel, Vorschlag und Sprungziel
+(`maske|projekt|kunde|firma|verbindung`); Zeilenbezug `lineItems[N]` inkl. Positionsname; Vermutungen ohne Feldangabe
+(Gutschrift, Betrag ≤ 0, Kleinunternehmer-Abweichung). Maske: Liste „Was ist anzupassen?“ mit Knöpfen (Rechte je Ziel);
+Vorschau warnt vorab bei abweichender Kleinunternehmer-Einstellung.
+**Review R1:** CHANGES_REQUESTED – 1 Major (nach Zeitüberschreitung nach dem Versand behauptete die Maske „nichts angelegt /
+erneut übertragen“ → Doppelbeleg-Risiko), 5 Minor (Gutschrift-Regel überdeckte Steuersatz, Rückfall für alle Aktionen,
+Kunde-Knopf nur mit Leserecht, Projekt-Knopf ohne Funktion, anderes Konto als „kein Kunde“), 4 Hinweise – behoben.
+Commit getrennt von der parallel laufenden Arbeit AP-20261119 (eigener Index, Prüflauf im sauberen Worktree).
 **Abweichung (bewusst, Nutzer informiert):** kein eigener Abschlagsplan mit %/Fälligkeit – die vorhandene Abschlagsliste bleibt
 für außerhalb erstellte Rechnungen, Lexware-Abschläge erscheinen gespiegelt (sonst Doppelzählung in allen Summen).
 **Offen:** Mobil-Ansicht und Kundenformular zeigen Lexware-Belege/-Zahlungen noch nicht (nur Desktop-Projekt); Abgleich
@@ -377,6 +389,7 @@ aller Projekte automatisch → B6.
 | 11 Gelöschter Entwurf / Storno gibt Positionen frei; fertiger Beleg 404 → Fehler | `tests/Api/LexofficeProjektTest::testAbgleichSpiegeltBelegketteUndGibtGeloeschteEntwuerfeFrei`, `…::testOhnePreisrechtKeineUebertragungUndStornoGibtPositionenFrei` | grün | grün | – |
 | 12 Abschläge/Schlussrechnung gespiegelt, bezahlt zählt (nur `bezahlt_summen`, ohne Preisrecht 403) | `…::testAbgleichSpiegeltBelegketteUndGibtGeloeschteEntwuerfeFrei`, `…::testNurInBetriebsartLexwareUndMitRechten` | grün | grün | – |
 | B6 Automatischer Abgleich: nur Betriebsart Lexware, stündlich, nur offene Belege, nie schreibend, Zugriffsfehler → Systemmeldung | `…::testPlanerGleichtStuendlichAbUndMeldetZugangsfehlerSofort` (CLI `system:planer`) | grün | grün | – |
+| Ablehnung verständlich: beide Fehlerformate, Feld → Vorschlag + Ziel, keine Freitexte | `tests/Unit/LexofficeHinweiseTest` (Fallliste `hinweise.json`), `LexofficeProjektTest::testBelegPostOhneAntwortSperrtUndAbgelehnterGibtFrei` | grün | grün | – |
 | B0 Prüfskript | `tests/js/pruefen.test.mjs` | – | – | grün |
 
 Lauf: `node scripts/pruefen.mjs --filter 'Lexoffice|RechnungsModus|Rechnung|Beleg|Email|AuthTest|Settings|Permission|Module' --pgsql --stan --versionen`
