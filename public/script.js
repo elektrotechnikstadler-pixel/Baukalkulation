@@ -5325,6 +5325,7 @@ function renderAbschlagRows() {
   // Linked Rechnungen (from rechnungenData)
   const linkedRe = (rechnungenData || []).filter(r => r.typ === 'rechnung' && r.baustelleId === b.id);
   linkedRe.forEach(re => {
+    const netto = rechnungNetto(re);
     const brutto = rechnungBrutto(re);
     const isBezahlt = re.status === 'bezahlt';
     const tr = document.createElement('tr');
@@ -5336,7 +5337,8 @@ function renderAbschlagRows() {
         <span style="display:inline-block;padding:1px 8px;border-radius:10px;font-size:.7rem;font-weight:600;margin-left:6px;${isBezahlt ? 'background:#C8E6C9;color:#2E7D32' : 'background:#FFE0B2;color:#E65100'}">${isBezahlt ? 'bezahlt' : 'offen'}</span>
       </td>
       <td style="font-size:.75rem;color:var(--text-muted)">Rechnung</td>
-      <td class="price-sensitive text-right" style="font-weight:600">${fmt(brutto)}</td>
+      <td class="price-sensitive text-right" style="font-weight:600" title="Netto – die Projektsummen sind netto">${fmt(netto)}
+        <br><span style="font-size:.7rem;font-weight:400;color:#888">brutto ${fmt(brutto)}</span></td>
       <td><button class="btn btn-secondary btn-sm" style="font-size:.7rem;padding:2px 6px" onclick="openRechnungForm('rechnung',${JSON.stringify(re.id).replace(/"/g,'&quot;')})">öffnen</button></td>`;
     tbody.appendChild(tr);
   });
@@ -5508,9 +5510,9 @@ function recalc() {
   calcProjects.forEach(project => {
     (project.abschlaege || []).forEach(r => { abschlagSum += (r.betrag || 0); });
   });
-  // Include paid invoices linked to selected project and subprojects.
+  // Bezahlte interne Rechnungen des Projekts und der Unterprojekte – netto wie die Projektsumme (E-101).
   (rechnungenData || []).filter(r => r.typ === 'rechnung' && calcProjectIds.has(r.baustelleId) && r.status === 'bezahlt').forEach(re => {
-    abschlagSum += rechnungBrutto(re);
+    abschlagSum += rechnungNetto(re);
   });
   // Bezahlte Rechnungen/Abschläge aus Lexware Office, netto (Schlussrechnung nur mit dem noch geforderten Betrag)
   calcProjects.forEach(project => { abschlagSum += projektLexwareBezahlt(project); });
@@ -7607,7 +7609,8 @@ function doUebersichtPDFExport() {
       ms += vk; mek += ek;
       return { bezeichnung: r.bezeichnung || '(ohne)', kategorie: r.kategorie || '', anzahl: r.anzahl, vk, ek, gewinn: vk - ek, ekSingle: r.ek, vkSingle: matVk(r, b) };
     });
-    const azRows = b.arbeitszeit.map(r => {
+    // Kundenansicht ohne unproduktive Arbeitszeit (wie Projekt-PDF, AP-20261119 B3 F3)
+    const azRows = (isKunde ? b.arbeitszeit.filter(bkAzZaehlt) : b.arbeitszeit).map(r => {
       const ein = bkAzBetrag(r); const fk = bkAzFixkosten(r);
       as += ein; afk += fk;
       return { beschreibung: (r.beschreibung || '(ohne)') + (r.unproduktiv ? ' (unproduktiv)' : ''), datum: r.datum || '', stunden: r.stunden, stundenpreis: r.stundenpreis, einnahme: ein, fixkosten: fk, gewinn: ein - fk };

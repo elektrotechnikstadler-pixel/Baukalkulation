@@ -37,6 +37,17 @@
 
 ---
 
+## v3.0.36 – Offener Betrag durchgehend netto (in Vorbereitung)
+
+### Behoben
+- **Bezahlte interne Rechnungen** mindern den offenen Betrag jetzt netto (wie Lexware-Belege seit v3.0.35). Die
+  Abschlagstabelle zeigt netto, darunter brutto.
+- **Lexware-Schlussrechnungen, die schon vor v3.0.35 bezahlt waren**, werden nach dem Update automatisch einmal neu
+  abgeglichen. Bis dahin würden sie mit dem Gesamtbetrag statt mit dem nach Abzug der Abschläge geforderten Betrag zählen.
+  Ein manueller Abgleich ist nicht mehr nötig.
+- **Übersichts-PDF (Kundenansicht)** zeigt keine unproduktiven Stunden mehr.
+- Datenbank: Migration `20261203000000` (Datenkorrektur, kein Schemawechsel); alte Sicherungen bleiben importierbar.
+
 ## v3.0.35 – Sammeländerungen: Übersicht, Stundenerfassung, Benutzer, Kalkulation, KI-Scan
 
 ### Behoben

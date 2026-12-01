@@ -961,7 +961,13 @@ Lernpunkt-Kandidaten:
 **Folgepunkte aus B2d:** Audit-Eintrag beim Löschen eines Geheimnisses per `_loeschen`-Flag nennt den Schlüssel nicht (Minor, `AdminActions.php:93`); SMTP-/Gemini-Geheimnis in der Oberfläche ohne eigenen Löschen-Knopf (vorbestehend); Wochenplan-Anzeige: KW-Auswahl leer, bis der erste Ladevorgang gelingt (Auto-Refresh holt nach 30 s nach); laufende Anzeige-Tabs mit altem JS zeigen nach Token-Einführung bis zum Neuladen alte Daten.
 **Neuer Folgepunkt B2e (Leitstand-Analyse 2026-12-01, Nutzerfrage „Downgrade über die Updateoberfläche?“):** Über die Oberfläche kein Downgrade (App `UpdateAuftrag::anfordern` und `updater.sh` Z. 425–441 prüfen unabhängig „veröffentlichte Release“ + „streng neuer“). Aber `updater.sh` `current_version()` liest `/var/www/html/VERSION` aus dem App-Container, und `Dockerfile.app` kopiert den Code mit `--chown=www-data` → bei bereits erlangter Codeausführung als www-data könnte `VERSION` gesenkt und ein dauerhafter Downgrade auf eine ältere (verwundbare) Release ausgelöst werden (E-018-Muster). Maßnahme: Updater bestimmt die installierte Version aus einer von ihm kontrollierten Quelle (Image-Label `org.opencontainers.image.version` bzw. `APP_IMAGE_TAG` in `.env`); optional App-Code read-only (`root:www-data`, nur `data/` beschreibbar) – gesondert prüfen. Schwere: mittel (setzt Kompromittierung voraus).
 
-## 6. Lernpunkte
+**Review B3–B6 + B8 + Lexware netto (2026-12-01, nachgeholt nach Release 3.0.35):** Code-Review-Agent über `3000a7d..bf0479f`.
+- **Major** – `LexofficeProjekt::bezahltSummen` summiert jetzt `netto`; vor v3.0.35 bezahlte Schlussrechnungen tragen dort den Gesamt-Nettobetrag und werden vom automatischen Abgleich nicht mehr abgefragt (Endzustand) → Abschläge doppelt abgezogen. **Behoben:** Migration `20261203000000` leert `bezahltAm` dieser Zeilen, der Job gleicht sie einmal neu ab; Test in `LexofficeProjektTest::testPlanerGleichtStuendlichAb…`.
+- **Minor** – Übersichts-PDF Kundenansicht listete unproduktive Arbeitszeit. **Behoben:** Filter `bkAzZaehlt` in Kundenansicht; statischer Test in `tests/js/kalkulation-summen.test.mjs`.
+- Ergänzt (Nutzerwunsch): bezahlte interne Rechnungen in `recalc()` netto (`rechnungNetto`), Anzeige netto/brutto; Test `tests/js/offen-netto.test.mjs`.
+Ergebnis: APPROVED nach Korrektur. Checks: PHPUnit SQLite 886 OK, PostgreSQL Lexoffice/Migration OK, PHPStan, cs-fixer, JS 70/70.
+
+## 6. Lernpunkte## 6. Lernpunkte
 
 <!-- Leitstand: neue Einträge in erkenntnisse.md (E-Nr) und ggf. übernommene Regeln -->
 

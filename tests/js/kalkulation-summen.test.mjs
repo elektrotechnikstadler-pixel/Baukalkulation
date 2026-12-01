@@ -68,3 +68,10 @@ test('Statisch (F1): Spalten Aufschlag €/Marge € nur intern und preis-sensib
   assert.ok(zellen.length >= 6, 'Kopf, Zeile und Summenzeile mit col-marge erwartet');
   zellen.forEach(z => assert.match(z, /price-sensitive/, z));
 });
+
+test('Übersichts-PDF: Kundenansicht ohne unproduktive Arbeitszeit (F3)', async () => {
+  const src = await readFile(new URL('../../public/script.js', import.meta.url), 'utf8');
+  const start = src.indexOf('function doUebersichtPDFExport');
+  assert.ok(start >= 0);
+  assert.match(src.slice(start, start + 6000), /const azRows = \(isKunde \? b\.arbeitszeit\.filter\(bkAzZaehlt\) : b\.arbeitszeit\)/);
+});

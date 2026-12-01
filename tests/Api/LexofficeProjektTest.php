@@ -360,6 +360,13 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->assertSame([1], \App\Modules\Lexoffice\LexofficeJob::offeneProjekte($db, $org), 'Schlussrechnung offen');
         $db->exec("UPDATE lexoffice_belege SET status = 'paid', bezahltAm = '2026-12-01' WHERE lexId = '" . self::SCHLUSS . "'");
         $this->assertSame([], \App\Modules\Lexoffice\LexofficeJob::offeneProjekte($db, $org), 'alles bezahlt');
+
+        // Migration 20261203000000: alte bezahlte Schlussrechnung mit Gesamt-netto → Job gleicht neu ab, netto = gefordert
+        $db->exec("UPDATE lexoffice_belege SET netto = 3000 WHERE lexId = '" . self::SCHLUSS . "'");
+        $db->exec("UPDATE lexoffice_belege SET bezahltAm = '' WHERE schlussrechnung = 1 AND status IN ('paid', 'paidoff')");
+        $this->eineStundeSpaeter();
+        $this->planer();
+        $this->assertSame(2000.0, (float) $db->query("SELECT netto FROM lexoffice_belege WHERE lexId = '" . self::SCHLUSS . "'")->fetchColumn());
         $db->exec("UPDATE lexoffice_belege SET status = 'voided' WHERE lexId = '" . self::SCHLUSS . "'");
         $this->assertSame([1], \App\Modules\Lexoffice\LexofficeJob::offeneProjekte($db, $org), 'Schlussrechnung storniert → Angebot wieder offen');
     }
