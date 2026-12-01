@@ -97,7 +97,7 @@ try {
     $db = Database::connect();
 } catch (\App\Database\SchemaTooNewException $e) {
     error_log('[DIN1090] ' . $e->getMessage());
-    jsonOut(['error' => $e->getMessage()], 503);
+    jsonOut(['error' => 'Datenbank ist neuer als die App – bitte App aktualisieren.'], 503);
 }
 
 // Automatische Abmeldung nach konfigurierbarer Inaktivität (Admin-Einstellungen).

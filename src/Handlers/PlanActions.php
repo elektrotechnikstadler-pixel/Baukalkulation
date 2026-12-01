@@ -89,42 +89,142 @@ class PlanActions
 
     public function loadWochenplanungDisplay(): void
     {
-        // Öffentlich (kein Auth) – nur read-only
-        $plan = $this->buildPlanStructure();
-        $userList = array_values(array_map(
-            fn($u) => ['username' => $u['username']],
-            array_filter(
-                $this->db->query("SELECT username, showInWochenplanung FROM users")->fetchAll(),
-                fn($u) => (bool)$u['showInWochenplanung']
-            )
+        // F-B2-1 (AP-20261119-sammel-aenderungen B2d, L7): ohne Anmeldung nur mit
+        // gültigem Anzeige-Token; angemeldete Nutzer mit canSeeAllWochenplan
+        // (Admin automatisch über Auth::canDo) dürfen ohne Token.
+        $this->requireWochenplanDisplayAccess();
+
+        // M9: nur User, die für die Anzeige freigegeben sind – sowohl in der
+        // Nutzerliste als auch in Plan/Zeiterfassung (sonst Daten nicht
+        // angezeigter User im JSON sichtbar).
+        $allowedUsers = array_values(array_filter(
+            $this->db->query("SELECT username, showInWochenplanung FROM users")->fetchAll(),
+            fn($u) => (bool)$u['showInWochenplanung']
         ));
-        $bNames = [];
-        foreach ($this->db->query("SELECT id, name FROM baustellen")->fetchAll() as $b) {
-            $bNames[(int)$b['id']] = $b['name'];
-        }
-        // Zeiterfassung laden
-        $zeRows = $this->db->query("SELECT username, entryId, datum, typ, baustelleId, stunden, bemerkung, tagesanteil FROM zeiterfassung ORDER BY username, datum, pk")->fetchAll();
+        $userList         = array_map(fn($u) => ['username' => $u['username']], $allowedUsers);
+        $allowedUsernames = array_map(fn($u) => $u['username'], $allowedUsers);
+
+        // M9 Korrekturrunde 1 (Review B2d R1, Major): Fenster relativ zu "heute"
+        // statt Kalenderjahr, sonst zeigt das unbegrenzte Blättern (‹/›) leere
+        // Wochen als „Verbunden" (Anzeige meldet dann fälschlich online/leer
+        // statt des Fensterendes). Eine Quelle (`anzeigeFenster()`) für Server-
+        // Filter UND Client-Begrenzung – die Grenzen werden additiv mitgeliefert
+        // (E-088: alte Clients ignorieren unbekannte Felder).
+        [$von, $bis] = self::anzeigeFenster();
+
+        $plan = array_intersect_key(
+            $this->buildPlanStructure($von, $bis),
+            array_flip($allowedUsernames)
+        );
+
+        // Zeiterfassung laden – nur erlaubte User, nur im Anzeigezeitraum, nur
+        // die vom Display genutzten Felder je Typ (M9).
         $zeData = [];
-        foreach ($zeRows as $r) {
-            $u = $r['username'];
-            if (!isset($zeData[$u])) $zeData[$u] = ['entries' => [], 'nextId' => 1];
-            $entry = [
-                'id' => $r['entryId'] !== null ? (int)$r['entryId'] : null,
-                'datum' => $r['datum'], 'typ' => $r['typ'],
-                'baustelleId' => $r['baustelleId'] !== null ? (int)$r['baustelleId'] : null,
-                'stunden' => (float)$r['stunden'], 'bemerkung' => $r['bemerkung'],
-                'tagesanteil' => \App\Services\Sollzeit::tagesanteil($r),
-            ];
-            $zeData[$u]['entries'][] = $entry;
-            if ($entry['id'] !== null && $entry['id'] >= $zeData[$u]['nextId']) $zeData[$u]['nextId'] = $entry['id'] + 1;
+        if (!empty($allowedUsernames)) {
+            $placeholders = implode(',', array_fill(0, count($allowedUsernames), '?'));
+            $stmt = $this->db->prepare(
+                "SELECT username, datum, typ, baustelleId, stunden, bemerkung, tagesanteil FROM zeiterfassung
+                 WHERE username IN ($placeholders) AND datum BETWEEN ? AND ?
+                 ORDER BY username, datum, pk"
+            );
+            $stmt->execute([...$allowedUsernames, $von, $bis]);
+            foreach ($stmt->fetchAll() as $r) {
+                $typ = (string)$r['typ'];
+                $entry = [
+                    'datum'       => $r['datum'],
+                    'typ'         => $typ,
+                    'baustelleId' => $r['baustelleId'] !== null ? (int)$r['baustelleId'] : null,
+                    'tagesanteil' => \App\Services\Sollzeit::tagesanteil($r),
+                ];
+                if ($typ === 'arbeit')  $entry['stunden']   = (float)$r['stunden'];
+                if ($typ === 'sonstig') $entry['bemerkung'] = $r['bemerkung'];
+                $zeData[$r['username']]['entries'][] = $entry;
+            }
         }
+
+        // M9: baustellenNamen nur für tatsächlich referenzierte IDs.
+        $usedBIds = [];
+        foreach ($plan as $dates) {
+            foreach ($dates as $entries) {
+                foreach ($entries as $e) {
+                    if (!empty($e['baustelleId'])) $usedBIds[(int)$e['baustelleId']] = true;
+                }
+            }
+        }
+        foreach ($zeData as $u) {
+            foreach ($u['entries'] as $e) {
+                if (!empty($e['baustelleId'])) $usedBIds[(int)$e['baustelleId']] = true;
+            }
+        }
+        $bNames = [];
+        if (!empty($usedBIds)) {
+            $ids          = array_keys($usedBIds);
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $stmt = $this->db->prepare("SELECT id, name FROM baustellen WHERE id IN ($placeholders)");
+            $stmt->execute($ids);
+            foreach ($stmt->fetchAll() as $b) $bNames[(int)$b['id']] = $b['name'];
+        }
+
         $settings        = \App\Auth::loadSettings($this->db);
         $customFeiertage = [];
         if (!empty($settings['custom_feiertage'])) {
             $decoded = json_decode($settings['custom_feiertage'], true);
             if (is_array($decoded)) $customFeiertage = $decoded;
         }
-        jsonOut(['ok' => true, 'plan' => $plan, 'users' => $userList, 'baustellenNamen' => $bNames, 'zeiterfassung' => $zeData, 'custom_feiertage' => $customFeiertage]);
+        jsonOut([
+            'ok' => true, 'plan' => $plan, 'users' => $userList, 'baustellenNamen' => $bNames,
+            'zeiterfassung' => $zeData, 'custom_feiertage' => $customFeiertage,
+            'fensterVon' => $von, 'fensterBis' => $bis,
+        ]);
+    }
+
+    /**
+     * M9 Korrekturrunde 1: Anzeige-Fenster relativ zu "heute" – Montag der
+     * aktuellen Woche − 7 Tage bis + 8 Wochen (Sonntag). Eine Quelle für die
+     * Server-Filterung und die Client-Begrenzung (Blättern/Auswahl).
+     * @return array{0:string,1:string} [von, bis] als 'YYYY-MM-DD'
+     */
+    private static function anzeigeFenster(): array
+    {
+        $montag = new \DateTimeImmutable('monday this week');
+        $von    = $montag->modify('-7 days');
+        $bis    = $montag->modify('+8 weeks')->modify('-1 day');
+        return [$von->format('Y-m-d'), $bis->format('Y-m-d')];
+    }
+
+    /** F-B2-1: Zugriffsprüfung für die anmeldefreie Wochenplan-Anzeige. */
+    private function requireWochenplanDisplayAccess(): void
+    {
+        if (!empty($_SESSION['authenticated']) && Auth::canDo($this->db, 'canSeeAllWochenplan')) {
+            return;
+        }
+        $settings = Auth::loadSettings($this->db);
+        $stored   = (string)($settings['wochenplan_display_token'] ?? '');
+        $provided = trim((string)($_GET['token'] ?? ($this->body['token'] ?? '')));
+        if ($stored === '' || $provided === '' || !hash_equals($stored, $provided)) {
+            jsonOut(['error' => 'Anzeige-Link ungültig oder erneuert – bitte neuen Link in der Verwaltung erzeugen.'], 403);
+        }
+    }
+
+    /**
+     * F-B2-1: Admin-Zugriff auf den geheimen Anzeige-Link (Muster iCal-Token).
+     * GET liest den bestehenden Link nur aus (Review B2d Korrekturrunde 1, Hinweis:
+     * bisher war jeder Abruf ein Erneuern); POST erzeugt/erneuert ihn.
+     */
+    public function getWochenplanDisplayToken(): void
+    {
+        Auth::requireRole('admin');
+        $settings = Auth::loadSettings($this->db);
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $current = (string)($settings['wochenplan_display_token'] ?? '');
+            jsonOut(['ok' => true, 'token' => $current !== '' ? $current : null]);
+        }
+        Auth::requirePost();
+        $token = bin2hex(random_bytes(32));
+        $settings['wochenplan_display_token'] = $token;
+        Auth::saveSettings($this->db, $settings);
+        \App\Services\AuditService::log('wochenplan_display_token', 'Anzeige-Link für Wochenplanung erzeugt/erneuert');
+        jsonOut(['ok' => true, 'token' => $token]);
     }
 
     public function getCalToken(): void
@@ -619,9 +719,21 @@ class PlanActions
     }
 
     // ── Hilfsfunktion: Wochenplan aus DB rekonstruieren ──────
-    private function buildPlanStructure(): array
+    // $von/$bis (optional, 'YYYY-MM-DD'): M9 – Zeitfenster für die anmeldefreie
+    // Anzeige (loadWochenplanungDisplay); andere Aufrufer (authentifiziert
+    // loadWochenplanung, Token-Export exportIcal) bleiben ungefiltert.
+    private function buildPlanStructure(?string $von = null, ?string $bis = null): array
     {
-        $rows = $this->db->query("SELECT username, datum, typ, baustelleId, bemerkung, betriebTyp FROM wochenplanung ORDER BY username, datum, position")->fetchAll();
+        $sql = "SELECT username, datum, typ, baustelleId, bemerkung, betriebTyp FROM wochenplanung";
+        $params = [];
+        if ($von !== null && $bis !== null) {
+            $sql .= " WHERE datum BETWEEN ? AND ?";
+            $params = [$von, $bis];
+        }
+        $sql .= " ORDER BY username, datum, position";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
         $plan = [];
         foreach ($rows as $r) {
             $entry = ['typ' => $r['typ']];

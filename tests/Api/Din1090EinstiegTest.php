@@ -86,6 +86,55 @@ final class Din1090EinstiegTest extends ApiTestCase
         );
     }
 
+    // ── Tester-Hinweis B2b (Leitstand-Entscheidung 2026-12-01), Umsetzung B2d:
+    // abgelaufene Session (Inaktivität) → 401, nicht stillschweigend mit leerer
+    // Session weiterlaufen. Timeout-Minimum ist 5 Minuten (Auth::sessionTimeoutSeconds())
+    // – statt real zu warten wird `_last_activity` in der Session-Datei direkt
+    // zurückdatiert (kein Sleep nötig). ──
+
+    public function testAbgelaufeneSessionIst401(): void
+    {
+        $sessionsDir = $this->sessionsDir();
+        $vorher = glob($sessionsDir . DIRECTORY_SEPARATOR . 'sess_*') ?: [];
+
+        $this->setupAdmin();
+        $this->assertOk($this->api->post('save_settings', ['session_timeout_minutes' => 5]));
+        $this->assertDin1090Ok($this->api->din1090('list_projects')); // Session noch gültig, aktualisiert _last_activity
+
+        // Die neu entstandene Session-Datei dieses Tests eindeutig per Existenz-Diff
+        // bestimmen (filemtime() hat nur Sekundenauflösung – bei mehreren Tests im
+        // selben Lauf reicht das nicht zum eindeutigen Zuordnen).
+        $danach = glob($sessionsDir . DIRECTORY_SEPARATOR . 'sess_*') ?: [];
+        $neu    = array_values(array_diff($danach, $vorher));
+        $this->assertCount(1, $neu, 'Es muss genau eine neue Session-Datei für diesen Test entstehen.');
+
+        $this->ageLastActivity($neu[0], 400); // > 5 Minuten (300 s) zurückdatieren, ohne zu warten
+
+        $r = $this->api->din1090('list_projects');
+        $this->assertSame(401, $r->status, $r->describe());
+    }
+
+    private function sessionsDir(): string
+    {
+        return dirname(rtrim($this->server->dataPath(), DIRECTORY_SEPARATOR)) . DIRECTORY_SEPARATOR . 'sessions';
+    }
+
+    /** Datiert `_last_activity` einer PHP-Session-Datei zurück
+     *  (session.serialize_handler=php: `key|i:<unix-ts>;`), ohne real zu warten. */
+    private function ageLastActivity(string $datei, int $sekunden): void
+    {
+        $inhalt  = (string) file_get_contents($datei);
+        $neu  = preg_replace_callback(
+            '/_last_activity\|i:(\d+);/',
+            fn($m) => '_last_activity|i:' . max(0, (int) $m[1] - $sekunden) . ';',
+            $inhalt,
+            1,
+        );
+        $this->assertNotNull($neu, 'Session-Datei enthielt kein `_last_activity`.');
+        $this->assertNotSame($inhalt, $neu, 'Session-Datei enthielt kein `_last_activity` zum Zurückdatieren.');
+        file_put_contents($datei, $neu);
+    }
+
     // ── M5: mustChangePassword → 403 (identisch mit api.php) ─────────────
 
     public function testMustChangePasswordIst403(): void
@@ -195,6 +244,21 @@ final class Din1090EinstiegTest extends ApiTestCase
 
         $r = $this->api->skript('GET', 'din1090_api.php', ['sub' => 'list_projects']);
         $this->assertSame(200, $r->status, $r->describe());
+    }
+
+    // ── Tester-Hinweis B2b, Umsetzung B2d: Positivtest zum GET-405-Test oben –
+    // `delete_project` löscht per POST tatsächlich (Gegenprobe, dass die 405-
+    // Ablehnung oben nicht etwa generell nichts löscht). ──
+
+    public function testDeleteProjectPerPostLoeschtTatsaechlich(): void
+    {
+        $this->setupAdmin();
+        $id = $this->saveProject($this->api, 'Per POST löschbar');
+
+        $this->assertDin1090Ok($this->api->din1090('delete_project', ['id' => $id]));
+
+        $check = $this->assertDin1090Ok($this->api->din1090('get_project', ['id' => $id]));
+        $this->assertNull($check['data'], 'Projekt muss nach `delete_project` per POST gelöscht sein.');
     }
 
     // ── Positivfälle ──────────────────────────────────────────────────

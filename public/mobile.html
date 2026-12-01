@@ -6450,9 +6450,14 @@ function calcJahresSollIstMobile(user, entries, year) {
 
 function saveGleitzeitStartdatumMobile(val) {
   if (appSettings) appSettings.gleitzeit_startdatum = val;
+  // Korrekturrunde 2 (AP-20261119-sammel-aenderungen B2d, Major): nur das geänderte
+  // Feld senden (wie die Desktop-Entsprechung `saveGleitzeitStartdatum`), statt des
+  // kompletten appSettings-Stands – der enthält über `check`/`publicSettings` immer
+  // geleerte Geheimnisse (`smtp_pass`/`gemini_api_key`/`lexoffice_api_key`), die
+  // `save_settings` sonst als „bewusst gelöscht" übernehmen würde.
   fetch('api.php?action=save_settings', {
     method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify(Object.assign({}, appSettings))
+    body: JSON.stringify({ gleitzeit_startdatum: val })
   })
     .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'Speichern fehlgeschlagen.'); })
     .catch(e => showToast(e instanceof Error ? e.message : 'Gleitzeit-Startdatum speichern fehlgeschlagen.'));

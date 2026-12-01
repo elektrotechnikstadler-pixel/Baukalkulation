@@ -123,7 +123,7 @@ try {
     $db = Database::connect();
 } catch (\App\Database\SchemaTooNewException $e) {
     error_log('[Baukalkulation] ' . $e->getMessage());
-    jsonOut(['error' => $e->getMessage()], 503);
+    jsonOut(['error' => 'Datenbank ist neuer als die App – bitte App aktualisieren.'], 503);
 }
 
 // ── Systemadmin sicherstellen ────────────────────────────────
@@ -344,6 +344,7 @@ $routes = [
     'save_wochenplanung'           => ['App\\Handlers\\PlanActions',           'saveWochenplanung'],
     'load_wochenplanung'           => ['App\\Handlers\\PlanActions',           'loadWochenplanung'],
     'load_wochenplanung_display'   => ['App\\Handlers\\PlanActions',           'loadWochenplanungDisplay'],
+    'get_wochenplan_display_token' => ['App\\Handlers\\PlanActions',           'getWochenplanDisplayToken'],
     'get_wochenplan_cal_token'     => ['App\\Handlers\\PlanActions',           'getCalToken'],
     'export_wochenplan_ical'       => ['App\\Handlers\\PlanActions',           'exportIcal'],
 

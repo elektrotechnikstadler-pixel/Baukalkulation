@@ -72,6 +72,8 @@
     transition: background 0.2s;
   }
   .week-nav button:hover { background: var(--grey-200); }
+  .week-nav button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .week-nav button:disabled:hover { background: var(--grey-100); }
   .week-nav button.today-btn { background: var(--primary); color: white; font-size: 0.85rem; }
   .week-nav button.today-btn:hover { background: #0096B7; }
   .week-nav select {
@@ -264,9 +266,9 @@
 </div>
 
 <div class="week-nav">
-  <button onclick="navWeek(-1)" title="Vorherige Woche">‹</button>
+  <button id="btnPrevWeek" onclick="navWeek(-1)" title="Vorherige Woche">‹</button>
   <select id="kwSelect" onchange="jumpToWeek(this.value)"></select>
-  <button onclick="navWeek(1)" title="Nächste Woche">›</button>
+  <button id="btnNextWeek" onclick="navWeek(1)" title="Nächste Woche">›</button>
   <button class="today-btn" onclick="jumpToToday()">Heute</button>
 </div>
 
@@ -287,6 +289,15 @@ let baustellenNamen = {};
 let zeiterfassung = {};
 let displayMonday = null;
 let wpCustomFeiertage = [];
+// F-B2-1 (AP-20261119-sammel-aenderungen B2d): Token aus der Link-URL
+// (von der Verwaltung erzeugt) an die API durchreichen.
+const wpDisplayToken = new URLSearchParams(window.location.search).get('token') || '';
+let wpRefreshTimer = null;
+let wpAccessDenied = false;
+// M9 Korrekturrunde 1: Server-Fenster (additiv, E-088) – begrenzt Blättern/Auswahl,
+// damit nie eine leere Woche außerhalb der gelieferten Daten angezeigt wird.
+let fensterMinMonday = null;
+let fensterMaxMonday = null;
 
 const COLORS = ['#00B4D8','#E67C73','#57BB8A','#F4B400','#7B61FF','#F06292','#26A69A','#FFA726','#3B7FC4','#AB47BC'];
 const DAY_NAMES = ['Mo','Di','Mi','Do','Fr','Sa'];
@@ -303,6 +314,11 @@ function getWeekMonday(date) {
 }
 function dateKey(d) {
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+/** 'YYYY-MM-DD' -> lokales Date um Mitternacht (Gegenstück zu dateKey). */
+function parseYMD(s) {
+  const p = String(s || '').split('-');
+  return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
 }
 function getISOWeek(d) {
   const tmp = new Date(d.getTime());
@@ -398,7 +414,8 @@ function migratePlan(p) {
 // ── Load data from API ──
 async function loadData() {
   try {
-    const res = await fetch('api.php?action=load_wochenplanung_display');
+    const url = 'api.php?action=load_wochenplanung_display' + (wpDisplayToken ? '&token=' + encodeURIComponent(wpDisplayToken) : '');
+    const res = await fetch(url);
     const data = await res.json();
     if (data.ok) {
       plan = migratePlan(data.plan || {});
@@ -406,9 +423,23 @@ async function loadData() {
       baustellenNamen = data.baustellenNamen || {};
       zeiterfassung = data.zeiterfassung || {};
       wpCustomFeiertage = data.custom_feiertage || [];
+      // M9 Korrekturrunde 1: Server-Fenster übernehmen (additiv, E-088 – alte
+      // Clients ohne diese Felder blättern wie zuvor unbegrenzt).
+      if (data.fensterVon) fensterMinMonday = getWeekMonday(parseYMD(data.fensterVon));
+      if (data.fensterBis) fensterMaxMonday = getWeekMonday(parseYMD(data.fensterBis));
+      if (displayMonday) clampDisplayMonday();
       document.getElementById('statusDot').style.background = '#4CAF50';
       document.getElementById('statusText').textContent = 'Verbunden';
       document.getElementById('lastUpdate').textContent = 'Aktualisiert: ' + new Date().toLocaleTimeString('de-DE');
+    } else if (res.status === 403) {
+      // F-B2-1: Link ungültig/erneuert – klarer Hinweis statt Endlos-Reload.
+      wpAccessDenied = true;
+      if (wpRefreshTimer) { clearInterval(wpRefreshTimer); wpRefreshTimer = null; }
+      document.getElementById('statusDot').style.background = '#C62828';
+      document.getElementById('statusText').textContent = 'Zugriff verweigert';
+      document.getElementById('content').innerHTML =
+        '<div style="text-align:center;padding:60px 20px;color:#C62828;font-size:1.05rem;">'
+        + '⚠ Anzeige-Link ungültig oder erneuert – bitte neuen Link in der Verwaltung erzeugen.</div>';
     }
   } catch (e) {
     console.warn('Laden fehlgeschlagen:', e);
@@ -418,17 +449,16 @@ async function loadData() {
 }
 
 // ── Build KW selector ──
+// M9 Korrekturrunde 1: direkt aus dem Server-Fenster aufbauen (vorher
+// kalenderjahrbasiert mit 53 Iterationen – konnte KW 1 des Folgejahres
+// enthalten, obwohl der Server diese Woche nicht mehr lieferte).
 function buildKwSelector() {
   const sel = document.getElementById('kwSelect');
   if (!sel) return;
-  const year = new Date().getFullYear();
-  const jan4 = new Date(year, 0, 4);
-  const firstMon = getWeekMonday(jan4);
   sel.innerHTML = '';
-  for (let i = 0; i < 53; i++) {
-    const mon = new Date(firstMon);
-    mon.setDate(mon.getDate() + i * 7);
-    if (mon.getFullYear() > year && getISOWeek(mon) > 1) break;
+  if (!fensterMinMonday || !fensterMaxMonday) return;
+  const mon = new Date(fensterMinMonday);
+  while (mon <= fensterMaxMonday) {
     const kw = getISOWeek(mon);
     const monStr = mon.toLocaleDateString('de-DE', {day:'2-digit',month:'2-digit'});
     const end = new Date(mon); end.setDate(end.getDate() + 5);
@@ -438,21 +468,32 @@ function buildKwSelector() {
     opt.textContent = `KW ${kw} (${monStr} – ${endStr})`;
     if (displayMonday && dateKey(mon) === dateKey(displayMonday)) opt.selected = true;
     sel.appendChild(opt);
+    mon.setDate(mon.getDate() + 7);
   }
+}
+
+/** Hält `displayMonday` innerhalb des vom Server gelieferten Anzeige-Fensters. */
+function clampDisplayMonday() {
+  if (!displayMonday) return;
+  if (fensterMinMonday && displayMonday < fensterMinMonday) displayMonday = new Date(fensterMinMonday);
+  if (fensterMaxMonday && displayMonday > fensterMaxMonday) displayMonday = new Date(fensterMaxMonday);
 }
 
 // ── Navigation ──
 function navWeek(delta) {
   displayMonday.setDate(displayMonday.getDate() + delta * 7);
+  clampDisplayMonday();
   render();
 }
 function jumpToWeek(val) {
   const parts = val.split('-');
   displayMonday = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+  clampDisplayMonday();
   render();
 }
 function jumpToToday() {
   displayMonday = getWeekMonday(new Date());
+  clampDisplayMonday();
   render();
 }
 
@@ -473,6 +514,12 @@ function render() {
 
   // Update KW selector
   buildKwSelector();
+
+  // Blätter-Buttons am Fensterrand deaktivieren (M9 Korrekturrunde 1).
+  const btnPrev = document.getElementById('btnPrevWeek');
+  const btnNext = document.getElementById('btnNextWeek');
+  if (btnPrev) btnPrev.disabled = !!(fensterMinMonday && dateKey(monday) <= dateKey(fensterMinMonday));
+  if (btnNext) btnNext.disabled = !!(fensterMaxMonday && dateKey(monday) >= dateKey(fensterMaxMonday));
 
   // Days (Mo-Sa)
   const days = [];
@@ -592,11 +639,13 @@ function render() {
 async function init() {
   displayMonday = getWeekMonday(new Date());
   await loadData();
+  if (wpAccessDenied) return; // kein Render über den 403-Hinweis hinaus, kein Reload-Spam
   render();
 
   // Auto-refresh every 30 seconds
-  setInterval(async () => {
+  wpRefreshTimer = setInterval(async () => {
     await loadData();
+    if (wpAccessDenied) return;
     render();
   }, 30000);
 }

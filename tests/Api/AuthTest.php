@@ -175,7 +175,14 @@ final class AuthTest extends ApiTestCase
         $this->assertOk($this->api->post('save_settings', ['firma_name' => 'Elektro Muster']));
         $this->assertTrue($this->api->get('load_settings')->json()['settings']['smtp_pass_gesetzt']);
 
+        // Korrekturrunde 2 (B2d, AP-20261119-sammel-aenderungen): ein leerer Wert
+        // allein löscht ein Geheimnis nicht mehr (Schutz vor versehentlichem
+        // Löschen durch Voll-Sends, z. B. den mobilen Gleitzeit-Pfad) – bewusstes
+        // Löschen läuft über das Flag-Muster `{key}_loeschen`.
         $this->assertOk($this->api->post('save_settings', ['smtp_pass' => '']));
+        $this->assertTrue($this->api->get('load_settings')->json()['settings']['smtp_pass_gesetzt'], 'Leerer Wert allein darf das Geheimnis nicht löschen.');
+
+        $this->assertOk($this->api->post('save_settings', ['smtp_pass_loeschen' => true]));
         $this->assertFalse($this->api->get('load_settings')->json()['settings']['smtp_pass_gesetzt']);
     }
 

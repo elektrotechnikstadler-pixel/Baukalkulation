@@ -741,7 +741,8 @@ class Din1090Actions
             echo json_encode(['ok' => true, 'count' => $count]);
         } catch (\Throwable $e) {
             $this->db->rollBack();
-            echo json_encode(['ok' => false, 'error' => 'Fehler beim Kopieren: ' . $e->getMessage()]);
+            error_log('[Din1090] Kopieren fehlgeschlagen: ' . $e->getMessage());
+            echo json_encode(['ok' => false, 'error' => 'Fehler beim Kopieren.']);
         }
     }
 

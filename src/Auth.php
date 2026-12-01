@@ -10,10 +10,10 @@ class Auth
     private static ?array $permissionsCache = null;
 
     /** In der DB verschlüsselte Einstellungen (SecretBox); werden nie an den Browser geliefert. */
-    public const SECRET_SETTINGS = ['smtp_pass', 'gemini_api_key', 'lexoffice_api_key'];
+    public const SECRET_SETTINGS = ['smtp_pass', 'gemini_api_key', 'lexoffice_api_key', 'wochenplan_display_token'];
 
     /** Nur serverseitig gesetzte Einstellungen – `save_settings` darf sie nicht überschreiben. */
-    public const SERVER_SETTINGS = ['rechnung_erzeugung', 'lexoffice_profil'];
+    public const SERVER_SETTINGS = ['rechnung_erzeugung', 'lexoffice_profil', 'wochenplan_display_token'];
 
     // ── Auth-Checks ──────────────────────────────────────────
     public static function requireAuth(): void
@@ -162,6 +162,10 @@ class Auth
             'smtp_from_name'          => '',
             'smtp_security'           => 'tls',
             'gleitzeit_enabled'       => true,
+            // F-B2-1 (AP-20261119-sammel-aenderungen B2d): geheimer Token für die
+            // anmeldefreie Wochenplan-Anzeige (Muster iCal-Token, aber als
+            // Einstellung statt eigener Tabelle gespeichert – keine Schemaänderung).
+            'wochenplan_display_token' => '',
             'ze_custom_typen'         => [],
             'zeiterfassung_abschluss_jahr' => 0,
             'auswertung_archiv_abschluss_jahr' => 0,

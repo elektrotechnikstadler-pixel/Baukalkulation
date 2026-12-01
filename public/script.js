@@ -11300,6 +11300,7 @@ async function showAllgemeinSettings() {
       loadServersicherung();
       loadNasAbgleich();
       loadUeberwachung();
+      wpLoadDisplayTokenLink();
     }
   } catch(e) {
     view.innerHTML = '<p style="color:red">Netzwerkfehler.</p>';
@@ -11513,6 +11514,12 @@ function renderAllgemeinSettings(view, s) {
         <label style="font-size:.85rem;display:block;margin-bottom:4px">Port (optional, z.B. 8080):</label>
         <input type="text" class="form-control" value="${esc(s.wochenplan_display_port || '')}" id="settWpPort" style="width:120px;font-size:.9rem" onchange="updateSetting('wochenplan_display_port',this.value)">
         <p style="font-size:.78rem;color:#888;margin-top:4px">Leer = Standard-Port des Webservers</p>
+        <div style="margin-top:12px;border-top:1px solid #e0e0e0;padding-top:12px">
+          <label style="font-size:.85rem;display:block;margin-bottom:4px">Anzeige-Link (ohne Anmeldung aufrufbar):</label>
+          <button class="btn btn-secondary btn-sm" onclick="wpGenerateDisplayToken()">Anzeige-Link erzeugen/erneuern</button>
+          <p style="font-size:.78rem;color:#888;margin:4px 0 0">Erneuern macht einen zuvor erzeugten Link ungültig – bestehende Anzeigen (Tablets/Bildschirme) müssen dann neu eingerichtet werden.</p>
+          <div id="wpDisplayLinkWrap" style="display:flex;gap:6px;margin-top:8px"></div>
+        </div>
       </div>
 
       <!-- Firmendaten -->
@@ -12748,15 +12755,21 @@ async function lexofficeModusSetzen(modus) {
 
 async function updateSetting(key, value) {
   const statusEl = document.getElementById('settSaveStatus');
+  const isSecret = (key === 'smtp_pass' || key === 'gemini_api_key' || key === 'lexoffice_api_key');
+  // Korrekturrunde 2 (AP-20261119-sammel-aenderungen B2d, Major): bewusstes Löschen
+  // eines Geheimnisses (leeres Feld) sendet das Lösch-Flag statt eines leeren Werts,
+  // da `save_settings` einen leeren/fehlenden Geheimnis-Wert jetzt als „nicht
+  // gemeint" ignoriert (Schutz vor versehentlichem Löschen durch Voll-Sends).
+  const body = (isSecret && value === '') ? { [key + '_loeschen']: true } : { [key]: value };
   try {
     const r = await fetch('api.php?action=save_settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ [key]: value })
+      body: JSON.stringify(body)
     });
     const j = await r.json();
     if (j.ok) {
-      if (key === 'smtp_pass' || key === 'gemini_api_key' || key === 'lexoffice_api_key') {
+      if (isSecret) {
         // Geheimnisse bleiben nur auf dem Server
         appSettings[key + '_gesetzt'] = value !== '';
         appSettings[key] = '';
@@ -20027,6 +20040,48 @@ async function openWpCalendarShare() {
   } catch(e) {
     alert('Fehler: ' + e.message);
   }
+}
+
+/** F-B2-1 (AP-20261119-sammel-aenderungen B2d): Admin erzeugt/erneuert den
+ *  geheimen Token-Link für die anmeldefreie Wochenplan-Anzeige. Erneuern
+ *  macht den zuvor ausgegebenen Link ungültig (nur ein Token gespeichert). */
+async function wpGenerateDisplayToken() {
+  if (!confirm('Einen neuen Anzeige-Link erzeugen? Ein zuvor ausgegebener Link wird dadurch ungültig.')) return;
+  try {
+    const r = await fetch('api.php?action=get_wochenplan_display_token', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+    });
+    const j = await r.json();
+    if (!j.ok || !j.token) { alert(j.error || 'Fehler beim Erzeugen des Links.'); return; }
+    wpRenderDisplayLink(j.token);
+  } catch(e) {
+    alert('Netzwerkfehler: ' + e.message);
+  }
+}
+
+/** Zeigt den bestehenden Anzeige-Link an (ohne ihn zu erneuern) – Review B2d
+ *  Korrekturrunde 1, Hinweis: bisher ließ sich der Link nicht erneut ansehen. */
+async function wpLoadDisplayTokenLink() {
+  try {
+    const r = await fetch('api.php?action=get_wochenplan_display_token');
+    const j = await r.json();
+    if (!j.ok) return;
+    if (j.token) {
+      wpRenderDisplayLink(j.token);
+    } else {
+      const wrap = document.getElementById('wpDisplayLinkWrap');
+      if (wrap) wrap.innerHTML = '<em style="font-size:.78rem;color:#888">Noch kein Anzeige-Link erzeugt.</em>';
+    }
+  } catch(e) { /* Button zum Erzeugen bleibt in jedem Fall nutzbar */ }
+}
+
+/** Baut Link + Kopieren-Button für den Wochenplan-Anzeige-Token. */
+function wpRenderDisplayLink(token) {
+  const wrap = document.getElementById('wpDisplayLinkWrap');
+  if (!wrap) return;
+  const url = window.location.origin + window.location.pathname.replace(/[^/]*$/, '') + 'wochenplan_display.html?token=' + encodeURIComponent(token);
+  wrap.innerHTML = `<input type="text" readonly value="${esc(url)}" id="wpDisplayLinkInput" class="form-control" style="flex:1;font-size:.78rem;padding:6px 8px;">
+    <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('wpDisplayLinkInput').value).then(()=>this.textContent='Kopiert ✓').catch(()=>{})">Kopieren</button>`;
 }
 
 /** Alle/keine Mitarbeiter im Abo-Dialog an-/abwählen. */

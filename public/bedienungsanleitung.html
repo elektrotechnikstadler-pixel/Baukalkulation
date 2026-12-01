@@ -260,7 +260,7 @@
         <li><strong>Löschen oder Archivieren im Projekt:</strong> Eine im Projekt gelöschte (Desktop und mobil) oder archivierte (Desktop) Import-Buchung wird nicht erneut angelegt und nicht als Fehlbuchung gemeldet. Beim Wiederherstellen aus dem Archiv wird sie wieder normal abgeglichen.</li>
         <li><strong>Selbstheilung:</strong> Steht eine Import-Buchung in einem anderen Projekt als ihr Zeiteintrag (etwa weil ein noch nicht aktualisiertes Gerät einen älteren Stand gespeichert hat), verschiebt das nächste Speichern der Zeiterfassung des Mitarbeiters sie mit allen Werten – auch Handänderungen – in das richtige Projekt. Doppelte Import-Buchungen desselben Zeiteintrags werden dabei auf eine reduziert; eine von Hand geänderte Kopie hat Vorrang.</li>
       </ul>
-      <p>Jeder angemeldete Benutzer kann seine eigene Zeiterfassung verwenden. Das Ändern von Mitarbeiterdaten ist Administratoren vorbehalten. Fremde Stunden und deren Auswertung sind nur mit der jeweils erforderlichen Zeitverwaltungs- oder Auswertungsberechtigung sichtbar und bearbeitbar.</p>
+      <p>Jeder angemeldete Benutzer kann seine eigene Zeiterfassung verwenden. Das Ändern von Mitarbeiterdaten ist Administratoren vorbehalten. Fremde Stunden und deren Auswertung sind nur mit der jeweils erforderlichen Zeitverwaltungs- oder Auswertungsberechtigung sichtbar und bearbeitbar. Ohne das Recht „Alle Stunden sehen" (oder eine Auswertungsberechtigung) zeigen Ansichten mit Kollegenstunden (z. B. Wochenplanung) bei fremden Buchungen nur Datum, Typ, Baustelle und Stunden – ohne Bemerkung und ohne Von/Bis-Zeiten; die eigenen Buchungen bleiben immer vollständig sichtbar.</p>
     </section>
 
     <section id="wochenplanung">
@@ -273,6 +273,9 @@
         <li>Abo-Link für iPhone/iPad/Mac, Google Kalender oder andere Apps (Outlook) übernehmen – der Kalender aktualisiert sich automatisch.</li>
       </ol>
       <p>Der Feed enthält Wochenplanung, Termine und Stundenerfassung (Urlaub/Krank/Arbeitstage), gefiltert nach Berechtigung und Ihrer Mitarbeiter-Auswahl.</p>
+      <h3>Anzeige-Link für Bildschirme/Tablets (ohne Anmeldung)</h3>
+      <p>In der Verwaltung unter <strong>Wochenplan Screenansicht</strong> erzeugt ein Administrator über <strong>Anzeige-Link erzeugen/erneuern</strong> einen geheimen Link (mit Token), der ohne Anmeldung aufgerufen werden kann. Beim erneuten Öffnen der Verwaltung wird ein bereits erzeugter Link angezeigt, ohne ihn zu erneuern. Erneuern macht einen zuvor ausgegebenen Link sofort ungültig – bereits eingerichtete Bildschirme müssen dann mit dem neuen Link aktualisiert werden. Bestehende Anzeigen aus einer Version vor diesem Update müssen einmalig neu eingerichtet werden, da der Link vorher keinen Token brauchte. Angemeldete Nutzer mit dem Recht „Alle sehen" (Wochenplanung) können die Anzeige weiterhin ohne Token aufrufen. Die Anzeige zeigt nur einen Zeitraum von einer Woche vor bis acht Wochen nach der aktuellen Woche; die Blätter-Pfeile sind am Rand dieses Zeitraums deaktiviert.</p>
+      <p>Hinweis: Nach einem Update einen bereits geöffneten Anzeige-Tab einmal neu laden, damit ein erneuerter Link oder die reduzierten Daten wirksam werden.</p>
     </section>
 
     <section id="termine">

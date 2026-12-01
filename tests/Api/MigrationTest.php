@@ -90,7 +90,10 @@ final class MigrationTest extends ApiTestCase
 
         $json = $this->assertStatus(503, $this->server->client()->get('check'));
 
-        $this->assertStringContainsString('neuer als diese App-Version', $json['error']);
+        // M12 (AP-20261119-sammel-aenderungen B2d, E-014): feste Meldung statt
+        // Exception-Text (Schema-Versionsnummern waren zuvor anonym einsehbar).
+        $this->assertSame('Datenbank ist neuer als die App – bitte App aktualisieren.', $json['error']);
+        $this->assertStringNotContainsString('99991231235959', $json['error']);
     }
 
     public function testConsoleMeldetSchemaStatus(): void

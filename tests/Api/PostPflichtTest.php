@@ -102,6 +102,9 @@ final class PostPflichtTest extends ApiTestCase
         'metallzuschlag_auto_fetch', // nur mit force schreibend (dann Auth::requirePost())
         'update_check',              // nur mit force schreibend (dann Auth::requirePost())
         'get_wochenplan_cal_token',   // nur mit `users` schreibend (dann Auth::requirePost())
+        // GET: Admin-Leseabruf des bestehenden Anzeige-Links ohne ihn zu erneuern;
+        // nur mit POST wird ein neues Token erzeugt/das alte ersetzt (dann Auth::requirePost()).
+        'get_wochenplan_display_token',
         'metallprofile_catalog', 'list_files', 'load_kunden', 'datanorm_status',
         'backup_download', 'download_archive_excel', 'download_archive_json',
         'download_archive_all',

@@ -4,6 +4,7 @@ namespace App\Handlers;
 use App\Auth;
 use App\Services\AuditService;
 use App\Services\BelegPdfService;
+use App\Services\MailConfigException;
 use App\Services\MailService;
 use App\Services\RechnungsModus;
 use App\Services\ZugferdService;
@@ -90,7 +91,8 @@ class EmailActions
             $result  = $mod->getPdfData($protokollId);
             error_reporting($prevErr);
         } catch (\RuntimeException $e) {
-            \jsonOut(['error' => 'PDF konnte nicht erzeugt werden: ' . $e->getMessage()], 500);
+            error_log('[EmailActions] sendVde PDF-Fehler: ' . $e->getMessage());
+            \jsonOut(['error' => 'PDF konnte nicht erzeugt werden.'], 500);
         }
 
         $kunde = $this->_loadKunde($protokoll['kundeId'] ?? null);
@@ -105,8 +107,11 @@ class EmailActions
 
         try {
             MailService::send($cfg, $to, $kunde['firma'] ?? '', $subject, $htmlBody, $result['pdfData'], $result['fileName']);
-        } catch (\RuntimeException $e) {
+        } catch (MailConfigException $e) {
             \jsonOut(['error' => $e->getMessage()], 500);
+        } catch (\RuntimeException $e) {
+            error_log('[EmailActions] sendVde Versandfehler: ' . $e->getMessage());
+            \jsonOut(['error' => 'E-Mail konnte nicht gesendet werden.'], 500);
         }
 
         AuditService::log('email_vde', 'VDE-Protokoll ' . $protokollId . ' per E-Mail gesendet an ' . $to);
@@ -166,7 +171,8 @@ class EmailActions
             );
         } catch (\RuntimeException $e) {
             error_reporting($prevErr);
-            \jsonOut(['error' => 'PDF konnte nicht erzeugt werden: ' . $e->getMessage()], 500);
+            error_log('[EmailActions] sendRechnung PDF-Fehler: ' . $e->getMessage());
+            \jsonOut(['error' => 'PDF konnte nicht erzeugt werden.'], 500);
         } finally {
             error_reporting($prevErr);
         }
@@ -183,8 +189,11 @@ class EmailActions
 
         try {
             MailService::send($cfg, $to, $kunde['firma'] ?? '', $subject, $htmlBody, $pdfData, $fileName);
-        } catch (\RuntimeException $e) {
+        } catch (MailConfigException $e) {
             \jsonOut(['error' => $e->getMessage()], 500);
+        } catch (\RuntimeException $e) {
+            error_log('[EmailActions] sendRechnung Versandfehler: ' . $e->getMessage());
+            \jsonOut(['error' => 'E-Mail konnte nicht gesendet werden.'], 500);
         }
 
         AuditService::log('email_rechnung', 'Rechnung ' . $rechnungId . ' per E-Mail gesendet an ' . $to);
@@ -236,7 +245,8 @@ class EmailActions
             $pdfData = (new BelegPdfService())->pdfFuerBeleg($this->db, $angebot, $settings);
         } catch (\RuntimeException $e) {
             error_reporting($prevErr);
-            \jsonOut(['error' => 'PDF konnte nicht erzeugt werden: ' . $e->getMessage()], 500);
+            error_log('[EmailActions] sendAngebot PDF-Fehler: ' . $e->getMessage());
+            \jsonOut(['error' => 'PDF konnte nicht erzeugt werden.'], 500);
         } finally {
             error_reporting($prevErr);
         }
@@ -253,8 +263,11 @@ class EmailActions
 
         try {
             MailService::send($cfg, $to, $kunde['firma'] ?? '', $subject, $htmlBody, $pdfData, $fileName);
-        } catch (\RuntimeException $e) {
+        } catch (MailConfigException $e) {
             \jsonOut(['error' => $e->getMessage()], 500);
+        } catch (\RuntimeException $e) {
+            error_log('[EmailActions] sendAngebot Versandfehler: ' . $e->getMessage());
+            \jsonOut(['error' => 'E-Mail konnte nicht gesendet werden.'], 500);
         }
 
         AuditService::log('email_angebot', 'Angebot ' . $rechnungId . ' per E-Mail gesendet an ' . $to);
@@ -292,8 +305,11 @@ class EmailActions
 
         try {
             MailService::send($cfg, $to, '', $subject, $htmlBody, $pdfData, 'DIN1090_Protokoll.pdf');
-        } catch (\RuntimeException $e) {
+        } catch (MailConfigException $e) {
             \jsonOut(['error' => $e->getMessage()], 500);
+        } catch (\RuntimeException $e) {
+            error_log('[EmailActions] sendDin1090 Versandfehler: ' . $e->getMessage());
+            \jsonOut(['error' => 'E-Mail konnte nicht gesendet werden.'], 500);
         }
 
         AuditService::log('email_din1090', 'DIN 1090-Protokoll per E-Mail gesendet an ' . $to);

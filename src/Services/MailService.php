@@ -68,7 +68,7 @@ class MailService
             $fromEmail = $cfg['smtp_from_email'] ?? '';
             $fromName  = $cfg['smtp_from_name']  ?? '';
             if (!$fromEmail) {
-                throw new \RuntimeException('Absender-E-Mail nicht konfiguriert. Bitte SMTP-Einstellungen im Admin-Bereich prüfen.');
+                throw new MailConfigException('Absender-E-Mail nicht konfiguriert. Bitte SMTP-Einstellungen im Admin-Bereich prüfen.');
             }
             $mail->setFrom($fromEmail, $fromName);
             $mail->addAddress($to, $toName);

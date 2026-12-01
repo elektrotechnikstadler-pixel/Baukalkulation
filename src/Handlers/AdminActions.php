@@ -54,6 +54,22 @@ class AdminActions
         $allowed = array_diff(array_keys($current), Auth::SERVER_SETTINGS);
         $vorherLexSchluessel = (string)($current['lexoffice_api_key'] ?? '');
         foreach ($allowed as $key) {
+            // Korrekturrunde 2 (AP-20261119-sammel-aenderungen B2d, Major): Geheimnisse
+            // (SECRET_SETTINGS) nur mit ausdrücklich nicht-leerem Wert ändern; leer
+            // oder fehlend lässt den bestehenden Wert unangetastet. Ein Client, der
+            // (wie der mobile Gleitzeit-Pfad) versehentlich den kompletten, über
+            // `publicSettings()` geleerten Einstellungs-Stand zurücksendet, löscht
+            // damit keine Geheimnisse mehr. Bewusstes Löschen bleibt über das
+            // bestehende Flag-Muster möglich (`{$key}_loeschen`, analog
+            // `backup_email_passwort_loeschen` in saveErinnerungSettings()).
+            if (in_array($key, Auth::SECRET_SETTINGS, true)) {
+                if (!empty($this->body[$key . '_loeschen'])) {
+                    $current[$key] = '';
+                } elseif (array_key_exists($key, $this->body) && trim((string)$this->body[$key]) !== '') {
+                    $current[$key] = trim((string)$this->body[$key]);
+                }
+                continue;
+            }
             if (array_key_exists($key, $this->body)) {
                 if (is_bool($current[$key])) {
                     $current[$key] = (bool)$this->body[$key];

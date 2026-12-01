@@ -957,7 +957,8 @@ class BaustelleActions
             $this->db->commit();
         } catch (\Throwable $e) {
             $this->db->rollBack();
-            jsonOut(['error' => 'Sortierung konnte nicht gespeichert werden: ' . $e->getMessage()], 500);
+            error_log('[BaustelleActions] saveSubSortOrder fehlgeschlagen: ' . $e->getMessage());
+            jsonOut(['error' => 'Sortierung konnte nicht gespeichert werden.'], 500);
         }
         jsonOut(['ok' => true]);
     }

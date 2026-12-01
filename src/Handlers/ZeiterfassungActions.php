@@ -1769,6 +1769,11 @@ class ZeiterfassungActions
     public function loadAll(): void
     {
         Auth::requireAuth();
+        // F-B2-2 (AP-20261119-sammel-aenderungen B2d, L8): Nutzer ohne
+        // canSeeAllStunden/canSeeStundenauswertung sehen fremde Buchungen nur
+        // reduziert (Felder unverändert, nur Teilmenge – E-088).
+        $ownUsername = (string)($_SESSION['username'] ?? '');
+        $vollzugriff = Auth::canDo($this->db, 'canSeeAllStunden') || Auth::canDo($this->db, 'canSeeStundenauswertung');
         $rows = $this->db->query("SELECT username, entryId, datum, typ, baustelleId, stunden, bemerkung, von, bis, pause, stundenKatId, clientUuid, status, errorCode, errorMessage, baustelleName, tagesanteil FROM zeiterfassung ORDER BY username, datum, pk")->fetchAll();
         $data = [];
         foreach ($rows as $r) {
@@ -1792,8 +1797,20 @@ class ZeiterfassungActions
                 'baustelleName'=> (string)($r['baustelleName'] ?? ''),
                 'tagesanteil' => Sollzeit::tagesanteil($r),
             ];
+            if (!$vollzugriff && $u !== $ownUsername) {
+                // Fremde Buchung ohne Zusatzrecht: nur das, was die Wochenplanung
+                // zur Zuordnung braucht (Feldnamen unverändert, Rest entfällt).
+                $entry = [
+                    'id'          => $entry['id'],
+                    'datum'       => $entry['datum'],
+                    'typ'         => $entry['typ'],
+                    'baustelleId' => $entry['baustelleId'],
+                    'stunden'     => $entry['stunden'],
+                    'tagesanteil' => $entry['tagesanteil'],
+                ];
+            }
             $data[$u]['entries'][] = $entry;
-            if ($entry['id'] !== null && $entry['id'] >= $data[$u]['nextId']) {
+            if (($entry['id'] ?? null) !== null && $entry['id'] >= $data[$u]['nextId']) {
                 $data[$u]['nextId'] = $entry['id'] + 1;
             }
         }

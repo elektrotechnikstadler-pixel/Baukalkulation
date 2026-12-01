@@ -229,7 +229,8 @@ class Module extends AbstractModule
             $this->db->commit();
         } catch (\Throwable $e) {
             $this->db->rollBack();
-            \jsonOut(['error' => 'Speicherfehler: ' . $e->getMessage()], 500);
+            error_log('[Aufmass] Speicherfehler: ' . $e->getMessage());
+            \jsonOut(['error' => 'Speicherfehler.'], 500);
         }
 
         $this->audit('save', "id=$id titel=$titel pos=" . count($positionen));
@@ -319,7 +320,8 @@ class Module extends AbstractModule
             $this->db->commit();
         } catch (\Throwable $e) {
             $this->db->rollBack();
-            \jsonOut(['error' => 'Übernahme fehlgeschlagen: ' . $e->getMessage()], 500);
+            error_log('[Aufmass] Übernahme fehlgeschlagen: ' . $e->getMessage());
+            \jsonOut(['error' => 'Übernahme fehlgeschlagen.'], 500);
         }
 
         $this->audit('uebernahme', "id=$id positionen=" . count($rows));

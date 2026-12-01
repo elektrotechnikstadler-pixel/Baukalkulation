@@ -267,7 +267,8 @@ class Module extends AbstractModule
             \jsonOut(['ok' => true, 'menge' => $neu, 'artikel' => ['id' => (int)$art['id'], 'bezeichnung' => $art['bezeichnung'], 'einheit' => $art['einheit']]]);
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
-            \jsonOut(['error' => 'Buchung fehlgeschlagen: ' . $e->getMessage()], 500);
+            error_log('[Lager] Buchung fehlgeschlagen: ' . $e->getMessage());
+            \jsonOut(['error' => 'Buchung fehlgeschlagen.'], 500);
         }
     }
 
