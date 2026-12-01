@@ -99,7 +99,10 @@ class Module extends AbstractModule
                 });
             case 'projekt_belege':
                 $baustelleId = $this->projektZugriff($settings);
-                $this->mitSync($settings, fn(LexofficeSync $s) => ['belege' => (new LexofficeProjekt($this->db, $s))->belege($baustelleId)]);
+                $this->mitSync($settings, fn(LexofficeSync $s) => [
+                    'belege'      => ($p = new LexofficeProjekt($this->db, $s))->belege($baustelleId),
+                    'abgerechnet' => $p->abgerechnet($baustelleId),
+                ]);
             case 'projekt_abgleichen':
                 $this->nurPost();
                 $baustelleId = $this->projektZugriff($settings);

@@ -433,3 +433,9 @@ bleibt rot wegen 17 **vorbestehender** veralteter Einträge jenes AP (z. B. `set
 - E-037, E-100 (Vorgabe Nutzer 2026-11-26: Prüfläufe und Tests tokenfrei) – E-100 in AGENTS.md (auf Wunsch).
 - E-003 2. Auftreten → php-backend.instructions.md. Kandidaten: abhängige Einstellungen beim Ändern der Grundlage
   zurücksetzen; Werkzeug-Exit-Code statt Logtext auswerten.
+
+**Teil-/Schlussrechnung (2026-12-02):** Maskenoption `rechnungsart` (`teil` | `schluss`, nur Belegart Rechnung) →
+Lexware-`title` „n. Teilrechnung“/„Schlussrechnung“ und lokale Spalte `lexoffice_belege.rechnungsart`
+(Migration `20261202000000`, vom Abgleich nicht überschrieben). Es bleibt eine normale Rechnung – keine
+Lexware-Schlussrechnung mit `downPaymentDeductions`. `projekt_belege`/`projekt_abgleichen` liefern zusätzlich
+`abgerechnet` („art:id“ → lexId); die Positionslisten zeigen daraus das Kennzeichen „abgerechnet“.

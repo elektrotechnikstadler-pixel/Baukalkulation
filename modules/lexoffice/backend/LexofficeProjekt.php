@@ -75,6 +75,9 @@ final class LexofficeProjekt
         foreach ($beleg['positionen'] as $p) {
             $inBeleg[$p['art'] . ':' . $p['id']] = true;
         }
+        if ($auswahl['belegart'] === 'rechnung' && array_filter($alle, static fn($p) => $p['abgerechnet'] && isset($inBeleg[$p['art'] . ':' . $p['id']]))) {
+            $hinweise[] = 'Enthält bereits abgerechnete Positionen – frühere Teilrechnungen werden nicht automatisch abgezogen.';
+        }
 
         return [
             'projekt'    => ['id' => $baustelleId, 'name' => $projekt['name'], 'kunde' => $kunde ? trim(($kunde['firma'] ?: $kunde['vorname'] . ' ' . $kunde['nachname'])) : ''],
@@ -116,12 +119,12 @@ final class LexofficeProjekt
             $heute = date('Y-m-d');
             $endpunkt = $auswahl['belegart'] === 'angebot' ? 'quotations' : 'invoices';
             $belegGesendet = true;
-            $antwort = $this->sync->client()->post('/v1/' . $endpunkt, LexofficeBeleg::anfrage($beleg, $auswahl, $contactId, $heute));
+            $antwort = $this->sync->client()->post('/v1/' . $endpunkt, LexofficeBeleg::anfrage($beleg, $auswahl, $contactId, $heute, $this->titel($baustelleId, $auswahl)));
             $lexId = (string) ($antwort['id'] ?? '');
             if ($lexId === '') {
                 throw new LexofficeFehler('nicht_erreichbar', 0, 'Antwort ohne Beleg-ID');
             }
-            $this->vermerken($baustelleId, $projekt['kundeId'], $lexId, $auswahl['belegart'], $beleg, $heute);
+            $this->vermerken($baustelleId, $projekt['kundeId'], $lexId, $auswahl, $beleg, $heute);
         } catch (LexofficeFehler $e) {
             if ($belegGesendet) {
                 $this->sperreBeenden($baustelleId, $token, $e);
@@ -142,13 +145,13 @@ final class LexofficeProjekt
         } catch (\Throwable $e) {
             error_log('[Lexoffice] Sperre für Projekt ' . $baustelleId . ' nicht freigegeben: ' . $e->getMessage());
         }
-        return ['lexId' => $lexId, 'belegart' => $auswahl['belegart'], 'link' => self::APP_URL . $endpunkt . '/edit/' . rawurlencode($lexId), 'summen' => $beleg['summen']];
+        return ['lexId' => $lexId, 'belegart' => $auswahl['belegart'], 'rechnungsart' => $auswahl['belegart'] === 'rechnung' ? $auswahl['rechnungsart'] : '', 'link' => self::APP_URL . $endpunkt . '/edit/' . rawurlencode($lexId), 'summen' => $beleg['summen']];
     }
 
     /** @return list<array<string,mixed>> Lexware-Belege des Projekts (geprüftes Konto) */
     public function belege(int $baustelleId): array
     {
-        $stmt = $this->db->prepare('SELECT lexId, belegart, nummer, datum, netto, brutto, status, bezahltAm, schlussrechnung FROM lexoffice_belege WHERE baustelleId = ? AND organisationId = ? ORDER BY datum, id');
+        $stmt = $this->db->prepare('SELECT lexId, belegart, nummer, datum, netto, brutto, status, bezahltAm, schlussrechnung, rechnungsart FROM lexoffice_belege WHERE baustelleId = ? AND organisationId = ? ORDER BY datum, id');
         $stmt->execute([$baustelleId, $this->sync->organisationId()]);
         return array_map(static function ($b) {
             $b['schlussrechnung'] = (bool) $b['schlussrechnung'];
@@ -230,7 +233,7 @@ final class LexofficeProjekt
                 }
             }
         }
-        return ['belege' => $this->belege($baustelleId), 'neu' => $neu, 'geprueft' => count($gesehen), 'vollstaendig' => $vollstaendig];
+        return ['belege' => $this->belege($baustelleId), 'abgerechnet' => $this->abgerechnet($baustelleId), 'neu' => $neu, 'geprueft' => count($gesehen), 'vollstaendig' => $vollstaendig];
     }
 
     // ── intern ───────────────────────────────────────────────
@@ -286,16 +289,27 @@ final class LexofficeProjekt
         return ['name' => (string) $row['name'], 'kundeId' => (int) ($row['kundeId'] ?? $data['kundeId'] ?? 0), 'data' => $data];
     }
 
-    /** Projektpositionen mit Kennzeichen „bereits in einem Rechnungsentwurf/einer Rechnung“. */
-    private function positionen(int $baustelleId, array $data): array
+    /**
+     * Abgerechnete Projektpositionen: „art:id“ → lexId des Rechnungsentwurfs/der Rechnung. Stornierte und in
+     * Lexware gelöschte Belege geben ihre Positionen wieder frei.
+     * @return array<string,string>
+     */
+    public function abgerechnet(int $baustelleId): array
     {
-        $stmt = $this->db->prepare('SELECT a.positionArt, a.positionId FROM lexoffice_abrechnung a JOIN lexoffice_belege b ON b.lexId = a.lexId
-            WHERE a.baustelleId = ? AND b.organisationId = ? AND b.status NOT IN (?, ?)');
+        $stmt = $this->db->prepare('SELECT a.positionArt, a.positionId, a.lexId FROM lexoffice_abrechnung a JOIN lexoffice_belege b ON b.lexId = a.lexId
+            WHERE a.baustelleId = ? AND b.organisationId = ? AND b.status NOT IN (?, ?) ORDER BY b.datum, b.id');
         $stmt->execute([$baustelleId, $this->sync->organisationId(), 'voided', 'geloescht']);
         $abgerechnet = [];
         foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $r) {
-            $abgerechnet[$r['positionArt'] . ':' . $r['positionId']] = true;
+            $abgerechnet[$r['positionArt'] . ':' . $r['positionId']] = (string) $r['lexId'];
         }
+        return $abgerechnet;
+    }
+
+    /** Projektpositionen mit Kennzeichen „bereits in einem Rechnungsentwurf/einer Rechnung“. */
+    private function positionen(int $baustelleId, array $data): array
+    {
+        $abgerechnet = $this->abgerechnet($baustelleId);
         $alle = ProjektPositionen::aus($data, ProjektPositionen::pauschalenKatalog($this->db), ProjektPositionen::stundenKategorien($this->db));
         foreach ($alle as &$p) {
             $p['abgerechnet'] = isset($abgerechnet[$p['art'] . ':' . $p['id']]);
@@ -303,14 +317,31 @@ final class LexofficeProjekt
         return $alle;
     }
 
-    private function vermerken(int $baustelleId, int $kundeId, string $lexId, string $belegart, array $beleg, string $heute): void
+    /** Belegtitel in Lexware: „Schlussrechnung“ bzw. „n. Teilrechnung“ (gezählt ohne stornierte/gelöschte). */
+    private function titel(int $baustelleId, array $auswahl): string
     {
+        if ($auswahl['belegart'] !== 'rechnung') {
+            return '';
+        }
+        if ($auswahl['rechnungsart'] === 'schluss') {
+            return 'Schlussrechnung';
+        }
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM lexoffice_belege WHERE baustelleId = ? AND organisationId = ? AND rechnungsart = 'teil'
+            AND COALESCE(status, '') NOT IN ('voided', 'geloescht')");
+        $stmt->execute([$baustelleId, $this->sync->organisationId()]);
+        return ((int) $stmt->fetchColumn() + 1) . '. Teilrechnung';
+    }
+
+    private function vermerken(int $baustelleId, int $kundeId, string $lexId, array $auswahl, array $beleg, string $heute): void
+    {
+        $belegart = $auswahl['belegart'];
         $this->db->beginTransaction();
         try {
-            $this->db->prepare("INSERT INTO lexoffice_belege (lexId, organisationId, belegart, datum, netto, brutto, status, baustelleId, kundeId, geprueftAm)
-                VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?)")
+            $this->db->prepare("INSERT INTO lexoffice_belege (lexId, organisationId, belegart, datum, netto, brutto, status, baustelleId, kundeId, rechnungsart, geprueftAm)
+                VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)")
                 ->execute([$lexId, $this->sync->organisationId(), $belegart === 'angebot' ? 'quotation' : 'invoice', $heute,
-                    $beleg['summen']['netto'], $beleg['summen']['brutto'], $baustelleId, $kundeId, date('c')]);
+                    $beleg['summen']['netto'], $beleg['summen']['brutto'], $baustelleId, $kundeId,
+                    $belegart === 'rechnung' ? $auswahl['rechnungsart'] : '', date('c')]);
             if ($belegart === 'rechnung') {
                 $ins = $this->db->prepare('INSERT INTO lexoffice_abrechnung (baustelleId, positionArt, positionId, lexId) VALUES (?, ?, ?, ?)');
                 $vermerkt = [];

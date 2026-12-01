@@ -4377,6 +4377,11 @@ function toggleMatCategory(catKey) {
   renderMatRows();
 }
 
+/** Kennzeichen „abgerechnet“ (in einer an Lexware übertragenen Rechnung), nur im Lexware-Modus. */
+function _lexAbgerechnet(b, art, id) {
+  return typeof lexofficePositionBadge === 'function' ? lexofficePositionBadge(b, art, String(id)) : '';
+}
+
 function renderMatRows() {
   const b = getBaustelle();
   if (!b) return;
@@ -4442,7 +4447,7 @@ function renderMatRows() {
     const gaBadge = ga > 0 ? `<span class="ga-badge" title="Globaler Aufschlag ${ga}%">+${ga}%</span>` : '';
     tr.innerHTML = `
       <td><input class="cell-input" value="${esc(r.bezeichnung)}"
-            oninput="setMat(${r.id},'bezeichnung',this.value)" placeholder="Bezeichnung">${r.erstelltVon ? `<span class="creator-badge">${esc(r.erstelltVon)}</span>` : ''}</td>
+            oninput="setMat(${r.id},'bezeichnung',this.value)" placeholder="Bezeichnung">${r.erstelltVon ? `<span class="creator-badge">${esc(r.erstelltVon)}</span>` : ''}${_lexAbgerechnet(b, 'material', r.id)}</td>
       <td><input class="cell-input text-right" type="number" value="${r.anzahl}" step="0.01"
             oninput="setMat(${r.id},'anzahl',this.value)"></td>
       <td>${einheitSelect(r.id, r.einheit)}</td>
@@ -4756,7 +4761,7 @@ function renderAzRows() {
     tr.innerHTML = `
       <td><input class="cell-input" value="${esc(r.beschreibung)}"
             oninput="setAz(${r.id},'beschreibung',this.value)" placeholder="Beschreibung" ${canEditAz ? '' : 'disabled'}></td>
-      <td>${(r.erstelltVon || r.zeitUser) ? `<span class="creator-badge">${esc(r.erstelltVon || r.zeitUser)}</span>` : '<span style="color:#bbb">—</span>'}${r.autoImport ? '<span style="background:#C8E6C9;color:#2E7D32;font-size:.65rem;padding:1px 5px;border-radius:3px;margin-left:4px;font-weight:600">Import</span>' : ''}${_azZeitHinweis(r)}</td>
+      <td>${(r.erstelltVon || r.zeitUser) ? `<span class="creator-badge">${esc(r.erstelltVon || r.zeitUser)}</span>` : '<span style="color:#bbb">—</span>'}${r.autoImport ? '<span style="background:#C8E6C9;color:#2E7D32;font-size:.65rem;padding:1px 5px;border-radius:3px;margin-left:4px;font-weight:600">Import</span>' : ''}${_azZeitHinweis(r)}${_lexAbgerechnet(b, 'arbeitszeit', r.id)}</td>
       <td><input class="cell-input" type="date" value="${esc(r.datum || '')}"
             oninput="setAz(${r.id},'datum',this.value)" ${canEditAz ? '' : 'disabled'}></td>
       <td><input class="cell-input text-right" type="number" value="${r.stunden}" min="0" step="0.25"
@@ -5077,7 +5082,7 @@ function renderPauschalenCB() {
     const gesamt = p.preis * (entry.anzahl || 1);
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${pauschaleSelect(entry.entryId, entry.id, canEditP)}</td>
+      <td>${pauschaleSelect(entry.entryId, entry.id, canEditP)}${_lexAbgerechnet(b, 'pauschale', entry.entryId != null ? entry.entryId : entry.id)}</td>
       <td><input class="cell-input" type="date" value="${esc(entry.datum || '')}"
             oninput="setPauschaleField(${entry.entryId},'datum',this.value)" ${canEditP ? '' : 'disabled'}></td>
       <td><input class="cell-input text-right" type="number" value="${entry.anzahl || 1}" min="0" step="0.01"

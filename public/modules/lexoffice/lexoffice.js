@@ -171,11 +171,15 @@
     karte.innerHTML = `<h3>An Lexware Office übertragen – ${h(v.projekt.name)}</h3>
       <p style="font-size:.82rem;color:#555">Kunde: <strong>${h(v.projekt.kunde || '–')}</strong> · Übertragen wird der <em>gespeicherte</em> Projektstand als Entwurf; Nummer und PDF vergibt Lexware Office beim Fertigstellen.</p>
       ${(v.hinweise || []).map(t => `<p class="lex-warn" style="font-size:.82rem">${h(t)}</p>`).join('')}
-      ${belege.length ? `<p style="font-size:.8rem">Bereits übertragen: ${belege.map(b => `<a href="${h(b.link)}" target="_blank" rel="noopener">${b.belegart === 'quotation' ? 'Angebot' : 'Rechnung'} ${h(b.nummer || 'Entwurf')} (${h(b.datum)})</a>`).join(', ')}</p>` : ''}
+      ${belege.length ? `<p style="font-size:.8rem">Bereits übertragen: ${belege.map(b => `<a href="${h(b.link)}" target="_blank" rel="noopener">${h(belegTitel(b))} ${h(b.nummer || 'Entwurf')} (${h(b.datum)})</a>`).join(', ')}</p>` : ''}
       <div class="lex-maske">
         <fieldset><legend>Belegart</legend>
           <label><input type="radio" name="lexBelegart" value="angebot" ${a.belegart === 'angebot' ? 'checked' : ''}> Angebot</label>
           <label><input type="radio" name="lexBelegart" value="rechnung" ${a.belegart === 'rechnung' ? 'checked' : ''}> Rechnungsentwurf</label>
+          <span data-lex-rechnungsart ${a.belegart === 'rechnung' ? '' : 'hidden'} style="display:block;margin-left:22px">
+            <label><input type="radio" name="lexRechnungsart" value="teil" ${a.rechnungsart !== 'schluss' ? 'checked' : ''}> Teilrechnung</label>
+            <label><input type="radio" name="lexRechnungsart" value="schluss" ${a.rechnungsart === 'schluss' ? 'checked' : ''}> Schlussrechnung</label>
+          </span>
         </fieldset>
         <fieldset><legend>Darstellung</legend>${sel('material')}${sel('arbeitszeit')}${sel('pauschale')}</fieldset>
         <fieldset><legend>Optionen</legend>
@@ -192,6 +196,8 @@
       <div class="kunde-form-actions"><button class="btn btn-ghost btn-sm" data-lex-zu>Abbrechen</button>
         <button class="btn btn-primary btn-sm" data-lex-weiter>Vorschau</button></div>`;
     karte.querySelector('[data-lex-zu]').onclick = () => overlay.remove();
+    const rechnungsart = karte.querySelector('[data-lex-rechnungsart]');
+    karte.querySelectorAll('input[name="lexBelegart"]').forEach(r => { r.onchange = () => { rechnungsart.hidden = r.value !== 'rechnung'; }; });
     karte.querySelector('[data-lex-weiter]').onclick = async (ev) => {
       ev.target.disabled = true;
       const auswahl = auswahlLesen(karte);
@@ -214,6 +220,7 @@
     const opt = k => karte.querySelector(`[data-opt="${k}"]`);
     const auswahl = {
       belegart: (karte.querySelector('input[name="lexBelegart"]:checked') || {}).value || 'angebot',
+      rechnungsart: (karte.querySelector('input[name="lexRechnungsart"]:checked') || {}).value || 'teil',
       ueberschriften: opt('ueberschriften').checked, nurOffene: opt('nurOffene').checked, reverseCharge13b: opt('reverseCharge13b').checked,
       von: opt('von').value, bis: opt('bis').value, einleitung: opt('einleitung').value, schluss: opt('schluss').value,
       ausgewaehlt: { material: [], arbeitszeit: [], pauschale: [] },
@@ -233,7 +240,7 @@
       : `<tr><td>${h(li.name)}${li.description ? `<br><small style="white-space:pre-line;color:#666">${h(li.description)}</small>` : ''}</td>
           <td style="text-align:right">${zahl(li.quantity)}</td><td>${h(li.unitName)}</td>
           <td style="text-align:right">${zahl(li.unitPrice.netAmount)} €</td><td style="text-align:right">${euro(li.betrag)} €</td></tr>`).join('');
-    karte.innerHTML = `<h3>Vorschau: ${auswahl.belegart === 'angebot' ? 'Angebot' : 'Rechnungsentwurf'} für ${h(v.projekt.kunde || '–')}</h3>
+    karte.innerHTML = `<h3>Vorschau: ${auswahl.belegart === 'angebot' ? 'Angebot' : (auswahl.rechnungsart === 'schluss' ? 'Schlussrechnung' : 'Teilrechnung') + ' (Entwurf)'} für ${h(v.projekt.kunde || '–')}</h3>
       ${(v.hinweise || []).map(t => `<p class="lex-warn" style="font-size:.82rem">${h(t)}</p>`).join('')}
       <p style="font-size:.82rem;color:#555">${auswahl.belegart === 'rechnung' && v.von ? `Leistungszeitraum ${h(v.von)}${v.bis && v.bis !== v.von ? ' – ' + h(v.bis) : ''} · ` : ''}${h(steuer)}</p>
       <div style="max-height:45vh;overflow:auto"><table class="data-table"><thead><tr><th>Position</th><th>Menge</th><th>Einheit</th><th>Einzelpreis</th><th>Betrag</th></tr></thead>
@@ -320,15 +327,15 @@
       return;
     }
     karte.innerHTML = `<h3>Übertragen ✓</h3>
-      <p>${r.j.belegart === 'angebot' ? 'Das Angebot' : 'Der Rechnungsentwurf'} wurde in Lexware Office angelegt (Netto ${euro(r.j.summen.netto)} €).
-      Bitte dort prüfen und fertigstellen.</p>
+      <p>${r.j.belegart === 'angebot' ? 'Das Angebot' : (r.j.rechnungsart === 'schluss' ? 'Die Schlussrechnung' : 'Die Teilrechnung') + ' (Entwurf)'} wurde in Lexware Office angelegt (Netto ${euro(r.j.summen.netto)} €).
+      Bitte dort prüfen und fertigstellen.${r.j.belegart === 'rechnung' ? ' Die übertragenen Positionen sind im Projekt als „abgerechnet“ markiert.' : ''}</p>
       <div class="kunde-form-actions"><button class="btn btn-ghost btn-sm" data-lex-zu>Schließen</button>
         <a class="btn btn-primary btn-sm" href="${h(r.j.link)}" target="_blank" rel="noopener">In Lexware öffnen</a></div>`;
     karte.querySelector('[data-lex-zu]').onclick = () => overlay.remove();
     // Abschlagsliste/Summen des Projekts mit dem neuen Beleg neu laden
     delete belegeCache[baustelleId];
     lexofficeSummenLaden(true);
-    neuZeichnen();
+    belegeLaden(baustelleId, 'projekt_belege').then(neuZeichnen);
   }
 
   // ── Projekt: gespiegelte Lexware-Belege in der Abschlagsliste (B5) ───
@@ -337,6 +344,13 @@
   const BELEG_STATUS = { draft: ['Entwurf', '#ECEFF1', '#455A64'], open: ['offen', '#FFF3E0', '#E65100'], paid: ['bezahlt', '#E8F5E9', '#2E7D32'],
     paidoff: ['bezahlt', '#E8F5E9', '#2E7D32'], voided: ['storniert', '#FFEBEE', '#C62828'], geloescht: ['in Lexware gelöscht', '#FFEBEE', '#C62828'],
     accepted: ['angenommen', '#E8F5E9', '#2E7D32'], rejected: ['abgelehnt', '#FFEBEE', '#C62828'], '': ['noch nicht abgeglichen', '#ECEFF1', '#455A64'] };
+  /** Anzeigename eines Lexware-Belegs; Teil-/Schlussrechnung aus der Übertragungsmaske oder aus Lexware (closingInvoice). */
+  function belegTitel(x) {
+    if (x.belegart !== 'invoice') return BELEG_ART[x.belegart] || x.belegart;
+    if (x.schlussrechnung || x.rechnungsart === 'schluss') return 'Schlussrechnung';
+    if (x.rechnungsart === 'teil') return 'Teilrechnung';
+    return x.status === 'draft' ? 'Rechnungsentwurf' : 'Rechnung';
+  }
   const datumDe = d => (d && d.length >= 10) ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : '';
 
   function projektAktiv() {
@@ -349,9 +363,19 @@
     if (typeof recalc === 'function') recalc();
   }
 
+  // Positionslisten nur bei geänderter Abrechnung neu zeichnen – sonst ginge der Fokus in Eingabefeldern verloren.
+  function positionenNeuZeichnen(baustelleId, vorher) {
+    const cache = belegeCache[baustelleId];
+    const b = typeof getBaustelle === 'function' ? getBaustelle() : null;
+    if (!cache || !b || String(b.id) !== String(baustelleId) || JSON.stringify(cache.abgerechnet) === vorher) return;
+    if (typeof renderMatRows === 'function') renderMatRows();
+    if (typeof renderAzRows === 'function') renderAzRows();
+    if (typeof renderPauschalenCB === 'function') renderPauschalenCB();
+  }
+
   async function belegeLaden(baustelleId, sub) {
-    const alt = belegeCache[baustelleId] || { belege: [] };
-    belegeCache[baustelleId] = { belege: alt.belege, laedt: true, fehler: '' };
+    const alt = belegeCache[baustelleId] || { belege: [], abgerechnet: {} };
+    belegeCache[baustelleId] = { belege: alt.belege, abgerechnet: alt.abgerechnet, laedt: true, fehler: '' };
     let r = { ok: false, j: {} };
     try {
       r = await aufruf(sub, { baustelleId });
@@ -359,8 +383,10 @@
       r = { ok: false, j: { error: 'Netzwerkfehler.' } };
     } finally {
       // Bei Fehlern den letzten bekannten Stand behalten – Summen sollen nicht „verschwinden“.
-      belegeCache[baustelleId] = { belege: r.ok ? (r.j.belege || []) : alt.belege, laedt: false, fehler: r.ok ? '' : (r.j.error || 'Fehler') };
+      belegeCache[baustelleId] = { belege: r.ok ? (r.j.belege || []) : alt.belege, abgerechnet: r.ok ? (r.j.abgerechnet || {}) : alt.abgerechnet,
+        laedt: false, fehler: r.ok ? '' : (r.j.error || 'Fehler') };
     }
+    positionenNeuZeichnen(baustelleId, JSON.stringify(alt.abgerechnet));
     return r;
   }
 
@@ -412,7 +438,7 @@
       window.open(angebot.link, '_blank', 'noopener');
     };
     for (const x of cache.belege) {
-      const art = x.belegart === 'invoice' && x.schlussrechnung ? 'Schlussrechnung' : (x.belegart === 'invoice' && x.status === 'draft' ? 'Rechnungsentwurf' : (BELEG_ART[x.belegart] || x.belegart));
+      const art = belegTitel(x);
       const [text, bg, fg] = BELEG_STATUS[x.status] || [x.status, '#ECEFF1', '#455A64'];
       const zaehlt = ['invoice', 'downpaymentinvoice'].includes(x.belegart) && ['paid', 'paidoff'].includes(x.status);
       const tr = document.createElement('tr');
@@ -427,6 +453,19 @@
     }
   }
 
+  /** Kennzeichen „abgerechnet“ für eine Projektposition (art: material | arbeitszeit | pauschale), sonst ''. */
+  function lexofficePositionBadge(b, art, id) {
+    if (!b || !projektAktiv()) return '';
+    const cache = belegeCache[b.id];
+    if (!cache) { belegeLaden(b.id, 'projekt_belege').then(neuZeichnen); return ''; }
+    const lexId = (cache.abgerechnet || {})[art + ':' + id];
+    if (!lexId) return '';
+    const x = cache.belege.find(y => y.lexId === lexId);
+    const titel = x ? `${belegTitel(x)} ${x.nummer || '(Entwurf)'}` : 'Lexware-Rechnung';
+    return `<span class="lex-badge" style="background:#E8F5E9;color:#2E7D32;margin-left:4px" title="${h('Abgerechnet in ' + titel)}">abgerechnet</span>`;
+  }
+
+  global.lexofficePositionBadge = lexofficePositionBadge;
   global.lexofficeKundeBadge = lexofficeKundeBadge;
   global.lexofficeKundenAbgleichOeffnen = lexofficeKundenAbgleichOeffnen;
   global.lexofficeProjektUebertragen = lexofficeProjektUebertragen;

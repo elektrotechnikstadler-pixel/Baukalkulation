@@ -99,6 +99,7 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->assertSame(self::RECHNUNG, $this->assertOk($this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'rechnung']]))['lexId']);
         $body = json_decode((string) $this->anfragen('POST', '/v1/invoices')[0]['body'], true);
         $this->assertSame('service', $body['shippingConditions']['shippingType']);
+        $this->assertSame('1. Teilrechnung', $body['title'], 'ohne Angabe: Teilrechnung');
 
         // Lexware-Kontakt ohne Rechnungsadresse (HTTP 406 beim Beleg) → vorher aus dem Kunden ergänzt, Rest unverändert
         $put = $this->anfragen('PUT', '/v1/contacts/11111111-1111-4111-8111-111111111111');
@@ -113,6 +114,12 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->assertSame([true, true, true], array_column($danach['positionen'], 'abgerechnet'));
         $this->assertSame(0.0, (float) $danach['summen']['netto']);
         $this->assertSame('keine_positionen', $this->assertStatus(400, $this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'rechnung']]))['fehlerCode']);
+
+        // Projektansicht: Rechnungsart am Beleg, abgerechnete Positionen mit ihrem Beleg
+        $projekt = $this->assertOk($this->api->module('lexoffice', 'projekt_belege', ['baustelleId' => 1]));
+        $this->assertSame('teil', $projekt['belege'][0]['rechnungsart']);
+        $this->assertCount(3, $projekt['abgerechnet']);
+        $this->assertSame([self::RECHNUNG], array_values(array_unique($projekt['abgerechnet'])));
 
         // Neue Arbeitszeit kommt hinzu → nur sie ist offen; „alles erneut“ zeigt wieder alle
         $this->saveBaustellen([$this->projekt(1, [['id' => 2, 'beschreibung' => 'Nacharbeit', 'stunden' => 2, 'stundenpreis' => 58, 'stundenKatId' => 1, 'datum' => '2026-03-09']])], $this->rev);
@@ -158,6 +165,19 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->assertSame('Zeile 2 „NYM-J 3x1,5“: Einheit fehlt', $json['hinweise'][0]['titel']);
         $this->assertSame('projekt', $json['hinweise'][0]['ziel']);
         $this->assertStringNotContainsString('darf nicht leer', json_encode($json, JSON_UNESCAPED_UNICODE));
+    }
+
+    public function testSchlussrechnungMitTitelUndAngebotOhneTitel(): void
+    {
+        $this->vorbereiten();
+        $this->assertOk($this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'angebot', 'rechnungsart' => 'schluss']]));
+        $this->assertArrayNotHasKey('title', json_decode((string) $this->anfragen('POST', '/v1/quotations')[0]['body'], true));
+
+        $ergebnis = $this->assertOk($this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'rechnung', 'rechnungsart' => 'schluss']]));
+        $this->assertSame('schluss', $ergebnis['rechnungsart']);
+        $this->assertSame('Schlussrechnung', json_decode((string) $this->anfragen('POST', '/v1/invoices')[0]['body'], true)['title']);
+        $arten = array_column($this->assertOk($this->api->module('lexoffice', 'projekt_belege', ['baustelleId' => 1]))['belege'], 'rechnungsart', 'lexId');
+        $this->assertSame([self::ANGEBOT => '', self::RECHNUNG => 'schluss'], $arten);
     }
 
     public function testKundeOhneAdresseWirdVorDemBelegGemeldet(): void
@@ -206,7 +226,8 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->assertSame(2, $ergebnis['neu'], 'Abschlag und Schlussrechnung aus der Belegkette des Angebots');
         $belege = array_column($ergebnis['belege'], null, 'lexId');
         $this->assertSame(['accepted', 'AG0001'], [$belege[self::ANGEBOT]['status'], $belege[self::ANGEBOT]['nummer']]);
-        $this->assertSame('geloescht', $belege[self::RECHNUNG]['status'], 'in Lexware gelöschter Entwurf');
+        $this->assertSame(['geloescht', 'teil'], [$belege[self::RECHNUNG]['status'], $belege[self::RECHNUNG]['rechnungsart']], 'in Lexware gelöschter Entwurf, Art bleibt');
+        $this->assertSame([], $ergebnis['abgerechnet'], 'gelöschter Entwurf gibt frei');
         $abschlag = $belege['d3d3d3d3-0000-4000-8000-000000000003'];
         $this->assertSame(['downpaymentinvoice', 'paid', '2026-11-30', 1190.0], [$abschlag['belegart'], $abschlag['status'], $abschlag['bezahltAm'], (float) $abschlag['brutto']]);
         $schluss = $belege['e4e4e4e4-0000-4000-8000-000000000004'];

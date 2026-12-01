@@ -25,6 +25,7 @@ final class LexofficeBeleg
     {
         $a = [
             'belegart'         => in_array($roh['belegart'] ?? '', ['angebot', 'rechnung'], true) ? $roh['belegart'] : 'angebot',
+            'rechnungsart'     => ($roh['rechnungsart'] ?? '') === 'schluss' ? 'schluss' : 'teil',
             'ueberschriften'   => ($roh['ueberschriften'] ?? true) !== false,
             'nurOffene'        => ($roh['nurOffene'] ?? true) !== false,
             'reverseCharge13b' => array_key_exists('reverseCharge13b', $roh) ? $roh['reverseCharge13b'] === true : $standard13b,
@@ -108,7 +109,8 @@ final class LexofficeBeleg
     }
 
     /** Anfrage für POST /v1/quotations bzw. /v1/invoices (ohne finalize = Entwurf). */
-    public static function anfrage(array $beleg, array $auswahl, string $contactId, string $heute): array
+    /** $titel: Belegtitel in Lexware (z. B. „2. Teilrechnung“); leer = Standard der Organisation. */
+    public static function anfrage(array $beleg, array $auswahl, string $contactId, string $heute, string $titel = ''): array
     {
         $tag = static fn(string $d): string => (new \DateTimeImmutable($d . ' 00:00:00', new \DateTimeZone('Europe/Berlin')))->format('Y-m-d\TH:i:s.vP');
         $anfrage = [
@@ -126,6 +128,9 @@ final class LexofficeBeleg
             $anfrage['shippingConditions'] = $von === $bis
                 ? ['shippingType' => 'service', 'shippingDate' => $tag($von)]
                 : ['shippingType' => 'serviceperiod', 'shippingDate' => $tag($von), 'shippingEndDate' => $tag($bis)];
+        }
+        if ($titel !== '') {
+            $anfrage['title'] = mb_substr($titel, 0, 100);
         }
         if ($auswahl['einleitung'] !== '') {
             $anfrage['introduction'] = $auswahl['einleitung'];

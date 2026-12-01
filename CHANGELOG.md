@@ -37,6 +37,22 @@
 
 ---
 
+## Unveröffentlicht – Lexware: Teil-/Schlussrechnung und „abgerechnet“ im Projekt
+
+### Neu
+- **Teilrechnung oder Schlussrechnung wählbar:** Beim Übertragen eines Rechnungsentwurfs an Lexware Office wählt man
+  „Teilrechnung“ oder „Schlussrechnung“. Der Beleg erhält in Lexware den Titel „1. Teilrechnung“, „2. Teilrechnung“ …
+  bzw. „Schlussrechnung“ und erscheint im Projekt (Abschläge/Rechnungen) mit dieser Bezeichnung.
+- **„abgerechnet“ an den Projektpositionen:** Material, Arbeitszeit und Pauschalen, die in einer an Lexware
+  übertragenen Rechnung stehen, tragen im Projekt das Kennzeichen „abgerechnet“ (Tooltip: Beleg und Nummer).
+  Stornierte oder in Lexware gelöschte Entwürfe geben die Positionen nach dem Abgleich wieder frei.
+- Die Vorschau warnt, wenn eine Rechnung bereits abgerechnete Positionen enthält (frühere Teilrechnungen werden
+  nicht automatisch abgezogen).
+- Datenbank: neue Spalte `lexoffice_belege.rechnungsart` (Migration läuft beim Start automatisch); alte Sicherungen
+  bleiben importierbar.
+
+---
+
 ## v3.0.33 – Lexware: fehlende Rechnungsadresse wird ergänzt
 
 ### Behoben
