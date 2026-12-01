@@ -37,7 +37,7 @@
 
 ---
 
-## Unveröffentlicht – Lexware: Teil-/Schlussrechnung und „abgerechnet“ im Projekt
+## v3.0.34 – Lexware: Teil-/Schlussrechnung und „abgerechnet“ im Projekt
 
 ### Neu
 - **Teilrechnung oder Schlussrechnung wählbar:** Beim Übertragen eines Rechnungsentwurfs an Lexware Office wählt man
