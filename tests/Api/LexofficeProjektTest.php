@@ -17,12 +17,13 @@ final class LexofficeProjektTest extends ApiTestCase
 
     private int $rev = 0;
 
-    private function vorbereiten(bool $mitKunde = true, bool $lexwareModus = true, string $schluessel = 'fake-ok', bool $projekt13b = false): void
+    private function vorbereiten(bool $mitKunde = true, bool $lexwareModus = true, string $schluessel = 'fake-ok', bool $projekt13b = false, bool $mitAdresse = true): void
     {
         $this->setupAdmin();
         $this->assertOk($this->api->post('save_settings', ['modul_lexoffice' => true, 'lexoffice_api_key' => $schluessel]));
         $this->assertOk($this->api->module('lexoffice', 'verbindung_testen'));
-        $kundeId = $mitKunde ? (int) $this->assertOk($this->api->post('save_kunde', ['firma' => 'Muster GmbH', 'email' => 'info@muster.example']))['kunde']['id'] : null;
+        $kundeId = $mitKunde ? (int) $this->assertOk($this->api->post('save_kunde', ['firma' => 'Muster GmbH', 'email' => 'info@muster.example']
+            + ($mitAdresse ? ['strasse' => 'Hauptstr. 1', 'plz' => '84028', 'ort' => 'Landshut'] : [])))['kunde']['id'] : null;
         $this->rev = (int) $this->assertOk($this->api->post('save', ['data' => [
             'baustellen'     => [$this->projekt($kundeId, []) + ($projekt13b ? ['reverseCharge13b' => true] : [])],
             'pauschalen'     => [['id' => 1, 'name' => 'Anfahrt', 'preis' => 45.5]],
@@ -98,6 +99,14 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->assertSame(self::RECHNUNG, $this->assertOk($this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'rechnung']]))['lexId']);
         $body = json_decode((string) $this->anfragen('POST', '/v1/invoices')[0]['body'], true);
         $this->assertSame('service', $body['shippingConditions']['shippingType']);
+
+        // Lexware-Kontakt ohne Rechnungsadresse (HTTP 406 beim Beleg) → vorher aus dem Kunden ergänzt, Rest unverändert
+        $put = $this->anfragen('PUT', '/v1/contacts/11111111-1111-4111-8111-111111111111');
+        $this->assertCount(1, $put);
+        $kontakt = json_decode((string) $put[0]['body'], true);
+        $this->assertSame([['street' => 'Hauptstr. 1', 'zip' => '84028', 'city' => 'Landshut', 'countryCode' => 'DE']], $kontakt['addresses']['billing']);
+        $this->assertSame([3, 'Muster GmbH', ['number' => 10001]], [$kontakt['version'], $kontakt['company']['name'], $kontakt['roles']['customer']]);
+        $this->assertArrayNotHasKey('organizationId', $kontakt);
         $this->assertStringStartsWith('2026-03-02T00:00:00.000', $body['shippingConditions']['shippingDate']);
 
         $danach = $this->vorschau(['belegart' => 'rechnung']);
@@ -151,6 +160,17 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->assertStringNotContainsString('darf nicht leer', json_encode($json, JSON_UNESCAPED_UNICODE));
     }
 
+    public function testKundeOhneAdresseWirdVorDemBelegGemeldet(): void
+    {
+        $this->vorbereiten(true, true, 'fake-ok', false, false);
+        $json = $this->assertStatus(502, $this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'rechnung']]));
+        $this->assertSame('Rechnungsadresse des Kunden fehlt', $json['hinweise'][0]['titel']);
+        $this->assertSame('kunde', $json['hinweise'][0]['ziel']);
+        $this->assertCount(0, $this->anfragen('POST', '/v1/invoices'));
+        $this->assertCount(0, $this->anfragen('PUT', '/v1/contacts'));
+        $this->assertFalse($this->server->db()->query("SELECT status FROM lexoffice_verknuepfung WHERE objektTyp = 'projekt'")->fetchColumn(), 'Sperre frei');
+    }
+
     public function testOhnePreisrechtKeineUebertragungUndStornoGibtPositionenFrei(): void
     {
         $this->vorbereiten();
@@ -179,6 +199,8 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->vorbereiten();
         $this->assertOk($this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'angebot']]));
         $this->assertOk($this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'rechnung']]));
+        $schreibend = fn() => count($this->anfragen('POST', '/v1/')) + count($this->anfragen('PUT', '/v1/'));
+        $schreibendVorher = $schreibend();
 
         $ergebnis = $this->assertOk($this->api->module('lexoffice', 'projekt_abgleichen', ['baustelleId' => 1]));
         $this->assertSame(2, $ergebnis['neu'], 'Abschlag und Schlussrechnung aus der Belegkette des Angebots');
@@ -197,7 +219,7 @@ final class LexofficeProjektTest extends ApiTestCase
         // Zweiter Abgleich: nichts Neues, Zahlungsdatum nicht erneut abgefragt
         $this->assertSame(0, $this->assertOk($this->api->module('lexoffice', 'projekt_abgleichen', ['baustelleId' => 1]))['neu']);
         $this->assertCount(1, $this->anfragen('GET', '/v1/payments/'));
-        $this->assertCount(0, array_filter(array_merge($this->anfragen('POST', '/v1/'), $this->anfragen('PUT', '/v1/')), fn($a) => !in_array($a['pfad'], ['/v1/quotations', '/v1/invoices'], true)), 'Abgleich schreibt nie nach Lexware');
+        $this->assertSame($schreibendVorher, $schreibend(), 'Abgleich schreibt nie nach Lexware');
 
         // Summen für alle Leser: nur bezahlter Abschlag (Schlussrechnung offen, Angebot zählt nie)
         $this->assertEquals(['1' => 1190], $this->assertOk($this->api->module('lexoffice', 'bezahlt_summen'))['summen']);

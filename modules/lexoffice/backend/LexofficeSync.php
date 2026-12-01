@@ -191,6 +191,44 @@ final class LexofficeSync
         }
     }
 
+    /**
+     * Lexware legt Angebote/Rechnungen nur für Kontakte mit genau einer Rechnungsadresse an
+     * („Referenced contact needs to have exactly one billing address“). Fehlt sie, wird sie aus dem Kunden ergänzt.
+     */
+    public function rechnungsadresseSicherstellen(int $kundeId, string $lexId): void
+    {
+        self::lexIdPruefen($lexId);
+        $kontakt = $this->client->get('/v1/contacts/' . $lexId);
+        $anzahl = count((array) ($kontakt['addresses']['billing'] ?? []));
+        if ($anzahl === 1) {
+            return;
+        }
+        $billing = LexofficeMapper::kontakt($this->kundeLaden($kundeId))['addresses']['billing'] ?? [];
+        if ($anzahl > 1 || $billing === []) {
+            throw new LexofficeFehler('fehler', 400, $anzahl > 1 ? 'Kontakt mit mehreren Rechnungsadressen' : 'Kunde ohne Adresse',
+                [['feld' => 'addresses.billing', 'art' => $anzahl > 1 ? 'SIZE' : 'MISSING']], 'kontakt');
+        }
+        // Vollständiger Kontakt mit Version (optimistische Sperre bei Lexware), nur lesbare Felder entfernt.
+        $neu = array_diff_key($kontakt, array_flip(['id', 'organizationId', 'archived', 'createdDate', 'updatedDate', 'resourceUri']));
+        $neu['addresses'] = (array) ($kontakt['addresses'] ?? []);
+        $neu['addresses']['billing'] = $billing;
+        // Leere JSON-Objekte (z. B. roles.customer = {}) dürfen nicht als [] zurückgehen.
+        foreach ((array) ($neu['roles'] ?? []) as $rolle => $wert) {
+            if ($wert === []) {
+                $neu['roles'][$rolle] = new \stdClass();
+            }
+        }
+        foreach (['emailAddresses', 'phoneNumbers', 'xRechnung'] as $feld) {
+            if (($neu[$feld] ?? null) === []) {
+                $neu[$feld] = new \stdClass();
+            }
+        }
+        $antwort = $this->client->put('/v1/contacts/' . $lexId, $neu);
+        $this->db->prepare("UPDATE lexoffice_verknuepfung SET lexVersion = ? WHERE objektTyp = 'kunde' AND objektId = ? AND lexId = ?")
+            ->execute([(int) ($antwort['version'] ?? 0), (string) $kundeId, $lexId]);
+        error_log("[Lexoffice] Rechnungsadresse für Kontakt {$lexId} aus Kunde {$kundeId} ergänzt");
+    }
+
     // ── intern ───────────────────────────────────────────────
 
     private static function lexIdPruefen(string $lexId): void

@@ -37,6 +37,7 @@ final class LexofficeHinweise
         ['/^roles/', 'Lexware-Kontakt ist kein Kunde', 'Kontakt in Lexware Office als Kunde kennzeichnen oder im Kunden-Abgleich einen anderen Kontakt zuordnen.', 'kunde'],
         ['/(^|\.)(company\.name|person\.(lastName|firstName))$|company and person/', 'Name des Kunden {art}', 'Firma bzw. Vor- und Nachname im Kunden eintragen.', 'kunde'],
         ['/countryCode/', 'Land des Kunden {art}', 'Im Kunden das Land als Ländercode eintragen (z. B. DE, AT, CH).', 'kunde'],
+        ['/^addresses\.billing$/', 'Rechnungsadresse des Kunden {art}', 'Straße, PLZ und Ort im Kunden eintragen und erneut übertragen. Hat der Kontakt in Lexware Office mehrere Rechnungsadressen, dort eine entfernen.', 'kunde'],
         ['/^addresses/', 'Adresse des Kunden {art}', 'Straße, PLZ und Ort im Kunden prüfen.', 'kunde'],
         ['/^emailAddresses/', 'E-Mail-Adresse des Kunden {art}', 'E-Mail-Adresse im Kunden prüfen.', 'kunde'],
         ['/^phoneNumbers/', 'Telefonnummer des Kunden {art}', 'Telefonnummer im Kunden prüfen (nur Ziffern, Leerzeichen, +, -, /).', 'kunde'],

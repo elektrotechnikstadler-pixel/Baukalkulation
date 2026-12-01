@@ -112,6 +112,7 @@ final class LexofficeProjekt
         $belegGesendet = false;
         try {
             $contactId = $this->sync->kontaktSicherstellen($projekt['kundeId']);
+            $this->sync->rechnungsadresseSicherstellen($projekt['kundeId'], $contactId);
             $heute = date('Y-m-d');
             $endpunkt = $auswahl['belegart'] === 'angebot' ? 'quotations' : 'invoices';
             $belegGesendet = true;

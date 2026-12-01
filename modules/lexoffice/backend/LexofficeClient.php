@@ -97,6 +97,15 @@ final class LexofficeClient
         return $this->anfrage('POST', $pfad, $daten);
     }
 
+    /**
+     * @param array<string,mixed> $daten
+     * @return array<string,mixed>
+     */
+    public function put(string $pfad, array $daten): array
+    {
+        return $this->anfrage('PUT', $pfad, $daten);
+    }
+
     public static function codeFuerStatus(int $status): string
     {
         return match (true) {
