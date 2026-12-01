@@ -55,4 +55,17 @@ final class LexofficeHinweiseTest extends TestCase
         $this->assertSame([['feld' => 'namescript', 'art' => 'NOTbNULL'], ['feld' => 'MaxMustermannwohnthier', 'art' => 'NOTNULL']], $probleme);
         $this->assertSame([], LexofficeClient::probleme('kein json'));
     }
+
+    public function testAblehnungOhneFeldNenntStatusUndFehlerIdNurDiesUndLogtLexwareText(): void
+    {
+        $body = (string) json_encode(['status' => 406, 'traceId' => 'ab12-<x>', 'message' => 'Kontakt hat keine Rechnungsadresse']);
+        $this->assertSame('ab12-x', LexofficeClient::traceId($body));
+        $this->assertSame('Kontakt hat keine Rechnungsadresse', LexofficeClient::meldungstexte($body));
+        $this->assertSame('Schlüssel: foo', LexofficeClient::meldungstexte('{"foo":{"bar":1}}'));
+
+        $e = new LexofficeFehler('fehler', 406, '', [], 'beleg', 'ab12-x');
+        $vorschlag = LexofficeHinweise::erklaeren($e, ['lineItems' => [], 'netto' => 10.0, 'taxType' => 'net'])[0]['vorschlag'];
+        $this->assertStringContainsString('HTTP 406, Fehler-ID ab12-x', $vorschlag);
+        $this->assertStringNotContainsString('Rechnungsadresse', $vorschlag);
+    }
 }

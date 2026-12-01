@@ -92,9 +92,11 @@ final class LexofficeHinweise
             if ($out === []) {
                 $out[] = $e->bereich === 'kontakt'
                     ? self::hinweis('Lexware Office hat keinen Grund genannt',
-                        'Kunden testweise in Lexware Office von Hand anlegen und dann im Kunden-Abgleich zuordnen; bleibt der Fehler, Zeitpunkt notieren und den Lexware-Support kontaktieren.', 'kunde')
+                        'Kunden testweise in Lexware Office von Hand anlegen und dann im Kunden-Abgleich zuordnen; bleibt der Fehler, Zeitpunkt notieren und den Lexware-Support kontaktieren.'
+                        . self::kennung($e), 'kunde')
                     : self::hinweis('Lexware Office hat keinen Grund genannt',
-                        'Beleg testweise in Lexware Office von Hand anlegen; bleibt der Fehler, Zeitpunkt notieren und den Lexware-Support kontaktieren.', '');
+                        'Beleg testweise in Lexware Office von Hand anlegen; bleibt der Fehler, Zeitpunkt notieren und den Lexware-Support kontaktieren.'
+                        . self::kennung($e), '');
             }
         }
         foreach ($out as &$h) {
@@ -185,6 +187,13 @@ final class LexofficeHinweise
     }
 
     /** @return array{titel:string, vorschlag:string, ziel:string} */
+    /** Status und Lexware-Fehler-ID für die Support-Anfrage; Details stehen im Server-Log unter „[Lexoffice]“. */
+    private static function kennung(LexofficeFehler $e): string
+    {
+        $teile = array_filter([$e->httpStatus > 0 ? 'HTTP ' . $e->httpStatus : '', $e->traceId !== '' ? 'Fehler-ID ' . $e->traceId : '']);
+        return $teile ? ' (' . implode(', ', $teile) . '; Details im Server-Log unter „[Lexoffice]“)' : '';
+    }
+
     private static function hinweis(string $titel, string $vorschlag, string $ziel): array
     {
         return ['titel' => $titel, 'vorschlag' => $vorschlag, 'ziel' => $ziel];

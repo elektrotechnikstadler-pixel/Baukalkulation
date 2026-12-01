@@ -45,6 +45,7 @@ final class LexofficeFehler extends \RuntimeException
         string $detail = '',
         public readonly array $probleme = [],
         public readonly string $bereich = '',
+        public readonly string $traceId = '',
     ) {
         parent::__construct($detail !== '' ? $detail : $fehlerCode);
     }
@@ -145,8 +146,12 @@ final class LexofficeClient
                 default                                                                                => '',
             };
             $liste = array_map(static fn($p) => $p['art'] . '@' . $p['feld'], array_slice($probleme, 0, 5));
+            $traceId = self::traceId($antwort['body'], $antwort['headers'] ?? []);
+            $texte = $status >= 400 && $status < 500 ? self::meldungstexte($antwort['body']) : '';
             throw new LexofficeFehler(self::codeFuerStatus($status), $status,
-                "{$methode} {$pfadOhneQuery} → HTTP {$status}" . ($liste ? ' [' . implode(', ', $liste) . ']' : ''), $probleme, $bereich);
+                "{$methode} {$pfadOhneQuery} → HTTP {$status}" . ($liste ? ' [' . implode(', ', $liste) . ']' : '')
+                . ($traceId !== '' ? " trace={$traceId}" : '') . ($texte !== '' ? " – Lexware: {$texte}" : ''),
+                $probleme, $bereich, $traceId);
         }
     }
 
@@ -178,6 +183,47 @@ final class LexofficeClient
             ];
         }
         return $out;
+    }
+
+    /** Fehler-ID von Lexware (für Support-Anfragen), nur technische Zeichen. */
+    public static function traceId(string $body, array $headers = []): string
+    {
+        $json = json_decode($body, true);
+        $id = is_array($json) ? (string) ($json['traceId'] ?? $json['requestId'] ?? '') : '';
+        if ($id === '') {
+            $headers = array_change_key_case($headers);
+            $id = (string) ($headers['x-trace-id'] ?? $headers['x-request-id'] ?? '');
+        }
+        return mb_substr((string) preg_replace('/[^A-Za-z0-9\-]/', '', $id), 0, 64);
+    }
+
+    /**
+     * Fehlertexte aus der Lexware-Antwort – nur fürs Server-Log, nie für die Oberfläche (E-014).
+     * Liefert auch bei unbekanntem Format etwas, damit Ablehnungen ohne Feldangabe nachvollziehbar sind.
+     */
+    public static function meldungstexte(string $body): string
+    {
+        $json = json_decode($body, true);
+        $texte = [];
+        if (is_array($json)) {
+            foreach (['error', 'message'] as $k) {
+                if (is_scalar($json[$k] ?? null)) {
+                    $texte[] = (string) $json[$k];
+                }
+            }
+            foreach (array_merge((array) ($json['details'] ?? []), (array) ($json['IssueList'] ?? [])) as $d) {
+                if (is_array($d)) {
+                    $texte[] = implode(' ', array_filter(array_map(static fn($v) => is_scalar($v) ? (string) $v : '', $d)));
+                }
+            }
+            if ($texte === []) {
+                $texte[] = 'Schlüssel: ' . implode(',', array_map('strval', array_keys($json)));
+            }
+        } elseif (trim($body) !== '') {
+            $texte[] = $body;
+        }
+        $text = (string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', implode(' | ', $texte));
+        return mb_substr(trim($text), 0, 800);
     }
 
     private function drosseln(): void
