@@ -169,3 +169,20 @@ test('Statisch: index lädt verwaltung-nav.js vor script.min.js, sw.js precacht 
   assert.ok(swMatch, 'sw.js muss verwaltung-nav.js im Precache enthalten');
   assert.equal(swMatch[1], navMatch[1], 'Version von verwaltung-nav.js muss in index und sw identisch sein');
 });
+
+test('B8: Benutzerverwaltung eingebettet als Bereich „benutzer“ statt Modal', () => {
+  assert.ok(BK_VERWALTUNG_BEREICHE.some(b => b.id === 'benutzer'), 'Bereich benutzer fehlt');
+  assert.ok(!indexHtml.includes('userMgmtModal'), 'Modal #userMgmtModal muss entfernt sein');
+  assert.ok(!appScript.includes('userMgmtModal'), 'script.js darf #userMgmtModal nicht mehr ansprechen');
+  assert.match(renderBlock, /currentRole === 'admin' \? `<div class="vw-karte" data-bereich="benutzer"/,
+    'Bereich benutzer nur für Admins');
+
+  const ids = ['newUserName', 'newUserPw', 'newUserKuerzel', 'newUserPersonalnummer', 'newUserRole',
+    'userMgmtError', 'userList', 'permissionsEditor', 'visibilityEditor', 'gruppenList'];
+  for (const id of ids) {
+    const re = new RegExp(`id="${id}"`, 'g');
+    assert.equal((renderBlock.match(re) || []).length, 1, `${id} genau einmal in renderAllgemeinSettings()`);
+    assert.equal((indexHtml.match(re) || []).length, 0, `${id} nicht mehr in index.html`);
+  }
+  assert.match(appScript, /function openUserModal\(\) \{\s*return showAllgemeinSettings\(\)\.then\(\(\) => vwBereichWaehlen\('benutzer'\)\);/);
+});

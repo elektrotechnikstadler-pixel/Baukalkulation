@@ -444,6 +444,7 @@ $routes = [
     'hicad_import'                 => ['App\\Handlers\\CatalogActions',        'hicadImport'],
     'material_top_used'            => ['App\\Handlers\\CatalogActions',        'materialTopUsed'],
     'ai_scan_material'             => ['App\\Handlers\\AiActions',             'scanMaterial'],
+    'ai_list_models'               => ['App\\Handlers\\AiActions',             'listModels'],
 
     // Export
     'export_inform_csv'            => ['App\\Handlers\\ExportActions',         'exportInformCsv'],

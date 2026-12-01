@@ -62,5 +62,52 @@
     return { anzahl, totalMat, totalAz, totalP, totalAbschlag, totalGewinn, grand, grandOffen };
   }
 
+  // Anzeigename eines Kunden: Firma, sonst „Vorname Nachname“
+  // (AP-20261119 B4/B5).
+  function bkKundeAnzeigeName(kunde) {
+    if (!kunde) return '';
+    const firma = String(kunde.firma || '').trim();
+    if (firma) return firma;
+    const person = [kunde.vorname, kunde.nachname]
+      .map(t => String(t || '').trim()).filter(Boolean).join(' ');
+    if (person) return person;
+    return String(kunde.name || '').trim();
+  }
+
+  // Index String(kundeId) → Anzeigename. String(id)-Normalisierung (E-096):
+  // kundeId kann als Zahl oder String am Projekt hängen.
+  function bkKundenNamenIndex(kunden) {
+    const index = {};
+    (Array.isArray(kunden) ? kunden : []).forEach(k => {
+      if (k && k.id !== null && k.id !== undefined && k.id !== '') {
+        index[String(k.id)] = bkKundeAnzeigeName(k);
+      }
+    });
+    return index;
+  }
+
+  // Kundenname zu einer kundeId; '' wenn kein/unbekannter Kunde.
+  function bkKundeNameFuerId(kunden, kundeId) {
+    if (kundeId === null || kundeId === undefined || kundeId === '') return '';
+    const k = (Array.isArray(kunden) ? kunden : [])
+      .find(x => x && String(x.id) === String(kundeId));
+    return bkKundeAnzeigeName(k);
+  }
+
+  // Tokenweise Suche: jeder Suchbegriff (durch Leerzeichen getrennt) muss
+  // irgendwo in den übergebenen Feldern vorkommen (Groß/Klein egal).
+  function bkSucheTokenTreffer(q, felder) {
+    const tokens = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return true;
+    const heuhaufen = (Array.isArray(felder) ? felder : [felder])
+      .map(f => (f === null || f === undefined) ? '' : String(f))
+      .join(' ').toLowerCase();
+    return tokens.every(t => heuhaufen.includes(t));
+  }
+
   global.bkUebersichtSummen = bkUebersichtSummen;
+  global.bkKundeAnzeigeName = bkKundeAnzeigeName;
+  global.bkKundenNamenIndex = bkKundenNamenIndex;
+  global.bkKundeNameFuerId = bkKundeNameFuerId;
+  global.bkSucheTokenTreffer = bkSucheTokenTreffer;
 })(window);

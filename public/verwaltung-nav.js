@@ -6,6 +6,7 @@
 (function (global) {
   const BK_VERWALTUNG_BEREICHE = [
     { id: 'firma', titel: 'Firma & Branding', ico: 'building' },
+    { id: 'benutzer', titel: 'Benutzer', ico: 'users' },
     { id: 'module', titel: 'Module', ico: 'box' },
     { id: 'anmeldung', titel: 'Anmeldung & Startseiten', ico: 'lock' },
     { id: 'nummern', titel: 'Kunden- & Personalnummern', ico: 'clipboard' },

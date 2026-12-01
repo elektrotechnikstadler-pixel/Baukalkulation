@@ -2,6 +2,8 @@
 namespace App\Handlers;
 
 use App\Auth;
+use App\Services\GeminiModelle;
+use App\Services\PreisBasis;
 
 /**
  * KI-gestützte Dokumentenerkennung (v2.9.21)
@@ -69,10 +71,13 @@ class AiActions
             . ' "bezeichnung" (Name/Beschreibung, max. 200 Zeichen),'
             . ' "artikelnummer" (Artikel-/Bestellnummer des Lieferanten, leerer String wenn keine vorhanden, max. 60 Zeichen),'
             . ' "anzahl" (Menge als Dezimalzahl),'
-            . ' "einheit" (z.B. "Stk.", "m", "m²", "kg", "l", "Paar", max. 20 Zeichen),'
-            . ' "einzelpreis" (Einzelpreis pro Einheit GENAU SO wie im Dokument gedruckt, als Dezimalzahl, 0 wenn nicht erkennbar),'
-            . ' "gesamtpreis" (Positions-Gesamtpreis = Menge × Einzelpreis GENAU SO wie im Dokument gedruckt, als Dezimalzahl, 0 wenn nicht erkennbar).'
-            . ' Rechne KEINE Preise selbst um, übernimm die gedruckten Werte unverändert.'
+            . ' "einheit" (Mengeneinheit der Position OHNE Zahl und OHNE Preisbezug, z.B. "Stk.", "m", "m²", "kg", "l", "Paar", max. 20 Zeichen),'
+            . ' "einzelpreis" (Einzelpreis GENAU SO wie im Dokument gedruckt, als Dezimalzahl, 0 wenn nicht erkennbar),'
+            . ' "preisBasis" (Mengenbasis, auf die sich der gedruckte Einzelpreis bezieht, als Zahl:'
+            . ' bei "€/100 Stk", "pro 100", "%"-Preiseinheit oder Spalte "PE 100" → 100, bei "pro 1000"/"‰" → 1000,'
+            . ' sonst 1. Die Basis gehört NICHT in "einheit": "€/100 Stk" ergibt einheit "Stk" und preisBasis 100),'
+            . ' "gesamtpreis" (Positions-Gesamtpreis GENAU SO wie im Dokument gedruckt, als Dezimalzahl, 0 wenn nicht erkennbar).'
+            . ' Rechne KEINE Preise selbst um, übernimm die gedruckten Werte unverändert (die Umrechnung auf eine Einheit erfolgt anhand von "preisBasis").'
             . ' Wenn keine Materialpositionen erkannt werden, gib ein leeres "positionen"-Array zurück.'
             . ' "absender" ist die Absender-/Briefkopf-Adresse des ausstellenden Lieferanten (meist im Briefkopf oben oder im Fußbereich),'
             . ' NICHT der Empfänger/Kunde des Dokuments, mit diesen Feldern (leerer String wenn nicht erkennbar):'
@@ -151,6 +156,34 @@ class AiActions
             'absender'   => $absender,     // Briefkopf-/Lieferantenadresse (assoziatives Array)
             'hint'       => empty($items) ? 'Keine Materialpositionen erkannt.' : null,
         ]);
+    }
+
+    // ── listModels (B6) ──────────────────────────────────────
+    /**
+     * Verfügbare Gemini-Modelle des gespeicherten Keys (nur `generateContent`).
+     * Admin-only wie `save_settings`; der Key verlässt den Server nie (E-010).
+     */
+    public function listModels(): void
+    {
+        Auth::requireRole('admin');
+        // Externer Abruf mit Key – nicht per GET-Link auslösbar (E-015).
+        Auth::requirePost();
+
+        $settings = Auth::loadSettings($this->db);
+        $apiKey   = trim((string)($settings['gemini_api_key'] ?? ''));
+        if ($apiKey === '') {
+            \jsonOut(['error' => 'Kein Gemini API-Key konfiguriert. Bitte zuerst den API-Key speichern.'], 400);
+        }
+
+        try {
+            $modelle = GeminiModelle::standard()->liste($apiKey);
+        } catch (\Throwable $e) {
+            // Feste Meldung an den Client, Details nur ins Log (E-014)
+            error_log('[AiActions] ' . $e->getMessage());
+            \jsonOut(['error' => 'Die Modellliste konnte nicht von Google abgerufen werden. Bitte API-Key und Internetverbindung prüfen.'], 502);
+        }
+
+        \jsonOut(['ok' => true, 'modelle' => $modelle]);
     }
 
     // ── HTTP-Call an Gemini ───────────────────────────────────
@@ -232,16 +265,24 @@ class AiActions
             $bez = trim(strip_tags((string)($item['bezeichnung'] ?? '')));
             if ($bez === '') continue;
             // Einzelpreis: neues Feld "einzelpreis", Fallback altes "ek"
-            $einzel = (float)($item['einzelpreis'] ?? $item['ek'] ?? 0);
+            $einzel  = (float)($item['einzelpreis'] ?? $item['ek'] ?? 0);
+            $anzahl  = max(0.0, round((float)($item['anzahl'] ?? 1), 4));
+            $gesamt  = max(0.0, round((float)($item['gesamtpreis'] ?? 0), 2));
+            $einheit = trim(strip_tags((string)($item['einheit'] ?? 'Stk.')));
+            // B6: Preis je Mengenbasis („€/100 Stk") auf EINE Einheit umrechnen.
+            $norm = PreisBasis::normalisiere($einzel, $anzahl, $gesamt, $einheit, $item['preisBasis'] ?? null);
             $clean[] = [
                 'bezeichnung'   => mb_substr($bez, 0, 200),
                 'artikelnummer' => mb_substr(trim(strip_tags((string)($item['artikelnummer'] ?? ''))), 0, 60),
-                'anzahl'        => max(0.0, round((float)($item['anzahl'] ?? 1), 4)),
-                'einheit'       => mb_substr(trim(strip_tags((string)($item['einheit'] ?? 'Stk.'))), 0, 20),
-                // 'ek' bleibt der gedruckte Einzelpreis (Netto-/Brutto-Umrechnung erfolgt im Frontend
-                // anhand von preisbasis/mwstSatz, damit der Nutzer die Entscheidung bestätigen kann)
-                'ek'            => max(0.0, round($einzel, 2)),
-                'gesamtpreis'   => max(0.0, round((float)($item['gesamtpreis'] ?? 0), 2)),
+                'anzahl'        => $anzahl,
+                'einheit'       => mb_substr($norm['einheit'] !== '' ? $norm['einheit'] : 'Stk.', 0, 20),
+                // 'ek' = Einzelpreis je EINER Einheit (bei preisBasis 1 wie bisher der gedruckte Wert;
+                // Netto-/Brutto-Umrechnung erfolgt im Frontend anhand von preisbasis/mwstSatz)
+                'ek'            => $norm['ek'],
+                'gesamtpreis'   => $gesamt,
+                // additiv (E-088): gedruckter Preis und erkannte Mengenbasis
+                'ekGedruckt'    => $norm['ekGedruckt'],
+                'preisBasis'    => $norm['preisBasis'],
             ];
         }
         return [$clean, $preisbasis, $mwstSatz, $absender];

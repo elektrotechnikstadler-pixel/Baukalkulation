@@ -2202,16 +2202,9 @@ function projektAbschlagSumme(b) {
   return s + projektLexwareBezahlt(b);
 }
 
+// Rechenregeln (inkl. ohneGlobalAufschlag, unproduktive Arbeitszeit) in public/kalkulation-summen.js (AP-20261119 B3).
 function matVk(r, b) {
-  const ek = parseFloat(r?.ek) || 0;
-  const rabatt = parseFloat(r?.rabatt) || 0;
-  const rabattFactor = 1 - rabatt / 100;
-  if (r?.vkDirekt) {
-    return ek * rabattFactor;
-  }
-  const aufschlag = parseFloat(r?.aufschlag) || 0;
-  const ga = parseFloat(b?.materialAufschlagGlobal) || 0;
-  return ek * (1 + aufschlag / 100) * (1 + ga / 100) * rabattFactor;
+  return bkMatVk(r, b?.materialAufschlagGlobal);
 }
 
 // ============================================================
@@ -2653,6 +2646,8 @@ function renderDetail() {
               <th class="col-aufschlag" style="width:90px">Rabatt (%)</th>
               <th class="price-sensitive" style="width:115px">VK-Preis (€)</th>
               <th class="price-sensitive" style="width:115px">Gesamt (€)</th>
+              <th class="col-marge price-sensitive" style="width:105px" title="Intern: (VK vor Rabatt − EK) × Anzahl">Aufschlag (€)</th>
+              <th class="col-marge price-sensitive" style="width:105px" title="Intern: (VK − EK) × Anzahl = Aufschlag − Rabatt">Marge (€)</th>
               <th style="width:76px"></th>
             </tr>
           </thead>
@@ -2661,6 +2656,8 @@ function renderDetail() {
             <tr class="total-row">
               <td id="matTotalLabelCell" colspan="${canSeeEk ? (showEkCols ? 7 : 4) : 3}" class="text-right">${canSeeEk ? 'Material Gesamt:' : ''}</td>
               <td class="calc-cell price-sensitive" id="matTotal">0,00 €</td>
+              <td class="calc-cell price-sensitive col-marge" id="matAufschlagTotal" title="Aufschlag gesamt">0,00 €</td>
+              <td class="calc-cell price-sensitive col-marge" id="matMargeTotal" title="Marge gesamt">0,00 €</td>
               <td></td>
             </tr>
           </tfoot>
@@ -2709,14 +2706,14 @@ function renderDetail() {
               <th style="width:130px">Stundenkategorie</th>
               <th class="price-sensitive" style="width:130px">Stundenpreis (€)</th>
               <th class="price-sensitive" style="width:115px">Gesamt (€)</th>
-              <th style="width:35px" title="Unproduktiv (zählt nicht in Projekt-Gesamtstunden)">Unp.</th>
+              <th style="width:35px" title="Unproduktiv (zählt weder in Projekt-Gesamtstunden noch im Betrag)">Unp.</th>
               <th style="width:42px"></th>
             </tr>
           </thead>
           <tbody id="azBody"></tbody>
           <tfoot>
             <tr class="total-row">
-              <td colspan="3" class="text-right" style="font-size:.82rem">Stunden: <strong id="azTotalHours">0</strong> h (produktiv: <strong id="azProdHours">0</strong> h)</td>
+              <td colspan="3" class="text-right" style="font-size:.82rem">Stunden: <strong id="azTotalHours">0</strong> h <span title="Unproduktive Stunden zählen weder in Stunden noch im Betrag">(unproduktiv, nicht gerechnet: <strong id="azUnprodHours">0</strong> h)</span></td>
               <td colspan="${canSeeEk ? 4 : 2}" class="text-right">${canSeeEk ? 'Arbeitszeit Gesamt:' : ''}</td>
               <td class="calc-cell price-sensitive" id="azTotal">0,00 €</td>
               <td></td>
@@ -3047,11 +3044,12 @@ function renderUebersicht() {
   }
 
   const parentMap = Object.fromEntries((appData.baustellen || []).map(b => [b.id, b]));
+  const kundenIndex = typeof bkKundenNamenIndex === 'function' ? bkKundenNamenIndex(kundenData) : {};
   const rows = appData.baustellen.map(b => {
     const excluded = !!b.excludeFromOverview;
     let ms = 0, mek = 0, as = 0, afk = 0, ps = 0, abs = 0;
     (b.material   || []).forEach(r  => { ms += matVk(r, b) * (r.anzahl || 0); mek += (r.ek || 0) * (r.anzahl || 0); });
-    (b.arbeitszeit || []).forEach(r => { as += (r.stunden || 0) * (r.stundenpreis || 0); afk += (r.stunden || 0) * (r.fixkosten || 0); });
+    (b.arbeitszeit || []).forEach(r => { as += bkAzBetrag(r); afk += bkAzFixkosten(r); });
     (b.pauschalen  || []).forEach(entry => {
       const p = appData.pauschalen.find(p => p.id === entry.id);
       if (p) ps += p.preis * (entry.anzahl || 1);
@@ -3065,6 +3063,7 @@ function renderUebersicht() {
       id: b.id,
       parentId: b.parentId || null,
       projektNr: b.projektNr || '',
+      kunde: (b.kundeId !== null && b.kundeId !== undefined && b.kundeId !== '') ? (kundenIndex[String(b.kundeId)] || '') : '',
       ms,
       as,
       ps,
@@ -3197,6 +3196,7 @@ function renderUebersicht() {
             style="padding:5px 8px;font-size:.82rem;">
             <option value="projektNr">Projekt-Nr.</option>
             <option value="name">Name</option>
+            <option value="kunde">Kunde</option>
             <option value="g-desc">Gesamt ?</option>
             <option value="g-asc">Gesamt ?</option>
             <option value="offen-desc">Offen ?</option>
@@ -3210,6 +3210,7 @@ function renderUebersicht() {
             <tr>
               <th style="width:100px">Projekt-Nr.</th>
               <th>Baustelle</th>
+              <th style="width:180px">Kunde</th>
               <th class="text-right price-sensitive" style="width:130px">Material (€)</th>
               <th class="text-right price-sensitive" style="width:130px">Arbeitszeit (€)</th>
               <th class="text-right price-sensitive" style="width:120px">Pauschalen (€)</th>
@@ -3225,6 +3226,7 @@ function renderUebersicht() {
               <tr class="ov-row${r.excluded ? ' ov-excluded' : ''}${r.isSub ? ' ov-sub' : ''}" data-id="${r.id}" onclick="selectBaustelle(${r.id})" title="${r.excluded ? 'Ausgeschlossen - ' : ''}${r.isSub ? `Unterprojekt von ${r.parentProjektNr || ''} ${r.parentName || ''} - ` : ''}Baustelle öffnen" style="${r.excluded ? 'opacity:.45;' : ''}">
                 <td class="ov-pnr" style="font-weight:600;font-size:.82rem;color:var(--primary);">${esc(r.projektNr)}</td>
                 <td class="ov-name">${r.isSub ? '<span class="ov-sub-marker">↳</span>' : '<span class="ov-dot"></span>'}${esc(r.name)}${r.isSub && r.parentProjektNr ? `<span class="ov-sub-badge" title="Unterprojekt von ${esc(r.parentName || '')}">UP · ${esc(r.parentProjektNr)}</span>` : ''}${!r.isSub && r.hasSubs ? '<span class="ov-agg-badge" title="Summe inkl. aller Unterprojekte">∑ Gruppe</span>' : ''}${r.excluded ? ' <small style="color:var(--grey-400);font-weight:400">(ausgeschl.)</small>' : ''}</td>
+                <td class="ov-kunde" style="font-size:.85rem;">${esc(r.kunde)}</td>
                 <td class="text-right price-sensitive">${fmt(r.ms)}</td>
                 <td class="text-right price-sensitive">${fmt(r.as)}</td>
                 <td class="text-right price-sensitive">${fmt(r.ps)}</td>
@@ -3244,6 +3246,7 @@ function renderUebersicht() {
             <tr class="total-row">
               <td></td>
               <td><strong>Gesamt</strong></td>
+              <td></td>
               <td class="text-right calc-cell price-sensitive" id="ovFootMat">${fmt(totalMat)}</td>
               <td class="text-right calc-cell price-sensitive" id="ovFootAz">${fmt(totalAz)}</td>
               <td class="text-right calc-cell price-sensitive" id="ovFootP">${fmt(totalP)}</td>
@@ -3315,16 +3318,23 @@ function sortUebersichtRows(mode) {
     switch (mode) {
       case 'name': return a.querySelector('.ov-name').textContent.localeCompare(b.querySelector('.ov-name').textContent, 'de');
       case 'projektNr': return (a.querySelector('.ov-pnr')?.textContent || '').localeCompare(b.querySelector('.ov-pnr')?.textContent || '', 'de');
-      case 'g-desc': return parseNum(b, 5) - parseNum(a, 5);
-      case 'g-asc':  return parseNum(a, 5) - parseNum(b, 5);
-      case 'offen-desc': return parseNum(b, 7) - parseNum(a, 7);
-      case 'offen-asc':  return parseNum(a, 7) - parseNum(b, 7);
+      case 'kunde': {
+        // Projekte ohne Kunde ans Ende, sonst alphabetisch
+        const ka = (a.querySelector('.ov-kunde')?.textContent || '').trim();
+        const kb = (b.querySelector('.ov-kunde')?.textContent || '').trim();
+        if (!ka !== !kb) return ka ? -1 : 1;
+        return ka.localeCompare(kb, 'de') || (a.querySelector('.ov-pnr')?.textContent || '').localeCompare(b.querySelector('.ov-pnr')?.textContent || '', 'de');
+      }
+      case 'g-desc': return parseNum(b, '.ov-total') - parseNum(a, '.ov-total');
+      case 'g-asc':  return parseNum(a, '.ov-total') - parseNum(b, '.ov-total');
+      case 'offen-desc': return parseNum(b, '.ov-offen') - parseNum(a, '.ov-offen');
+      case 'offen-asc':  return parseNum(a, '.ov-offen') - parseNum(b, '.ov-offen');
       default: return 0;
     }
   });
   rows.forEach(r => tbody.appendChild(r));
-  function parseNum(tr, col) {
-    const text = tr.children[col]?.textContent || '0';
+  function parseNum(tr, sel) {
+    const text = tr.querySelector(sel)?.textContent || '0';
     return parseFloat(text.replace(/[^\d,.-]/g, '').replace(',', '.')) || 0;
   }
 }
@@ -3658,7 +3668,7 @@ function showKiScanResults(items, hint, preisbasis, mwstSatz) {
       <td><input type="text" class="form-control ki-scan-bez" data-idx="${i}" value="${(it.bezeichnung||'').replace(/"/g,'&quot;')}" style="width:100%;min-width:130px;font-size:.85rem;padding:3px 6px;"></td>
       <td><input type="number" class="form-control ki-scan-menge" data-idx="${i}" value="${menge}" min="0" step="any" style="width:60px;font-size:.85rem;padding:3px 6px;text-align:right;" oninput="_kiScanCalcTotals()"></td>
       <td><input type="text" class="form-control ki-scan-einheit" data-idx="${i}" value="${(it.einheit||'Stk.').replace(/"/g,'&quot;')}" style="width:55px;font-size:.85rem;padding:3px 6px;"></td>
-      <td><input type="number" class="form-control ki-scan-ek" data-idx="${i}" value="${netEk.toFixed(2)}" min="0" step="0.01" style="width:80px;font-size:.85rem;padding:3px 6px;text-align:right;" oninput="_kiScanCalcTotals()"></td>
+      <td><input type="number" class="form-control ki-scan-ek" data-idx="${i}" value="${+netEk.toFixed(4)}" min="0" step="any" style="width:80px;font-size:.85rem;padding:3px 6px;text-align:right;" oninput="_kiScanCalcTotals()"></td>
       <td class="ki-scan-gesamt" data-idx="${i}" style="text-align:right;font-weight:600;padding:3px 6px;white-space:nowrap;">${gesamt}</td>
       <td class="ki-scan-beleg" data-idx="${i}" style="text-align:right;color:#888;font-size:.78rem;padding:3px 6px;white-space:nowrap;" title="Gesamtpreis laut Beleg (zur Kontrolle)">${rawGes > 0 ? rawGes.toFixed(2) : '—'}</td>
     </tr>`;
@@ -3778,7 +3788,7 @@ function _kiScanApplyMode() {
     const rawEk = parseFloat(tr.getAttribute('data-raw-ek')) || 0;
     const netEk = (modus === 'brutto' && satz > 0) ? rawEk / (1 + satz / 100) : rawEk;
     const ekInput = tr.querySelector('.ki-scan-ek');
-    if (ekInput) ekInput.value = netEk.toFixed(2);
+    if (ekInput) ekInput.value = +netEk.toFixed(4);
   });
   _kiScanCalcTotals();
 }
@@ -4023,7 +4033,7 @@ function _kigRowHtml(rid, d) {
       <td><input type="text" class="form-control kig-bez" value="${q(d.bez)}" style="width:100%;min-width:160px;font-size:.85rem;padding:3px 6px;" placeholder="Bezeichnung"></td>
       <td><input type="number" class="form-control kig-menge" value="${menge}" min="0" step="any" style="width:60px;font-size:.85rem;padding:3px 6px;text-align:right;" oninput="_kigCalcTotals()"></td>
       <td><input type="text" class="form-control kig-einheit" value="${q(d.einheit || 'Stk.')}" style="width:55px;font-size:.85rem;padding:3px 6px;"></td>
-      <td><input type="number" class="form-control kig-ek" value="${ek.toFixed(2)}" min="0" step="0.01" style="width:80px;font-size:.85rem;padding:3px 6px;text-align:right;" oninput="_kigCalcTotals()"></td>
+      <td><input type="number" class="form-control kig-ek" value="${+ek.toFixed(4)}" min="0" step="any" style="width:80px;font-size:.85rem;padding:3px 6px;text-align:right;" oninput="_kigCalcTotals()"></td>
       <td class="kig-gesamt" style="text-align:right;font-weight:600;padding:3px 6px;white-space:nowrap;">${gesamt}</td>
       <td><input type="text" class="form-control kig-bs" list="kigBsList" value="${q(d.baustelle)}" placeholder="Baustelle suchen…" style="width:100%;min-width:170px;font-size:.85rem;padding:3px 6px;"></td>
       <td><select class="form-control kig-typ" style="width:120px;font-size:.85rem;padding:3px 6px;">
@@ -4093,7 +4103,7 @@ function _kigApplyMode() {
     const rawEk = parseFloat(tr.getAttribute('data-raw-ek')) || 0;
     const netEk = (modus === 'brutto' && satz > 0) ? rawEk / (1 + satz / 100) : rawEk;
     const ekInput = tr.querySelector('.kig-ek');
-    if (ekInput) ekInput.value = netEk.toFixed(2);
+    if (ekInput) ekInput.value = +netEk.toFixed(4);
   });
   _kigCalcTotals();
 }
@@ -4247,12 +4257,22 @@ function setMat(id, field, val) {
   if (!b) return;
   const r = b.material.find(r => r.id === id);
   if (!r) return;
+  if (field === 'ohneGlobalAufschlag') {
+    r[field] = !!val;
+    saveDataDebounced();
+    renderMatRows();
+    recalc();
+    return;
+  }
   r[field] = ['anzahl','ek','aufschlag','rabatt'].includes(field) ? (parseFloat(val) || 0) : val;
   saveDataDebounced();
   // live update calculated cells
   const vk = matVk(r, b);
+  const pos = bkMatPosition(r, b.materialAufschlagGlobal);
   setCell(`vk_${id}`,  fmt(vk));
   setCell(`mg_${id}`,  fmt(vk * r.anzahl));
+  setCell(`mau_${id}`, fmt(pos.aufschlag));
+  setCell(`mma_${id}`, fmt(pos.marge));
   const filter = document.getElementById('matFilterInput');
   if (filter && filter.value.trim()) filterMatRows(filter.value);
   else updateMatFilterSummary(b);
@@ -4391,7 +4411,7 @@ function renderMatRows() {
   tbody.innerHTML = '';
 
   const kategorien  = b.matKategorien || [];
-  const colCount    = 9;
+  const colCount    = 11;
 
   function calcCatTotal(catId) {
     return b.material
@@ -4433,6 +4453,7 @@ function renderMatRows() {
   function renderMatRow(r) {
     const ga = b.materialAufschlagGlobal || 0;
     const vk = matVk(r, b);
+    const pos = bkMatPosition(r, ga);
     const tr = document.createElement('tr');
     tr.className  = 'mat-data-row';
     tr.dataset.itemId = String(r.id);
@@ -4444,7 +4465,8 @@ function renderMatRows() {
       setTimeout(() => tr.classList.add('mat-row-dragging'), 0);
     });
     tr.addEventListener('dragend', () => { tr.classList.remove('mat-row-dragging'); _posDrag = null; document.querySelectorAll('.dnd-pos-over').forEach(el => el.classList.remove('dnd-pos-over')); });
-    const gaBadge = ga > 0 ? `<span class="ga-badge" title="Globaler Aufschlag ${ga}%">+${ga}%</span>` : '';
+    const gaBadge = ga > 0 && !r.ohneGlobalAufschlag && !r.vkDirekt ? `<span class="ga-badge" title="Globaler Aufschlag ${ga}%">+${ga}%</span>` : '';
+    const gaOptOut = r.vkDirekt ? '' : `<label class="ga-optout" title="Globalen Aufschlag für diese Position nicht anwenden (Positionsaufschlag bleibt)"><input type="checkbox" ${r.ohneGlobalAufschlag ? 'checked' : ''} onchange="setMat(${r.id},'ohneGlobalAufschlag',this.checked)"> ohne Global</label>`;
     tr.innerHTML = `
       <td><input class="cell-input" value="${esc(r.bezeichnung)}"
             oninput="setMat(${r.id},'bezeichnung',this.value)" placeholder="Bezeichnung">${r.erstelltVon ? `<span class="creator-badge">${esc(r.erstelltVon)}</span>` : ''}${_lexAbgerechnet(b, 'material', r.id)}</td>
@@ -4454,11 +4476,13 @@ function renderMatRows() {
       <td class="col-ek"><input class="cell-input text-right" type="number" value="${r.ek}" step="0.01"
             oninput="setMat(${r.id},'ek',this.value)"></td>
       <td class="col-aufschlag"><input class="cell-input text-right" type="number" value="${r.aufschlag}" min="0" step="0.1"
-            oninput="setMat(${r.id},'aufschlag',this.value)">${gaBadge}</td>
+            oninput="setMat(${r.id},'aufschlag',this.value)">${gaBadge}${gaOptOut}</td>
       <td class="col-aufschlag"><input class="cell-input text-right" type="number" value="${r.rabatt || 0}" min="0" max="100" step="0.1"
             oninput="setMat(${r.id},'rabatt',this.value)"${r.vkDirekt ? ' title="VK direkt (Listenpreis ohne Aufschlag)"' : ''}></td>
       <td id="vk_${r.id}" class="calc-cell price-sensitive">${fmt(vk)}${r.vkDirekt ? '<span class="ga-badge" title="VK direkt – kein Aufschlag">VK</span>' : ''}</td>
       <td id="mg_${r.id}" class="calc-cell price-sensitive">${fmt(vk * r.anzahl)}</td>
+      <td id="mau_${r.id}" class="calc-cell price-sensitive col-marge">${fmt(pos.aufschlag)}</td>
+      <td id="mma_${r.id}" class="calc-cell price-sensitive col-marge">${fmt(pos.marge)}</td>
       <td class="row-actions">
         <button class="icon-btn" id="savebtn_${r.id}" onclick="saveMatRowToKatalog(${r.id})" title="In Katalog speichern">${ico('save')}</button>
         <button class="icon-btn" onclick="archiveMatRow(${r.id})" title="Position archivieren">${ico('box')}</button>
@@ -4591,9 +4615,11 @@ function setAz(id, field, val) {
   }
   saveDataDebounced();
   setCell(`azg_${id}`, fmt((r.stunden || 0) * (r.stundenpreis || 0)));
+  const azgEl = document.getElementById(`azg_${id}`);
+  if (azgEl) azgEl.classList.toggle('az-unp-betrag', !!r.unproduktiv);
   const groupMode = getAzGroupState(b).mode;
   if (field === 'datum' && groupMode === 'month') renderAzRows();
-  else if (['stunden', 'stundenpreis'].includes(field)) updateAzGroupTotals(b, groupMode);
+  else if (['stunden', 'stundenpreis', 'unproduktiv'].includes(field)) updateAzGroupTotals(b, groupMode);
   const filter = document.getElementById('azFilterInput');
   if (filter && filter.value.trim()) filterAzRows(filter.value);
   else updateAzFilterSummary(b);
@@ -4697,8 +4723,8 @@ function updateAzGroupTotals(b, mode) {
   if (!['month', 'employee'].includes(mode)) return;
   document.querySelectorAll('#azBody tr.az-group-header').forEach(header => {
     const rows = b.arbeitszeit.filter(row => azGroupInfo(row, mode).key === header.dataset.groupKey);
-    const hours = rows.reduce((sum, row) => sum + (Number(row.stunden) || 0), 0);
-    const amount = rows.reduce((sum, row) => sum + (Number(row.stunden) || 0) * (Number(row.stundenpreis) || 0), 0);
+    const hours = rows.reduce((sum, row) => sum + bkAzStunden(row), 0);
+    const amount = rows.reduce((sum, row) => sum + bkAzBetrag(row), 0);
     const count = header.querySelector('.az-group-count');
     const hoursLabel = header.querySelector('.az-group-hours');
     const price = header.querySelector('.az-group-price');
@@ -4769,7 +4795,7 @@ function renderAzRows() {
       <td>${stundenKategorieSelect(r.id, r.stundenKatId)}</td>
       <td class="price-sensitive"><input class="cell-input text-right" type="number" value="${r.stundenpreis || 0}" min="0" step="0.01"
             oninput="setAz(${r.id},'stundenpreis',this.value)" ${canEditAz ? '' : 'disabled'}></td>
-      <td id="azg_${r.id}" class="calc-cell price-sensitive">${fmt(gesamt)}</td>
+      <td id="azg_${r.id}" class="calc-cell price-sensitive${r.unproduktiv ? ' az-unp-betrag' : ''}">${fmt(gesamt)}</td>
       <td style="text-align:center"><input type="checkbox" class="az-unp-cb" ${r.unproduktiv ? 'checked' : ''} onchange="setAz(${r.id},'unproduktiv',this.checked)" title="Unproduktiv" ${canEditAz ? '' : 'disabled'}></td>
       <td>${canEditAz ? `<button class="icon-btn" onclick="archiveAzRow(${r.id})" title="Position archivieren">${ico('box')}</button><button class="icon-btn danger" onclick="delAzRow(${r.id})">${ico('trash')}</button>` : ''}</td>`;
     tbody.appendChild(tr);
@@ -4787,8 +4813,8 @@ function renderAzRows() {
     groups.forEach(group => {
       const savedCollapsed = azGroupIsCollapsed(state, mode, group.key, currentMonth);
       const collapsed = savedCollapsed && !activeFilter;
-      const hours = group.rows.reduce((sum, row) => sum + (Number(row.stunden) || 0), 0);
-      const amount = group.rows.reduce((sum, row) => sum + (Number(row.stunden) || 0) * (Number(row.stundenpreis) || 0), 0);
+      const hours = group.rows.reduce((sum, row) => sum + bkAzStunden(row), 0);
+      const amount = group.rows.reduce((sum, row) => sum + bkAzBetrag(row), 0);
       const header = document.createElement('tr');
       header.className = 'mat-cat-header az-group-header';
       header.dataset.groupKey = group.key;
@@ -4885,10 +4911,10 @@ function updateAzFilterSummary(b = getBaustelle()) {
       .filter(row => row.style.display !== 'none').map(row => row.dataset.itemId))
     : null;
   const matching = active ? all.filter(row => visibleIds.has(String(row.id))) : all;
-  const hours = matching.reduce((sum, row) => sum + (Number(row.stunden) || 0), 0);
+  const hours = matching.reduce((sum, row) => sum + bkAzStunden(row), 0);
   let text = `${matching.length} von ${all.length} Positionen · Summe: ${hours.toLocaleString('de-DE', { maximumFractionDigits: 2 })} h`;
   if (canDo('canSeePrices')) {
-    const amount = matching.reduce((sum, row) => sum + (Number(row.stunden) || 0) * (Number(row.stundenpreis) || 0), 0);
+    const amount = matching.reduce((sum, row) => sum + bkAzBetrag(row), 0);
     text += ` · ${fmt(amount)}`;
   }
   summary.textContent = text;
@@ -5451,22 +5477,20 @@ function recalc() {
   const calcProjects = getProjectsForAggregation(b);
   const calcProjectIds = new Set(calcProjects.map(p => p.id));
 
-  let matSum = 0, matEkSum = 0;
+  // Rechenregeln: public/kalkulation-summen.js (AP-20261119 B3) – unproduktive Arbeitszeit zählt
+  // weder in Stunden noch in Beträgen/Gewinn.
+  let matSum = 0, matEkSum = 0, matAufschlagSum = 0, matMargeSum = 0;
+  let azSum = 0, azFixkosten = 0, azHoursTotal = 0, azHoursUnproduktiv = 0;
   calcProjects.forEach(project => {
-    (project.material || []).forEach(r => {
-      matSum += matVk(r, project) * (r.anzahl || 0);
-      matEkSum += (r.ek || 0) * (r.anzahl || 0);
-    });
-  });
-
-  let azSum = 0, azFixkosten = 0, azHoursTotal = 0, azHoursProduktiv = 0;
-  calcProjects.forEach(project => {
-    (project.arbeitszeit || []).forEach(r => {
-      azSum += (r.stunden || 0) * (r.stundenpreis || 0);
-      azFixkosten += (r.stunden || 0) * (r.fixkosten || 0);
-      azHoursTotal += (r.stunden || 0);
-      if (!r.unproduktiv) azHoursProduktiv += (r.stunden || 0);
-    });
+    const s = bkKalkulationSummen(project);
+    matSum += s.matVk;
+    matEkSum += s.matEk;
+    matAufschlagSum += s.matAufschlag;
+    matMargeSum += s.matMarge;
+    azSum += s.azEin;
+    azFixkosten += s.azFk;
+    azHoursTotal += s.azStunden;
+    azHoursUnproduktiv += s.azUnprodStunden;
   });
 
   let pSum = 0;
@@ -5488,14 +5512,16 @@ function recalc() {
   (rechnungenData || []).filter(r => r.typ === 'rechnung' && calcProjectIds.has(r.baustelleId) && r.status === 'bezahlt').forEach(re => {
     abschlagSum += rechnungBrutto(re);
   });
-  // Bezahlte Rechnungen/Abschläge aus Lexware Office (Schlussrechnung nur mit dem noch geforderten Betrag)
+  // Bezahlte Rechnungen/Abschläge aus Lexware Office, netto (Schlussrechnung nur mit dem noch geforderten Betrag)
   calcProjects.forEach(project => { abschlagSum += projektLexwareBezahlt(project); });
   const offenBetrag = grand - abschlagSum;
 
   setCell('matTotal',     fmt(matSum));
+  setCell('matAufschlagTotal', fmt(matAufschlagSum));
+  setCell('matMargeTotal',     fmt(matMargeSum));
   setCell('azTotal',      fmt(azSum));
   setCell('azTotalHours', azHoursTotal.toFixed(2));
-  setCell('azProdHours',  azHoursProduktiv.toFixed(2));
+  setCell('azUnprodHours', azHoursUnproduktiv.toFixed(2));
   setCell('pTotal',       fmt(pSum));
   setCell('grandTotal',   fmt(grand));
   setCell('sumMat',       fmt(matSum));
@@ -5514,7 +5540,7 @@ function recalc() {
   // Collapsed section totals
   setCell('matCollapsedTotal', fmt(matSum));
   setCell('azCollapsedTotal',  fmt(azSum));
-  setCell('azCollapsedHours', azHoursProduktiv.toFixed(2) + ' h');
+  setCell('azCollapsedHours', azHoursTotal.toFixed(2) + ' h');
   setCell('pCollapsedTotal',   fmt(pSum));
   // Color-code offener Betrag
   const obEl = document.getElementById('obOffen');
@@ -5547,7 +5573,7 @@ function renderUnterprojektAggregateBlocks(parentProject) {
 
   const rows = subs.map(sp => {
     const mat = (sp.material || []).reduce((sum, r) => sum + matVk(r, sp) * (r.anzahl || 0), 0);
-    const az = (sp.arbeitszeit || []).reduce((sum, r) => sum + (r.stunden || 0) * (r.stundenpreis || 0), 0);
+    const az = (sp.arbeitszeit || []).reduce((sum, r) => sum + bkAzBetrag(r), 0);
     const p = (sp.pauschalen || []).reduce((sum, entry) => {
       const pd = (appData.pauschalen || []).find(x => x.id === entry.id);
       return sum + (pd ? pd.preis * (entry.anzahl || 1) : 0);
@@ -6747,7 +6773,7 @@ function exportToExcel() {
 
     let azSum = 0;
     b.arbeitszeit.forEach(r => {
-      const g = r.stunden * r.stundenpreis;
+      const g = bkAzBetrag(r);
       azSum  += g;
       rows.push([r.beschreibung, r.datum || '', r.stunden, r.stundenpreis, g]);
     });
@@ -6817,7 +6843,7 @@ function exportToExcel() {
   appData.baustellen.forEach(b => {
     let ms = 0, as = 0, ps = 0, abs = 0;
     b.material.forEach(r => { ms += matVk(r, b) * r.anzahl; });
-    b.arbeitszeit.forEach(r => { as += r.stunden * r.stundenpreis; });
+    b.arbeitszeit.forEach(r => { as += bkAzBetrag(r); });
     b.pauschalen.forEach(entry => {
       const p = appData.pauschalen.find(p => p.id === entry.id);
       if (p) ps += p.preis * (entry.anzahl || 1);
@@ -6932,20 +6958,20 @@ function exportArbeitszeitExcel() {
   const rows = [
     [`Arbeitszeit - ${b.name}`],
     [],
-    ['Beschreibung', 'Datum', 'Stunden (h)', 'Stundenkategorie', 'Stundenpreis (€)', 'Gesamt (€)']
+    ['Beschreibung', 'Datum', 'Stunden (h)', 'Stundenkategorie', 'Stundenpreis (€)', 'Gesamt (€)', 'Unproduktiv']
   ];
   let total = 0;
   b.arbeitszeit.forEach(r => {
-    const g = r.stunden * r.stundenpreis; total += g;
+    const g = bkAzBetrag(r); total += g;
     const katName = r.stundenKatId ? ((appData.stundenKatalog || []).find(k => k.id === r.stundenKatId)?.kategorie || '') : '';
-    rows.push([r.beschreibung, r.datum || '', r.stunden, katName, r.stundenpreis, g]);
+    rows.push([r.beschreibung, r.datum || '', r.stunden, katName, r.stundenpreis, g, r.unproduktiv ? 'ja' : '']);
   });
   rows.push([]);
   rows.push(['', '', '', '', 'Arbeitszeit Gesamt (€)', total]);
 
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = [{ wch: 36 }, { wch: 14 }, { wch: 12 }, { wch: 18 }, { wch: 16 }, { wch: 14 }];
+  ws['!cols'] = [{ wch: 36 }, { wch: 14 }, { wch: 12 }, { wch: 18 }, { wch: 16 }, { wch: 14 }, { wch: 12 }];
   applyNumberFormat(ws, '#,##0.00');
   XLSX.utils.book_append_sheet(wb, ws, 'Arbeitszeit');
   XLSX.writeFile(wb, `Arbeitszeit_${b.name.replace(/[^a-zA-Z0-9———————_-]/g,'_')}_${new Date().toISOString().slice(0,10)}.xlsx`);
@@ -6981,6 +7007,7 @@ function importArbeitszeitExcel() {
             datum: String(row[1] || ''),
             stunden: parseFloat(row[2]) || 0,
             stundenpreis: parseFloat(row[4]) || 0,
+            ...(String(row[6] || '').trim().toLowerCase() === 'ja' ? { unproduktiv: true } : {}),
             erstelltVon: appData.currentUser || ''
           });
           imported++;
@@ -7080,7 +7107,7 @@ async function exportBaustelleExcel() {
   const azRows = [['ARBEITSZEIT - ' + b.name], [], ['Beschreibung', 'Datum', 'Stunden (h)', 'Stundenkategorie', 'Stundenpreis (€)', 'Gesamt (€)']];
   let azSum = 0;
   b.arbeitszeit.forEach(r => {
-    const g = r.stunden * r.stundenpreis; azSum += g;
+    const g = bkAzBetrag(r); azSum += g;
     const katName = r.stundenKatId ? ((appData.stundenKatalog || []).find(k => k.id === r.stundenKatId)?.kategorie || '') : '';
     azRows.push([r.beschreibung, r.datum || '', r.stunden, katName, r.stundenpreis, g]);
   });
@@ -7245,10 +7272,12 @@ function _buildBaustellePdfHtml(b, opts = {}) {
 
   // Arbeitszeit
   inner += '<h2 style="font-size:14px;margin-top:18px;color:#333;">Arbeitszeit</h2>';
-  if (b.arbeitszeit.length > 0) {
+  // Unproduktive Arbeitszeit wird nicht abgerechnet und erscheint nicht im PDF (AP-20261119 B3, F3).
+  const azPdf = b.arbeitszeit.filter(bkAzZaehlt);
+  if (azPdf.length > 0) {
     inner += '<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#FDE8EC;"><th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd;">Beschreibung</th><th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd;">Datum</th><th style="text-align:right;padding:4px 6px;border-bottom:1px solid #ddd;">Stunden</th><th style="text-align:right;padding:4px 6px;border-bottom:1px solid #ddd;">€/h</th><th style="text-align:right;padding:4px 6px;border-bottom:1px solid #ddd;">Gesamt (€)</th></tr></thead><tbody>';
-    b.arbeitszeit.forEach(r => {
-      const g = r.stunden * r.stundenpreis; azSum += g;
+    azPdf.forEach(r => {
+      const g = bkAzBetrag(r); azSum += g;
       inner += `<tr><td style="padding:3px 6px;border-bottom:1px solid #eee;">${esc(r.beschreibung)}</td><td style="padding:3px 6px;border-bottom:1px solid #eee;">${r.datum || ''}</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid #eee;">${r.stunden}</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid #eee;">${fmtNum(r.stundenpreis)}</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid #eee;">${fmtNum(g)}</td></tr>`;
     });
     inner += `</tbody><tfoot><tr><td colspan="4" style="text-align:right;font-weight:bold;padding:4px 6px;">Arbeitszeit Gesamt:</td><td style="text-align:right;font-weight:bold;padding:4px 6px;">${fmtNum(azSum)} €</td></tr></tfoot></table>`;
@@ -7333,7 +7362,7 @@ function openGewinnDetailModal() {
   const matGewinn = matVkSum - matEkSum;
 
   let azSum = 0, azFk = 0;
-  b.arbeitszeit.forEach(r => { azSum += r.stunden * r.stundenpreis; azFk += r.stunden * (r.fixkosten || 0); });
+  b.arbeitszeit.forEach(r => { azSum += bkAzBetrag(r); azFk += bkAzFixkosten(r); });
   const azGewinn = azSum - azFk;
 
   let pSum = 0;
@@ -7344,14 +7373,14 @@ function openGewinnDetailModal() {
 
   const totalGewinn = matGewinn + azGewinn + pSum;
 
-  // Detail per AZ row
+  // Detail per AZ row (unproduktiv: Beträge 0, AP-20261119 B3)
   const azDetails = b.arbeitszeit.map(r => ({
-    beschreibung: r.beschreibung || '(ohne)',
+    beschreibung: (r.beschreibung || '(ohne)') + (r.unproduktiv ? ' (unproduktiv)' : ''),
     datum: r.datum || '',
     stunden: r.stunden,
-    einnahme: r.stunden * r.stundenpreis,
-    fixkosten: r.stunden * (r.fixkosten || 0),
-    gewinn: (r.stunden * r.stundenpreis) - (r.stunden * (r.fixkosten || 0))
+    einnahme: bkAzBetrag(r),
+    fixkosten: bkAzFixkosten(r),
+    gewinn: bkAzBetrag(r) - bkAzFixkosten(r)
   }));
 
   // Detail per Material row
@@ -7455,7 +7484,7 @@ function exportGewinnDetailPDF() {
   b.material.forEach(r => { matVkSum += matVk(r, b) * r.anzahl; matEkSum += r.ek * r.anzahl; });
   const matGewinn = matVkSum - matEkSum;
   let azSum = 0, azFk = 0;
-  b.arbeitszeit.forEach(r => { azSum += r.stunden * r.stundenpreis; azFk += r.stunden * (r.fixkosten || 0); });
+  b.arbeitszeit.forEach(r => { azSum += bkAzBetrag(r); azFk += bkAzFixkosten(r); });
   const azGewinn = azSum - azFk;
   let pSum = 0;
   b.pauschalen.forEach(entry => { const p = appData.pauschalen.find(p => p.id === entry.id); if (p) pSum += p.preis * (entry.anzahl || 1); });
@@ -7486,8 +7515,8 @@ function exportGewinnDetailPDF() {
   if (b.arbeitszeit.length > 0) {
     html += '<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#FDE8EC;"><th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd;">Beschreibung</th><th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd;">Datum</th><th style="text-align:right;padding:4px 6px;border-bottom:1px solid #ddd;">Std.</th><th style="text-align:right;padding:4px 6px;border-bottom:1px solid #ddd;">Einnahme</th><th style="text-align:right;padding:4px 6px;border-bottom:1px solid #ddd;">Fixkosten</th><th style="text-align:right;padding:4px 6px;border-bottom:1px solid #ddd;">Gewinn</th></tr></thead><tbody>';
     b.arbeitszeit.forEach(r => {
-      const ein = r.stunden * r.stundenpreis; const fk = r.stunden * (r.fixkosten || 0); const gw = ein - fk;
-      html += `<tr><td style="padding:3px 6px;border-bottom:1px solid #eee;">${esc(r.beschreibung)}</td><td style="padding:3px 6px;border-bottom:1px solid #eee;">${r.datum || ''}</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid #eee;">${r.stunden}</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid #eee;">${fmtNum(ein)}</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid #eee;">${fmtNum(fk)}</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid #eee;font-weight:600;color:${gw >= 0 ? '#198754' : '#dc3545'}">${fmtNum(gw)}</td></tr>`;
+      const ein = bkAzBetrag(r); const fk = bkAzFixkosten(r); const gw = ein - fk;
+      html += `<tr><td style="padding:3px 6px;border-bottom:1px solid #eee;">${esc(r.beschreibung)}${r.unproduktiv ? ' (unproduktiv)' : ''}</td><td style="padding:3px 6px;border-bottom:1px solid #eee;">${r.datum || ''}</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid #eee;">${r.stunden}</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid #eee;">${fmtNum(ein)}</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid #eee;">${fmtNum(fk)}</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid #eee;font-weight:600;color:${gw >= 0 ? '#198754' : '#dc3545'}">${fmtNum(gw)}</td></tr>`;
     });
     html += `</tbody><tfoot><tr><td colspan="5" style="text-align:right;font-weight:bold;padding:4px 6px;">Arbeitszeit-Gewinn:</td><td style="text-align:right;font-weight:bold;padding:4px 6px;color:#198754">${fmtNum(azGewinn)} €</td></tr></tfoot></table>`;
   }
@@ -7579,9 +7608,9 @@ function doUebersichtPDFExport() {
       return { bezeichnung: r.bezeichnung || '(ohne)', kategorie: r.kategorie || '', anzahl: r.anzahl, vk, ek, gewinn: vk - ek, ekSingle: r.ek, vkSingle: matVk(r, b) };
     });
     const azRows = b.arbeitszeit.map(r => {
-      const ein = r.stunden * r.stundenpreis; const fk = r.stunden * (r.fixkosten || 0);
+      const ein = bkAzBetrag(r); const fk = bkAzFixkosten(r);
       as += ein; afk += fk;
-      return { beschreibung: r.beschreibung || '(ohne)', datum: r.datum || '', stunden: r.stunden, stundenpreis: r.stundenpreis, einnahme: ein, fixkosten: fk, gewinn: ein - fk };
+      return { beschreibung: (r.beschreibung || '(ohne)') + (r.unproduktiv ? ' (unproduktiv)' : ''), datum: r.datum || '', stunden: r.stunden, stundenpreis: r.stundenpreis, einnahme: ein, fixkosten: fk, gewinn: ein - fk };
     });
     const pRows = [];
     b.pauschalen.forEach(entry => {
@@ -7997,7 +8026,21 @@ function bsDdFilter(uid) {
   if (!search || !list) return;
   const q = search.value.toLowerCase().trim();
   const sorted = _bsSorted();
-  const filtered = sorted.filter(b => !q || b.name.toLowerCase().includes(q) || (b.projektNr || '').toLowerCase().includes(q));
+  // Kunde je Projekt (AP-20261119 B5): Anzeige als zweite Zeile, Suche tokenweise inkl. Kundenname
+  const kListe = typeof kundenData !== 'undefined' ? kundenData : [];
+  const kIndex = typeof bkKundenNamenIndex === 'function' ? bkKundenNamenIndex(kListe) : {};
+  const kHay = {};
+  kListe.forEach(k => { if (k) kHay[String(k.id)] = [k.firma, k.vorname, k.nachname].filter(Boolean).join(' '); });
+  const kundeVon = b => (b.kundeId !== null && b.kundeId !== undefined && b.kundeId !== '') ? (kIndex[String(b.kundeId)] || '') : '';
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const filtered = sorted.filter(b => {
+    if (!tokens.length) return true;
+    const kh = (b.kundeId !== null && b.kundeId !== undefined) ? (kHay[String(b.kundeId)] || '') : '';
+    const felder = [b.name, b.projektNr, kh];
+    if (typeof bkSucheTokenTreffer === 'function') return bkSucheTokenTreffer(q, felder);
+    const hay = felder.filter(Boolean).join(' ').toLowerCase();
+    return tokens.every(t => hay.includes(t));
+  });
   list.innerHTML = '';
   const cfg = _bsDd[uid] || {};
   if (cfg.allowEmpty) {
@@ -8017,7 +8060,9 @@ function bsDdFilter(uid) {
   filtered.forEach(b => {
     const el = document.createElement('div');
     el.className = 'bs-dd-item';
-    el.textContent = (b.projektNr ? b.projektNr + ' - ' : '') + b.name;
+    const kName = kundeVon(b);
+    el.innerHTML = esc((b.projektNr ? b.projektNr + ' - ' : '') + b.name)
+      + (kName ? `<div class="bs-dd-item-kunde" style="font-size:.78em;color:var(--grey-500,#6c757d);line-height:1.2;">${esc(kName)}</div>` : '');
     el.onclick = () => bsDdSelect(uid, b.id, b.name);
     list.appendChild(el);
   });
@@ -9262,7 +9307,7 @@ function buildBaustelleArchiveRows(b) {
   rows.push(['Beschreibung', 'Datum', 'Stunden (h)', 'Stundenkategorie', 'Stundenpreis (€)', 'Gesamt (€)']);
   let azSum = 0;
   (b.arbeitszeit || []).forEach(r => {
-    const g = r.stunden * r.stundenpreis;
+    const g = bkAzBetrag(r);
     azSum += g;
     const katName = r.stundenKatId ? ((appData.stundenKatalog || []).find(k => k.id === r.stundenKatId)?.kategorie || '') : '';
     rows.push([r.beschreibung, r.datum || '', r.stunden, katName, r.stundenpreis, g]);
@@ -9713,16 +9758,10 @@ function _renderArchiveView(j) {
   const archivedBy = j.archivedBy || '–';
   const fmtN = v => (v || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  // Compute sums from archived data
-  const globalAufschlag = parseFloat(b.materialAufschlagGlobal || 0) / 100;
-  let matVkSum = 0, matEkSum = 0;
-  (b.material || []).forEach(m => {
-    const vk = (m.ek || 0) * (1 + (m.aufschlag || 0) / 100) * (1 + globalAufschlag);
-    matVkSum += vk * (m.anzahl || 0);
-    matEkSum += (m.ek || 0) * (m.anzahl || 0);
-  });
-  let azSum = 0;
-  (b.arbeitszeit || []).forEach(a => { azSum += (a.stunden || 0) * (a.stundenpreis || 0); });
+  // Compute sums from archived data (gleiche Regeln wie recalc/PHP – kalkulation-summen.js)
+  const archivSummen = bkKalkulationSummen(b);
+  const matVkSum = archivSummen.matVk, matEkSum = archivSummen.matEk;
+  const azSum = archivSummen.azEin;
   let pSum = 0;
   (b.pauschalen || []).forEach(entry => {
     const pid = typeof entry === 'object' ? (entry.id || 0) : entry;
@@ -9755,7 +9794,7 @@ function _renderArchiveView(j) {
   if ((b.material || []).length > 0) {
     html += '<div class="table-wrapper"><table class="data-table" style="font-size:.85rem"><thead><tr><th>Bezeichnung</th><th style="width:80px;text-align:right">Anzahl</th><th style="width:70px">Einheit</th><th class="text-right" style="width:100px">VK (€)</th><th class="text-right" style="width:110px">Gesamt (€)</th></tr></thead><tbody>';
     (b.material || []).forEach(m => {
-      const vk = (m.ek || 0) * (1 + (m.aufschlag || 0) / 100) * (1 + globalAufschlag);
+      const vk = matVk(m, b);
       html += `<tr><td>${esc(m.bezeichnung || '')}</td><td class="text-right">${m.anzahl || 0}</td><td>${esc(m.einheit || '')}</td><td class="text-right">${fmtN(vk)}</td><td class="text-right">${fmtN(vk * (m.anzahl || 0))}</td></tr>`;
     });
     html += '</tbody></table></div>';
@@ -9767,8 +9806,8 @@ function _renderArchiveView(j) {
   if ((b.arbeitszeit || []).length > 0) {
     html += '<div class="table-wrapper"><table class="data-table" style="font-size:.85rem"><thead><tr><th>Beschreibung</th><th style="width:90px">Datum</th><th class="text-right" style="width:80px">Stunden</th><th class="text-right" style="width:110px">€/h</th><th class="text-right" style="width:110px">Gesamt (€)</th></tr></thead><tbody>';
     (b.arbeitszeit || []).forEach(a => {
-      const g = (a.stunden || 0) * (a.stundenpreis || 0);
-      html += `<tr><td>${esc(a.beschreibung || '')}</td><td style="font-size:.8rem">${esc(a.datum || '')}</td><td class="text-right">${a.stunden || 0}</td><td class="text-right">${fmtN(a.stundenpreis || 0)}</td><td class="text-right">${fmtN(g)}</td></tr>`;
+      const g = bkAzBetrag(a);
+      html += `<tr><td>${esc(a.beschreibung || '')}${a.unproduktiv ? ' (unproduktiv)' : ''}</td><td style="font-size:.8rem">${esc(a.datum || '')}</td><td class="text-right">${a.stunden || 0}</td><td class="text-right">${fmtN(a.stundenpreis || 0)}</td><td class="text-right">${fmtN(g)}</td></tr>`;
     });
     html += '</tbody></table></div>';
   } else { html += '<p class="hint-text" style="padding:8px 0">Keine Arbeitszeiten.</p>'; }
@@ -9959,7 +9998,7 @@ async function weeklyExportToNAS() {
     rows.push(['Beschreibung', 'Datum', 'Stunden (h)', 'Stundenpreis (€)', 'Gesamt (€)']);
     let azSum = 0;
     (b.arbeitszeit || []).forEach(r => {
-      const g = r.stunden * r.stundenpreis;
+      const g = bkAzBetrag(r);
       azSum += g;
       rows.push([r.beschreibung, r.datum || '', r.stunden, r.stundenpreis, g]);
     });
@@ -10126,7 +10165,7 @@ async function downloadFullExcel() {
   appData.baustellen.forEach(b => {
     let matSum = 0, azSum = 0, paSum = 0, absSum = 0;
     (b.material || []).forEach(r => { matSum += matVk(r, b) * r.anzahl; });
-    (b.arbeitszeit || []).forEach(r => { azSum += r.stunden * r.stundenpreis; });
+    (b.arbeitszeit || []).forEach(r => { azSum += bkAzBetrag(r); });
     (b.pauschalen || []).forEach(entry => {
       const p = appData.pauschalen.find(p => p.id === entry.id);
       if (p) paSum += p.preis * (entry.anzahl || 1);
@@ -10163,7 +10202,7 @@ async function downloadFullExcel() {
     rows.push(['Beschreibung', 'Datum', 'Stunden (h)', 'Stundenpreis (€)', 'Gesamt (€)', 'Mitarbeiter', 'Kategorie']);
     let azSum = 0;
     (b.arbeitszeit || []).forEach(r => {
-      const g = r.stunden * r.stundenpreis;
+      const g = bkAzBetrag(r);
       azSum += g;
       rows.push([r.beschreibung, r.datum || '', r.stunden, r.stundenpreis, g, r.mitarbeiter || '', r.kategorie || '']);
     });
@@ -10562,28 +10601,24 @@ function resolveZuweisung(val) {
   return '👤 ' + val;
 }
 // ── Ende Gruppen-Verwaltung ───────────────────────────────
+// B8 (F5): Benutzerverwaltung ist kein Modal mehr, sondern der Verwaltungsbereich „Benutzer“.
+// Bestehende Aufrufer von openUserModal() landen dort.
 function openUserModal() {
-  document.getElementById('newUserName').value = '';
-  document.getElementById('newUserPw').value   = '';
-  document.getElementById('newUserRole').value = 'normal';
-  document.getElementById('userMgmtError').textContent = '';
+  return showAllgemeinSettings().then(() => vwBereichWaehlen('benutzer'));
+}
+
+// Lädt die Inhalte der eingebetteten Benutzerverwaltung (nur vorhanden für Admins).
+function ladeBenutzerverwaltung() {
+  if (!document.getElementById('userList')) return;
   loadDienstleisterData().then(() => loadUserList());
   loadPermissionsEditor();
   loadVisibilityEditor();
   loadGruppenList();
-  document.getElementById('userMgmtModal').classList.remove('hidden');
-}
-
-function closeUserModal() {
-  document.getElementById('userMgmtModal').classList.add('hidden');
-}
-
-function closeUserModalOverlay(e) {
-  if (e.target === document.getElementById('userMgmtModal')) closeUserModal();
 }
 
 async function loadUserList() {
   const container = document.getElementById('userList');
+  if (!container) return;
   try {
     const r = await fetch('api.php?action=list_users');
     const j = await r.json();
@@ -11182,9 +11217,9 @@ function openSubunternehmerReportModal(report, baustelleName) {
       if (showPrices) html += '<th style="width:100px;padding:6px;text-align:right;border:1px solid #ddd">Preis (€/h)</th><th style="width:100px;padding:6px;text-align:right;border:1px solid #ddd">Gesamt (€)</th>';
       html += '</tr></thead><tbody>';
       group.arbeitszeit.forEach(az => {
-        const ges = az.stunden * (az.stundenpreis || 0);
+        const ges = bkAzBetrag(az);
         azSum += ges;
-        html += `<tr><td style="padding:4px 8px;border:1px solid #eee">${esc(az.beschreibung)}</td><td style="padding:4px 6px;text-align:right;border:1px solid #eee">${fmtDE(az.datum)}</td><td style="padding:4px 6px;text-align:right;border:1px solid #eee">${az.stunden}</td>`;
+        html += `<tr><td style="padding:4px 8px;border:1px solid #eee">${esc(az.beschreibung)}${az.unproduktiv ? ' (unproduktiv)' : ''}</td><td style="padding:4px 6px;text-align:right;border:1px solid #eee">${fmtDE(az.datum)}</td><td style="padding:4px 6px;text-align:right;border:1px solid #eee">${az.stunden}</td>`;
         if (showPrices) html += `<td style="padding:4px 6px;text-align:right;border:1px solid #eee">${fmtC(az.stundenpreis)}</td><td style="padding:4px 6px;text-align:right;border:1px solid #eee">${fmtC(ges)}</td>`;
         html += '</tr>';
       });
@@ -11248,9 +11283,9 @@ function printSubunternehmerReport() {
       if (showPrices) html += '<th class="num" style="width:100px">Preis (€/h)</th><th class="num" style="width:100px">Gesamt (€)</th>';
       html += '</tr></thead><tbody>';
       group.arbeitszeit.forEach(az => {
-        const ges = az.stunden * (az.stundenpreis || 0);
+        const ges = bkAzBetrag(az);
         azSum += ges;
-        html += `<tr><td>${esc(az.beschreibung)}</td><td>${fmtDE(az.datum)}</td><td class="num">${az.stunden}</td>`;
+        html += `<tr><td>${esc(az.beschreibung)}${az.unproduktiv ? ' (unproduktiv)' : ''}</td><td>${fmtDE(az.datum)}</td><td class="num">${az.stunden}</td>`;
         if (showPrices) html += `<td class="num">${fmtC(az.stundenpreis)}</td><td class="num">${fmtC(ges)}</td>`;
         html += '</tr>';
       });
@@ -11306,6 +11341,7 @@ async function showAllgemeinSettings() {
       loadNasAbgleich();
       loadUeberwachung();
       wpLoadDisplayTokenLink();
+      ladeBenutzerverwaltung();
     }
   } catch(e) {
     view.innerHTML = '<p style="color:red">Netzwerkfehler.</p>';
@@ -11611,6 +11647,28 @@ function renderAllgemeinSettings(view, s) {
   ${(currentRole === 'admin' || currentRole === 'master') ? `
   <div class="vw-karte" data-bereich="schnittstellen" style="padding:20px;border-top:1px solid #e0e0e0">
     <h2 style="font-size:1rem;margin-bottom:16px">🤖 KI-Bilderkennung (Lagermodul)</h2>
+    <div style="border:1px solid #e0e0e0;border-radius:8px;padding:16px;background:#fafafa;margin-bottom:12px">
+      <h3 style="font-size:.95rem;margin-bottom:10px;color:var(--primary,#00B4D8)">Gemini-Modell</h3>
+      <p style="font-size:.82rem;color:#555;margin-bottom:10px">${currentRole === 'admin' ? '„Modelle laden" fragt die für den gespeicherten API-Key verfügbaren Modelle bei Google ab. ' : ''}Übersicht auf <a href="https://ai.google.dev/gemini-api/docs/models" target="_blank" rel="noopener" style="color:var(--primary)">ai.google.dev/gemini-api/docs/models</a>.</p>
+      <div style="display:flex;gap:8px;align-items:center;max-width:480px;flex-wrap:wrap">
+        <select id="settGeminiModel" class="form-control" style="flex:1;font-size:.9rem;min-width:220px"
+                onchange="updateSetting('gemini_model',this.value)">
+          ${(() => {
+            const aktuell = s.gemini_model || 'gemini-2.5-flash-lite';
+            const liste = ['gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.1-pro-preview','gemini-3-flash-preview','gemini-2.5-flash-lite','gemini-2.5-flash','gemini-2.5-pro'];
+            if (!liste.includes(aktuell)) liste.unshift(aktuell);
+            return liste.map(m => `<option value="${esc(m)}" ${aktuell===m?'selected':''}>${esc(m)}</option>`).join('');
+          })()}
+        </select>
+        ${currentRole === 'admin' ? `<button type="button" class="btn btn-secondary btn-sm" style="white-space:nowrap" onclick="geminiModelleLaden(this)">Modelle laden</button>` : ''}
+        <input type="text" class="form-control" style="flex:1;font-size:.9rem;min-width:180px"
+               placeholder="Oder Modell-ID manuell eingeben…"
+               value=""
+               oninput="if(this.value.trim())updateSetting('gemini_model',this.value.trim())">
+      </div>
+      <div id="settGeminiModelleStatus" style="font-size:.78rem;margin-top:6px"></div>
+      <p style="font-size:.75rem;color:#888;margin-top:6px">Standardwert: <code>gemini-2.5-flash-lite</code></p>
+    </div>
     <div style="border:1px solid #e0e0e0;border-radius:8px;padding:16px;background:#fafafa">
       <h3 style="font-size:.95rem;margin-bottom:10px;color:var(--primary,#00B4D8)">Google Gemini API-Key</h3>
       <p style="font-size:.82rem;color:#555;margin-bottom:12px">
@@ -11627,23 +11685,6 @@ function renderAllgemeinSettings(view, s) {
                 onclick="const i=document.getElementById('settGeminiKey');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Anzeigen':'Verbergen'">Anzeigen</button>
       </div>
       <p style="font-size:.75rem;color:#888;margin-top:6px">Wird verschlüsselt in der Datenbank gespeichert. Beginnt mit „AIza...".</p>
-    </div>
-    <div style="border:1px solid #e0e0e0;border-radius:8px;padding:16px;background:#fafafa;margin-top:12px">
-      <h3 style="font-size:.95rem;margin-bottom:10px;color:var(--primary,#00B4D8)">Gemini-Modell</h3>
-      <p style="font-size:.82rem;color:#555;margin-bottom:10px">Verfügbare Modelle auf <a href="https://ai.google.dev/gemini-api/docs/models" target="_blank" rel="noopener" style="color:var(--primary)">ai.google.dev/gemini-api/docs/models</a>.</p>
-      <div style="display:flex;gap:8px;align-items:center;max-width:480px;flex-wrap:wrap">
-        <select class="form-control" style="flex:1;font-size:.9rem;min-width:220px"
-                onchange="updateSetting('gemini_model',this.value)">
-          ${['gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.1-pro-preview','gemini-3-flash-preview','gemini-2.5-flash-lite','gemini-2.5-flash','gemini-2.5-pro'].map(m =>
-            `<option value="${m}" ${(s.gemini_model||'gemini-2.5-flash-lite')===m?'selected':''}>${m}</option>`
-          ).join('')}
-        </select>
-        <input type="text" class="form-control" style="flex:1;font-size:.9rem;min-width:180px"
-               placeholder="Oder Modell-ID manuell eingeben…"
-               value=""
-               oninput="if(this.value.trim())updateSetting('gemini_model',this.value.trim())">
-      </div>
-      <p style="font-size:.75rem;color:#888;margin-top:6px">Standardwert: <code>gemini-2.5-flash-lite</code></p>
     </div>
   </div>
 
@@ -11816,6 +11857,47 @@ function renderAllgemeinSettings(view, s) {
     <h2 style="font-size:1rem;margin-bottom:6px">🗓️ Jahreswechsel-Assistent</h2>
     <p style="font-size:.85rem;color:#555;margin-bottom:12px">Urlaubstage für das neue Jahr übernehmen, Gleitzeit-Überträge buchen und betriebliche Feiertage ins neue Jahr kopieren.</p>
     <button class="btn btn-secondary" onclick="openJahreswechselModal()">🗓️ Jahreswechsel-Assistent öffnen</button>
+  </div>` : ''}
+
+  ${currentRole === 'admin' ? `<div class="vw-karte" data-bereich="benutzer" id="benutzerVerwaltungKarte" style="padding:20px;border-top:1px solid #e0e0e0">
+    <h2 data-ico="users" style="font-size:1rem;margin-bottom:16px">Benutzerverwaltung</h2>
+    <!-- B8: ehemals Modal, jetzt eingebettet (Inhalte über ladeBenutzerverwaltung()) -->
+    <h3 style="font-size:0.95rem;margin-bottom:10px">Neuen Benutzer anlegen</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <input type="text" id="newUserName" class="form-control" placeholder="Benutzername (min. 3)" style="flex:1;min-width:120px">
+      <input type="password" id="newUserPw" class="form-control" placeholder="Passwort (min. 6)" style="flex:1;min-width:120px" autocomplete="new-password">
+      <input type="text" id="newUserKuerzel" class="form-control" placeholder="Kürzel (2 Buchst.)" style="width:110px;flex:0 0 110px" maxlength="2">
+      <input type="text" id="newUserPersonalnummer" class="form-control" placeholder="Personalnummer (optional)" style="width:160px;flex:0 0 160px" maxlength="24">
+      <select id="newUserRole" class="form-control" style="width:130px;flex:0 0 130px">
+        <option value="normal">Normal</option>
+        <option value="master">Master</option>
+        <option value="admin">Admin</option>
+      </select>
+      <button class="btn btn-primary" onclick="submitAddUser()" style="white-space:nowrap">+ Anlegen</button>
+    </div>
+    <div id="userMgmtError" style="color:var(--danger,#e53935);margin-top:8px;font-size:0.875rem"></div>
+
+    <hr style="margin:18px 0">
+
+    <p class="modal-hint">Verwalten Sie Benutzer, Rollen, Passwörter und Baustellen-Sichtbarkeit.</p>
+    <div id="userList" style="margin-bottom:16px"><em>Laden…</em></div>
+
+    <hr style="margin:18px 0">
+
+    <h3 style="font-size:0.95rem;margin-bottom:10px" data-ico="settings">Berechtigungen pro Rolle</h3>
+    <div id="permissionsEditor"></div>
+
+    <hr style="margin:18px 0">
+
+    <h3 style="font-size:0.95rem;margin-bottom:10px" data-ico="building">Baustellen-Sichtbarkeit pro User</h3>
+    <div id="visibilityEditor"></div>
+
+    <hr style="margin:18px 0">
+
+    <h3 style="font-size:0.95rem;margin-bottom:10px" data-ico="users">Gruppen</h3>
+    <p class="modal-hint" style="margin-bottom:10px">Gruppen können Dashboard-Einträgen und Schnellnotizen zugewiesen werden.</p>
+    <div id="gruppenList" style="margin-bottom:12px"></div>
+    <button class="btn btn-secondary btn-sm" onclick="openGruppeForm(null)" style="margin-bottom:4px">+ Neue Gruppe</button>
   </div>` : ''}
       </div>
     </div>
@@ -12755,6 +12837,36 @@ async function lexofficeModusSetzen(modus) {
     showAllgemeinSettings();
   } catch (e) {
     alert('Netzwerkfehler.');
+  }
+}
+
+// B6 (AP-20261119-sammel-aenderungen): verfügbare Gemini-Modelle serverseitig abrufen
+// (Key bleibt auf dem Server) und das Modell-Dropdown damit füllen. Kein `force` (E-016).
+async function geminiModelleLaden(btn) {
+  const sel = document.getElementById('settGeminiModel');
+  const st  = document.getElementById('settGeminiModelleStatus');
+  if (!sel) return;
+  const melde = (text, farbe) => { if (st) { st.textContent = text; st.style.color = farbe; } };
+  if (btn) btn.disabled = true;
+  melde('Modelle werden geladen …', '#555');
+  try {
+    const r = await fetch('api.php?action=ai_list_models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok || !Array.isArray(j.modelle)) throw new Error(j.error || 'Die Modellliste konnte nicht geladen werden.');
+    const aktuell = appSettings.gemini_model || 'gemini-2.5-flash-lite';
+    const liste = j.modelle.includes(aktuell) ? j.modelle.slice() : [aktuell, ...j.modelle];
+    sel.innerHTML = liste.map(m =>
+      `<option value="${esc(m)}"${m === aktuell ? ' selected' : ''}>${esc(m)}${j.modelle.includes(m) ? '' : ' (aktuell, nicht in der Liste)'}</option>`
+    ).join('');
+    melde(j.modelle.length ? `${j.modelle.length} Modelle geladen – Auswahl wird sofort gespeichert.` : 'Für diesen API-Key sind keine passenden Modelle verfügbar.', j.modelle.length ? '#388E3C' : '#E65100');
+  } catch (e) {
+    melde(e instanceof TypeError ? 'Netzwerkfehler – die Modellliste konnte nicht geladen werden.' : (e.message || 'Die Modellliste konnte nicht geladen werden.'), '#C62828');
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -14447,7 +14559,7 @@ async function createRechnungFromBaustelle() {
         }, container.querySelectorAll('.re-pos-row').length));
       }
       let azSum = 0;
-      (b.arbeitszeit||[]).forEach(a => { azSum += (a.stunden || 0) * (a.stundenpreis || 0); });
+      (b.arbeitszeit||[]).forEach(a => { azSum += bkAzBetrag(a); });
       if (azSum > 0) {
         container.insertAdjacentHTML('beforeend', rechnungPositionRow({
           bezeichnung: 'Arbeitsleistung', menge: 1, einheit: 'psch', einzelpreis: azSum
@@ -14502,13 +14614,13 @@ async function createRechnungFromBaustelle() {
           }, container.querySelectorAll('.re-pos-row').length));
         });
       }
-      // Arbeitszeit
-      if ((b.arbeitszeit||[]).length > 0) {
+      // Arbeitszeit (unproduktive Zeilen werden nicht abgerechnet – AP-20261119 B3)
+      if ((b.arbeitszeit||[]).some(bkAzZaehlt)) {
         container.insertAdjacentHTML('beforeend', rechnungPositionRow({
           bezeichnung: '-- Arbeitsleistung --', posTyp: 'freitext'
         }, container.querySelectorAll('.re-pos-row').length));
       }
-      (b.arbeitszeit||[]).forEach(a => {
+      (b.arbeitszeit||[]).filter(bkAzZaehlt).forEach(a => {
         const katName = a.stundenKatId ? ((appData.stundenKatalog||[]).find(k=>k.id===a.stundenKatId)?.kategorie||'') : '';
         container.insertAdjacentHTML('beforeend', rechnungPositionRow({
           bezeichnung: a.beschreibung || katName || 'Arbeitszeit',
@@ -14577,7 +14689,7 @@ async function createAngebotFromBaustelle() {
     if (useCategories) {
       let matSum = 0; (b.material||[]).forEach(m => { matSum += (m.anzahl||1) * matVk(m, b); });
       if (matSum > 0) container.insertAdjacentHTML('beforeend', rechnungPositionRow({ bezeichnung:'Material', menge:1, einheit:'psch', einzelpreis:matSum }, container.querySelectorAll('.re-pos-row').length));
-      let azSum = 0; (b.arbeitszeit||[]).forEach(a => { azSum += (a.stunden||0) * (a.stundenpreis||0); });
+      let azSum = 0; (b.arbeitszeit||[]).forEach(a => { azSum += bkAzBetrag(a); });
       if (azSum > 0) container.insertAdjacentHTML('beforeend', rechnungPositionRow({ bezeichnung:'Arbeitsleistung', menge:1, einheit:'psch', einzelpreis:azSum }, container.querySelectorAll('.re-pos-row').length));
       let pSum = 0; (b.pauschalen||[]).forEach(pe => { const pDef = (appData.pauschalen||[]).find(p=>p.id===(pe.id||pe)); if (pDef) pSum += (pe.anzahl||1) * (pDef.preis||0); });
       if (pSum > 0) container.insertAdjacentHTML('beforeend', rechnungPositionRow({ bezeichnung:'Pauschalen', menge:1, einheit:'psch', einzelpreis:pSum }, container.querySelectorAll('.re-pos-row').length));
@@ -14603,10 +14715,10 @@ async function createAngebotFromBaustelle() {
           container.insertAdjacentHTML('beforeend', rechnungPositionRow({ bezeichnung:m.bezeichnung||'', menge:m.anzahl??1, einheit:m.einheit||'Stk', einzelpreis:matVk(m, b) }, container.querySelectorAll('.re-pos-row').length));
         });
       }
-      if ((b.arbeitszeit||[]).length > 0) {
+      if ((b.arbeitszeit||[]).some(bkAzZaehlt)) {
         container.insertAdjacentHTML('beforeend', rechnungPositionRow({ bezeichnung:'-- Arbeitsleistung --', posTyp:'freitext' }, container.querySelectorAll('.re-pos-row').length));
       }
-      (b.arbeitszeit||[]).forEach(a => { const katName = a.stundenKatId ? ((appData.stundenKatalog||[]).find(k=>k.id===a.stundenKatId)?.kategorie||'') : ''; container.insertAdjacentHTML('beforeend', rechnungPositionRow({ bezeichnung:a.beschreibung||katName||'Arbeitszeit', menge:a.stunden||0, einheit:'Std', einzelpreis:a.stundenpreis||0 }, container.querySelectorAll('.re-pos-row').length)); });
+      (b.arbeitszeit||[]).filter(bkAzZaehlt).forEach(a => { const katName = a.stundenKatId ? ((appData.stundenKatalog||[]).find(k=>k.id===a.stundenKatId)?.kategorie||'') : ''; container.insertAdjacentHTML('beforeend', rechnungPositionRow({ bezeichnung:a.beschreibung||katName||'Arbeitszeit', menge:a.stunden||0, einheit:'Std', einzelpreis:a.stundenpreis||0 }, container.querySelectorAll('.re-pos-row').length)); });
       const pauschItems = (b.pauschalen||[]).filter(pe => !!(appData.pauschalen||[]).find(p=>p.id===(pe.id||pe)));
       if (pauschItems.length > 0) {
         container.insertAdjacentHTML('beforeend', rechnungPositionRow({ bezeichnung:'-- Pauschalen --', posTyp:'freitext' }, container.querySelectorAll('.re-pos-row').length));
@@ -22735,9 +22847,9 @@ function buildTagesberichtHTML(b, datumVon, datumBis, editable) {
     if (showPrices) {
       html += '<table><thead><tr><th>Beschreibung</th><th style="width:80px">Datum</th><th class="num" style="width:70px">Stunden</th><th class="num" style="width:100px">Preis (€/h)</th><th class="num" style="width:100px">Gesamt (€)</th></tr></thead><tbody>';
       azFiltered.forEach(r => {
-        const ges = r.stunden * r.stundenpreis;
+        const ges = bkAzBetrag(r);
         azSum += ges;
-        html += `<tr><td>${esc(r.beschreibung)}</td><td>${fmtDE(r.datum)}</td><td class="num">${r.stunden}</td><td class="num">${fmtC(r.stundenpreis)}</td><td class="num">${fmtC(ges)}</td></tr>`;
+        html += `<tr><td>${esc(r.beschreibung)}${r.unproduktiv ? ' (unproduktiv, nicht berechnet)' : ''}</td><td>${fmtDE(r.datum)}</td><td class="num">${r.stunden}</td><td class="num">${fmtC(r.stundenpreis)}</td><td class="num">${fmtC(ges)}</td></tr>`;
       });
       html += `</tbody><tfoot><tr><td colspan="4" style="text-align:right;">Arbeitszeit Gesamt:</td><td class="num">${fmtC(azSum)} €</td></tr></tfoot></table>`;
     } else {
@@ -22825,9 +22937,9 @@ function buildTagesberichtHTML(b, datumVon, datumBis, editable) {
         if (showPrices) {
           html += '<table><thead><tr><th>Beschreibung</th><th style="width:80px">Datum</th><th class="num" style="width:70px">Stunden</th><th class="num" style="width:100px">Preis (€/h)</th><th class="num" style="width:100px">Gesamt (€)</th></tr></thead><tbody>';
           data.arbeitszeit.forEach(r => {
-            const ges = r.stunden * r.stundenpreis;
+            const ges = bkAzBetrag(r);
             subAzSum += ges;
-            html += `<tr><td>${esc(r.beschreibung)}</td><td>${fmtDE(r.datum)}</td><td class="num">${r.stunden}</td><td class="num">${fmtC(r.stundenpreis)}</td><td class="num">${fmtC(ges)}</td></tr>`;
+            html += `<tr><td>${esc(r.beschreibung)}${r.unproduktiv ? ' (unproduktiv, nicht berechnet)' : ''}</td><td>${fmtDE(r.datum)}</td><td class="num">${r.stunden}</td><td class="num">${fmtC(r.stundenpreis)}</td><td class="num">${fmtC(ges)}</td></tr>`;
           });
           html += `</tbody><tfoot><tr><td colspan="4" style="text-align:right;">Sub-Gesamt:</td><td class="num">${fmtC(subAzSum)} €</td></tr></tfoot></table>`;
         } else {
@@ -23715,7 +23827,7 @@ function openKundeForm(id) {
         bsHtml += '<table style="width:100%;border-collapse:collapse;font-size:.82rem;margin-bottom:10px"><thead><tr style="background:#f5f5f5"><th style="padding:4px 8px;text-align:left">Name</th><th style="padding:4px 8px;text-align:left">Projekt-Nr.</th><th style="padding:4px 8px;text-align:right">Gesamtsumme</th><th style="padding:4px 8px">Status</th></tr></thead><tbody>';
         kundeBs.forEach(b => {
           const pSum = (b.pauschalen||[]).reduce((s,entry) => { const pc = (appData.pauschalen||[]).find(p => p.id === entry.id); return s + (pc ? pc.preis * (entry.anzahl||1) : 0); }, 0);
-          const total = (b.material||[]).reduce((s,m) => s + (m.anzahl||1) * (matVk(m,b)||0), 0) + (b.arbeitszeit||[]).reduce((s,a) => s + (a.stunden||0)*(a.stundenpreis||0), 0) + pSum;
+          const total = (b.material||[]).reduce((s,m) => s + (m.anzahl||1) * (matVk(m,b)||0), 0) + (b.arbeitszeit||[]).reduce((s,a) => s + bkAzBetrag(a), 0) + pSum;
           bsHtml += '<tr style="border-bottom:1px solid #eee;cursor:pointer" onclick="document.getElementById(\'kundeFormOverlay\')?.remove();selectBaustelle('+b.id+')"><td style="padding:4px 8px;font-weight:600">'+esc(b.name)+'</td><td style="padding:4px 8px">'+esc(b.projektNr||'-')+'</td><td style="padding:4px 8px;text-align:right">'+fmtC(total)+' —</td><td style="padding:4px 8px"><span style="padding:1px 6px;border-radius:8px;font-size:.7rem;font-weight:600;background:#E8F5E9;color:#2E7D32">aktiv</span></td></tr>';
         });
         bsHtml += '</tbody></table></div>';
@@ -24901,7 +25013,7 @@ function renderAuswertung() {
   const activeProjekteAll = appData.baustellen.filter(b => awProjektSelected('a:' + b.id)).map(b => {
     let ms = 0, mek = 0, as = 0, afk = 0, ps = 0, abs = 0;
     b.material.forEach(r => { ms += matVk(r, b) * r.anzahl; mek += r.ek * r.anzahl; });
-    b.arbeitszeit.forEach(r => { as += r.stunden * r.stundenpreis; afk += r.stunden * (r.fixkosten || 0); });
+    b.arbeitszeit.forEach(r => { as += bkAzBetrag(r); afk += bkAzFixkosten(r); });
     b.pauschalen.forEach(entry => { const p = appData.pauschalen.find(p => p.id === entry.id); if (p) ps += p.preis * (entry.anzahl || 1); });
     abs += projektAbschlagSumme(b);
     const g = ms + as + ps;
@@ -25172,7 +25284,7 @@ function awGetAllProjekte() {
     .map(b => {
       let ms = 0, mek = 0, as = 0, afk = 0, ps = 0, abs = 0;
       b.material.forEach(r => { ms += matVk(r, b) * r.anzahl; mek += r.ek * r.anzahl; });
-      b.arbeitszeit.forEach(r => { as += r.stunden * r.stundenpreis; afk += r.stunden * (r.fixkosten || 0); });
+      b.arbeitszeit.forEach(r => { as += bkAzBetrag(r); afk += bkAzFixkosten(r); });
       b.pauschalen.forEach(entry => { const p = appData.pauschalen.find(p => p.id === entry.id); if (p) ps += p.preis * (entry.anzahl || 1); });
       abs += projektAbschlagSumme(b);
       const g = ms + as + ps;

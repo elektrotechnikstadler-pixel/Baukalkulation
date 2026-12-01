@@ -127,10 +127,13 @@
         <li>Bezeichnung, Artikelnummer, Menge, Einheit und Einkaufspreis (EK) eingeben.</li>
         <li>Die Einheit-Auswahl bietet Stk., m, m², m³, kg, t, l, lfm, VE, Pkt., Psch. und h. Eine anders gespeicherte Einheit (z. B. aus der mobilen Ansicht oder dem KI-Scan) wird unverändert angezeigt – Projektansicht, PDF- und Excel-Export zeigen immer dieselbe Einheit.</li>
         <li>Über <strong>Aufschlag</strong> (je Position) und den <strong>globalen Materialaufschlag</strong> ergibt sich der Verkaufspreis.</li>
+        <li>Mit dem Häkchen <strong>„ohne Global"</strong> in der Aufschlag-Spalte entfällt für diese Position nur der globale Materialaufschlag; der eigene Aufschlag der Position gilt weiter.</li>
+        <li>Die internen Spalten <strong>Aufschlag (€)</strong> (VK vor Rabatt − EK, × Menge) und <strong>Marge (€)</strong> (VK − EK, × Menge, also nach Rabatt) zeigen je Artikel und in der Summenzeile den Ertrag. Sie sind nur bei Preisrecht und sichtbaren EK-Spalten zu sehen und erscheinen nie im PDF, Angebot oder in Kundenexporten.</li>
         <li>Material lässt sich in <strong>Kategorien</strong> gruppieren.</li>
       </ul>
       <h3>Arbeitszeit</h3>
       <p>Arbeitszeit-Positionen (Stunden × Stundenpreis) werden je Projekt erfasst. Zusätzlich fließen erfasste Stunden aus der Zeiterfassung ein (siehe Abschnitt 6).</p>
+      <p>Als <strong>unproduktiv</strong> markierte Zeilen (Spalte „Unp.") werden komplett herausgerechnet: Sie zählen weder bei den Stunden noch beim Betrag, Gewinn, in der Übersicht, im Archiv oder in Exporten. Intern bleiben sie sichtbar (Betrag durchgestrichen, Stunden separat als „unproduktiv, nicht gerechnet"); in Kundendokumenten (Projekt-PDF, Angebot/Rechnung aus Projekt, Lexware, INFORM) entfallen sie.</p>
       <h3>Dateien &amp; Fotos</h3>
       <p>In der Projektansicht können Sie über <strong>Dateien &amp; Fotos</strong> mehrere Dateien hochladen. Pro Datei sind höchstens 20 MB zulässig. Die mobile Ansicht verkleinert große, vom Browser lesbare Bilder vor dem Upload. Schlägt eine Datei fehl, zeigt die Meldung den Dateinamen und die konkrete Ursache, zum Beispiel fehlende Ordnerberechtigung, unzulässiger Dateityp, Überschreitung der 20-MB-Grenze oder eine unterbrochene Verbindung.</p>
       <p><strong>Umbenennen</strong> (Anzeigename) und <strong>Verschieben</strong> in einen anderen Ordner verlangen das Schreibrecht des jeweiligen Ordners (Quell- <em>und</em> Zielordner); ohne dieses Recht sind die beiden Symbole in der Dateikarte ausgeblendet.</p>
@@ -147,6 +150,7 @@
       </ul>
       <h3>Gesamtübersicht</h3>
       <p>Über die Seitenleiste öffnet <strong>Gesamtübersicht</strong> eine Tabelle aller Projekte mit Summenzeile „Gesamt" und Kennzahlen-Karten darüber. Bei aktivem Filter oder Suche zeigen die Zeile „Gesamt" und die Kennzahlen-Karten nur die Summen der gerade sichtbaren (gefilterten) Projekte; ohne Filter zählen wie bisher alle Projekte.</p>
+      <p>Die Spalte <strong>Kunde</strong> zeigt den zugeordneten Kunden (Firma, sonst Vor- und Nachname); Projekte ohne Kunde haben eine leere Zelle. Der Filter findet auch Kundennamen, und über die Sortierauswahl lässt sich nach <strong>Kunde</strong> sortieren.</p>
     </section>
 
     <section id="kataloge">
@@ -174,6 +178,7 @@
 
       <h3 id="ze-erfassen">Erfassen und bearbeiten</h3>
       <p>Am Desktop öffnen Sie <strong>Zeitverwaltung → Stundenerfassung</strong>. In der mobilen Ansicht tippen Sie auf <strong>Stunden</strong> und anschließend auf <strong>+</strong>; in Mobile-Light erfassen Sie direkt in der Stundenerfassung. Wählen Sie Datum und Typ. Bei <strong>Arbeit</strong> können Sie Baustelle, Stundenkategorie und Bemerkung angeben.</p>
+      <p>In der Baustellenauswahl steht unter jedem Projekt der zugeordnete Kunde als zweite Zeile. Die Suche findet Projekte auch über den Kundennamen; mehrere Suchwörter werden kombiniert (z.&nbsp;B. „Meier Dach“).</p>
       <p>Ist der Stunden-Auto-Import aktiviert, entsteht die zugehörige Projektbuchung im selben Speichervorgang. Die Bestätigung <strong>Stunden erfasst</strong> bedeutet daher, dass auch der Projektabgleich abgeschlossen ist; ein späterer planmäßiger Importlauf ist nicht erforderlich. Das gilt auch, wenn berechtigte Personen Einträge in der Stundenauswertung oder der Jahresansicht der Wochenplanung nachtragen, bearbeiten oder löschen. Wie Änderungen an Stunden, Datum oder Projekt in die Projektbuchung übernommen werden, steht unter <a href="#ze-projekte">Projektübernahme und Rechte</a>.</p>
       <p>Ist unter <strong>Verwaltung → Allgemein → Erweiterte Zeiterfassung</strong> die Option aktiviert, erfassen Sie bei Arbeit zusätzlich <strong>Von</strong>, <strong>Bis</strong> und <strong>Pause</strong>; die Dauer wird daraus berechnet. Beim Typ <strong>Sonstiger Fehlgrund</strong> können Sie zwischen „Ganzer Tag“ und „Zeitspanne“ wählen. Bei Urlaub, Krank und anderen passenden Typen lässt sich ein Datumsbereich angeben; die Erfassung legt Einträge für die berücksichtigten Tage an.</p>
       <p>Eigene Einträge können Sie in den mobilen Ansichten und – über das Stift-Symbol – auch in der Desktop-Stundenerfassung bearbeiten. Bearbeiten und Löschen sind dort für nicht automatische Einträge ab fünf Tagen vor heute freigeschaltet; das schließt zukünftige Einträge ein. Berechtigte Personen können Einträge außerdem über die Stundenauswertung nachtragen, bearbeiten und löschen.</p>
@@ -196,7 +201,7 @@
       </table>
 
       <h3 id="ze-sollzeit">Sollarbeitszeit je Mitarbeiter</h3>
-      <p>Öffnen Sie <strong>Verwaltung → Benutzerverwaltung</strong>, wählen Sie bei einem Mitarbeiter <strong>Daten</strong> und speichern Sie die Sollzeit im Mitarbeiterprofil. Mit „Sollzeit je Wochentag“ tragen Sie eigene Werte für Montag bis Sonntag ein. <strong>0 Stunden bedeutet: an diesem Wochentag ist kein Soll vorgesehen.</strong> Bei ausgeschalteter Option gelten stattdessen „Soll/Tag“ und die ausgewählten Arbeitstage.</p>
+      <p>Öffnen Sie <strong>Verwaltung → Benutzerverwaltung</strong> (öffnet den Bereich „Benutzer“ unter Verwaltung → Allgemein), wählen Sie bei einem Mitarbeiter <strong>Daten</strong> und speichern Sie die Sollzeit im Mitarbeiterprofil. Mit „Sollzeit je Wochentag“ tragen Sie eigene Werte für Montag bis Sonntag ein. <strong>0 Stunden bedeutet: an diesem Wochentag ist kein Soll vorgesehen.</strong> Bei ausgeschalteter Option gelten stattdessen „Soll/Tag“ und die ausgewählten Arbeitstage.</p>
       <p>Beim ersten Einschalten werden die bisherigen Sollstunden für die bisherigen Arbeitstage vorbelegt; nicht konfigurierte Tage erhalten 0. Die Sollzeit im Mitarbeiterprofil kann ein Administrator ändern. Administratoren und Master können zusätzlich in der mobilen Zeitübersicht über <strong>Zeiten</strong> (Ansicht <strong>Zeitübersicht</strong>) im Tab <strong>Übersicht</strong> die Felder <strong>Soll/Tag</strong> und <strong>Tage/Wo</strong> anpassen. Bei „Sollzeit je Wochentag“ zeigt die mobile Übersicht dort nur die Beschreibung der Wochentage; Änderungen einzelner Tageswerte erfolgen im Mitarbeiterprofil. <strong>Änderungen an der Sollzeit wirken rückwirkend auf alle Auswertungen, die Jahresansicht der Wochenplanung und das Gleitzeitkonto.</strong> Eine Sollzeit-Historie pro Gültigkeitszeitraum gibt es nicht.</p>
 
       <h3 id="ze-feiertage">Feiertage</h3>
@@ -513,11 +518,15 @@
     <section id="einstellungen">
       <h2>16. Einstellungen &amp; Rechte</h2>
       <ul>
-        <li><strong>Benutzer &amp; Rechte:</strong> Rollen (z.&nbsp;B. Admin/Master) und feingranulare Berechtigungen (z.&nbsp;B. Auswertung sehen, alle Stunden/Termine sehen, Baustelle löschen).</li>
+        <li><strong>Benutzer &amp; Rechte:</strong> Rollen (z.&nbsp;B. Admin/Master) und feingranulare Berechtigungen (z.&nbsp;B. Auswertung sehen, alle Stunden/Termine sehen, Baustelle löschen).
+          Die Benutzerverwaltung (nur Administratoren) ist kein eigenes Fenster mehr, sondern der Bereich „Benutzer“ unter
+          <strong>Verwaltung → Allgemein</strong>; der Menüpunkt „Verwaltung → Benutzerverwaltung“ öffnet direkt diesen Bereich.
+          Dort legen Sie Benutzer an, ändern Rolle, Kürzel und Mitarbeiterdaten, setzen Passwörter zurück, entsperren Konten
+          und pflegen Berechtigungen, Baustellen-Sichtbarkeit und Gruppen. Die Suche findet den Bereich z.&nbsp;B. über „Benutzer“.</li>
         <li><strong>Sichtbarkeit:</strong> Benutzer können auf bestimmte Projekte eingeschränkt werden.</li>
         <li><strong>Allgemeine Einstellungen:</strong> Firmendaten, Zeiterfassungs-Optionen, Modul-Aktivierung, Erinnerungen.
           <strong>Verwaltung → Allgemein</strong> ist in Bereiche gegliedert (links eine Unternavigation, z.&nbsp;B.
-          „Firma &amp; Branding“, „Module“, „Anmeldung &amp; Startseiten“, „Kunden- &amp; Personalnummern“,
+          „Firma &amp; Branding“, „Benutzer“, „Module“, „Anmeldung &amp; Startseiten“, „Kunden- &amp; Personalnummern“,
           „Baustellen &amp; Bereiche“, „Zeiterfassung“, „E-Mail (SMTP)“, „Schnittstellen (KI, OCI, Lexware)“, „Datensicherung &amp; NAS“,
           „Überwachung &amp; Systemmeldungen“ und „System &amp; Update“; nur Bereiche mit sichtbaren Einstellungen
           erscheinen). Ein Suchfeld oben
@@ -527,6 +536,14 @@
           oberhalb der Einstellungen. Die Bereiche „Datensicherung &amp; NAS“ und „System &amp; Update“ enthalten zusätzlich
           Knöpfe zu „Wiederherstellungspunkte / Datensicherung“, „Speicherpfade“ (nur Administratoren) und
           „Update &amp; Systeminfo“ (nur Administratoren) – dieselben Dialoge wie gewohnt über das Verwaltungsmenü.
+        </li>
+        <li><strong>KI-Belegerkennung (Gemini):</strong> Unter <strong>Verwaltung → Allgemein → Schnittstellen</strong> steht die
+          Modellauswahl über dem Feld für den Google-Gemini-API-Key. Administratoren laden mit <strong>„Modelle laden“</strong> die für den
+          gespeicherten Key verfügbaren Modelle von Google in die Auswahlliste; die Auswahl wird sofort gespeichert und beim
+          nächsten Scan verwendet. Der Key selbst bleibt auf dem Server. Ist kein Key gespeichert oder Google nicht erreichbar,
+          erscheint eine Meldung; die Modell-ID kann weiterhin im Freitextfeld eingetragen werden.
+          Beim Scan werden Preise je Mengenbasis (z.&nbsp;B. „€/100 Stk“ oder „pro 1000“) auf den Preis je Einheit umgerechnet
+          (Einheit „Stk“, Einzelpreis = Belegpreis ÷ 100); bitte die Werte in der Übernahmeliste wie gewohnt prüfen.
         </li>
       </ul>
     </section>

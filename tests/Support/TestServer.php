@@ -49,6 +49,8 @@ final class TestServer
         unset($env['BK_UPDATE_REPO']);
         // Lexware Office in Tests nie gegen die echte API (AP-20261126-lexoffice-schnittstelle, E-037).
         $env['BK_LEXOFFICE_FAKE_DIR'] = $this->appRoot . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'fixtures' . DIRECTORY_SEPARATOR . 'lexoffice' . DIRECTORY_SEPARATOR . 'fake';
+        // Gemini-Modellabruf in Tests nie gegen Google (AP-20261119-sammel-aenderungen B6, E-034/E-037).
+        $env['BK_GEMINI_FAKE_DIR'] = $this->appRoot . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'fixtures' . DIRECTORY_SEPARATOR . 'gemini' . DIRECTORY_SEPARATOR . 'fake';
 
         $cmd = [
             ...self::phpCommand(),
@@ -154,6 +156,8 @@ final class TestServer
         $env['BK_DATA_DIR'] = $this->dataDir;
         unset($env['BK_UPDATE_REPO']);
         $env['BK_LEXOFFICE_FAKE_DIR'] = $this->appRoot . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'fixtures' . DIRECTORY_SEPARATOR . 'lexoffice' . DIRECTORY_SEPARATOR . 'fake';
+        // Gemini-Modellabruf in Tests nie gegen Google (AP-20261119-sammel-aenderungen B6, E-034/E-037).
+        $env['BK_GEMINI_FAKE_DIR'] = $this->appRoot . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'fixtures' . DIRECTORY_SEPARATOR . 'gemini' . DIRECTORY_SEPARATOR . 'fake';
         $proc = proc_open(
             array_merge(self::phpCommand(), [$this->appRoot . DIRECTORY_SEPARATOR . $script], $args),
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],

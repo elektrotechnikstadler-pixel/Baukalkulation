@@ -86,7 +86,7 @@ final class PostPflichtTest extends ApiTestCase
         // Erinnerungen (AdminActions)
         'save_erinnerung_settings',
         // CatalogActions
-        'datanorm_upload', 'metallzuschlag_set', 'ai_scan_material',
+        'datanorm_upload', 'metallzuschlag_set', 'ai_scan_material', 'ai_list_models',
         // OciActions
         'oci_save_lieferant', 'oci_delete_lieferant',
     ];

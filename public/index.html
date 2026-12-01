@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <title>Planning Dashboard – Baukalkulation</title>
-  <link rel="stylesheet" href="style.css?v=149">
+  <link rel="stylesheet" href="style.css?v=150">
   <link rel="stylesheet" href="modules/lexoffice/lexoffice.css?v=4">
   <script>
     // M5 (v1.8.0): Mobile-Redirect respektiert User-Override.
@@ -512,61 +512,7 @@
     </div>
   </div>
 
-  <!-- ===== MODAL: Benutzerverwaltung (nur Admin) ===== -->
-  <div id="userMgmtModal" class="modal-overlay hidden" onclick="closeUserModalOverlay(event)">
-    <div class="modal-box modal-lg">
-      <div class="modal-header">
-        <h2 data-ico="users">Benutzerverwaltung</h2>
-        <button class="close-btn" onclick="closeUserModal()">✕</button>
-      </div>
-      <div class="modal-body">
-        <!-- Neuen Benutzer anlegen (v2.0.1: oben für besseren Workflow) -->
-        <h3 style="font-size:0.95rem;margin-bottom:10px">Neuen Benutzer anlegen</h3>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
-          <input type="text" id="newUserName" class="form-control" placeholder="Benutzername (min. 3)" style="flex:1;min-width:120px">
-          <input type="password" id="newUserPw" class="form-control" placeholder="Passwort (min. 6)" style="flex:1;min-width:120px">
-          <input type="text" id="newUserKuerzel" class="form-control" placeholder="Kürzel (2 Buchst.)" style="width:110px;flex:0 0 110px" maxlength="2">
-          <input type="text" id="newUserPersonalnummer" class="form-control" placeholder="Personalnummer (optional)" style="width:160px;flex:0 0 160px" maxlength="24">
-          <select id="newUserRole" class="form-control" style="width:130px;flex:0 0 130px">
-            <option value="normal">Normal</option>
-            <option value="master">Master</option>
-            <option value="admin">Admin</option>
-          </select>
-          <button class="btn btn-primary" onclick="submitAddUser()" style="white-space:nowrap">+ Anlegen</button>
-        </div>
-        <div id="userMgmtError" style="color:var(--danger,#e53935);margin-top:8px;font-size:0.875rem"></div>
-
-        <hr style="margin:18px 0">
-
-        <!-- Benutzerliste mit Rollen -->
-        <p class="modal-hint">Verwalten Sie Benutzer, Rollen und Baustellen-Sichtbarkeit.</p>
-        <div id="userList" style="margin-bottom:16px"></div>
-
-        <hr style="margin:18px 0">
-
-        <!-- Berechtigungen -->
-        <h3 style="font-size:0.95rem;margin-bottom:10px" data-ico="settings">Berechtigungen pro Rolle</h3>
-        <div id="permissionsEditor"></div>
-
-        <hr style="margin:18px 0">
-
-        <!-- Baustellen-Sichtbarkeit -->
-        <h3 style="font-size:0.95rem;margin-bottom:10px" data-ico="building">Baustellen-Sichtbarkeit pro User</h3>
-        <div id="visibilityEditor"></div>
-
-        <hr style="margin:18px 0">
-
-        <!-- Gruppen (v2.10.0) -->
-        <h3 style="font-size:0.95rem;margin-bottom:10px" data-ico="users">Gruppen</h3>
-        <p class="modal-hint" style="margin-bottom:10px">Gruppen können Dashboard-Einträgen und Schnellnotizen zugewiesen werden.</p>
-        <div id="gruppenList" style="margin-bottom:12px"></div>
-        <button class="btn btn-secondary btn-sm" onclick="openGruppeForm(null)" style="margin-bottom:4px">+ Neue Gruppe</button>
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeUserModal()">Schließen</button>
-      </div>
-    </div>
-  </div>
+  <!-- Benutzerverwaltung: seit B8 eingebettet in Verwaltung → Allgemein, Bereich „Benutzer“ (renderAllgemeinSettings) -->
 
   <!-- ===== MODAL: Archiv (archivierte Baustellen) ===== -->
   <div id="archivModal" class="modal-overlay hidden" onclick="closeArchivModalOverlay(event)">
@@ -1042,12 +988,13 @@
   <script src="lib/xlsx.full.min.js"></script>
   <script src="lib/chart.umd.min.js"></script>
   <script src="sollzeit.js?v=233"></script>
-  <script src="verwaltung-nav.js?v=4"></script>
+  <script src="verwaltung-nav.js?v=5"></script>
   <script src="rechnungen-modus.js?v=1"></script>
-  <script src="modules/lexoffice/lexoffice.js?v=8"></script>
-  <script src="uebersicht-summen.js?v=2"></script>
+  <script src="modules/lexoffice/lexoffice.js?v=9"></script>
+  <script src="uebersicht-summen.js?v=3"></script>
+  <script src="kalkulation-summen.js?v=1"></script>
   <script src="datei-anzeige.js?v=2"></script>
-  <script src="script.min.js?v=263"></script>
+  <script src="script.min.js?v=264"></script>
   <!-- Phase 5: ES-Modul-Bootstrap (Companion-Modus, läuft parallel zu script.js) -->
   <!-- ROLLBACK: diese Zeile entfernen → vollständiger Rollback auf v2.9.8 -->
   <script type="module" src="dist/core.js?v=100"></script>

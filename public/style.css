@@ -736,7 +736,8 @@ body.dark-theme .action-menu-pop { background: var(--surface); border-color: var
 
 /* EK / Aufschlag column toggle */
 #matTable.hide-ek-cols .col-ek,
-#matTable.hide-ek-cols .col-aufschlag { display: none; }
+#matTable.hide-ek-cols .col-aufschlag,
+#matTable.hide-ek-cols .col-marge { display: none; }
 
 /* "Preise sehen" – hide ALL price elements when body has .hide-prices */
 body.hide-prices .price-sensitive { display: none !important; }
@@ -1012,6 +1013,20 @@ body.is-offline header {
   white-space: nowrap;
   vertical-align: middle;
 }
+
+/* Opt-out globaler Aufschlag je Position (AP-20261119 B3) */
+.ga-optout {
+  display: block;
+  font-size: .68rem;
+  color: var(--grey-500, #6c757d);
+  white-space: nowrap;
+  cursor: pointer;
+  margin-top: 2px;
+}
+.ga-optout input { vertical-align: middle; margin: 0 2px 0 0; }
+
+/* Unproduktive Arbeitszeit: Betrag sichtbar, aber nicht gerechnet */
+.az-unp-betrag { text-decoration: line-through; opacity: .6; }
 
 /* ── Metallzuschlag (Kupfer) ─────────────────────────────── */
 .mz-info-bar {

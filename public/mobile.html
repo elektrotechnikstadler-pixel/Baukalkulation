@@ -2760,14 +2760,20 @@ function matVk(r, b) {
   const rabattFactor = 1 - rabatt / 100;
   if (r?.vkDirekt) return ek * rabattFactor;
   const aufschlag = parseFloat(r?.aufschlag) || 0;
-  const ga = parseFloat(b?.materialAufschlagGlobal) || 0;
+  // ohneGlobalAufschlag: nur der globale Aufschlag entfällt (Parität kalkulation-summen.js, AP-20261119 B3)
+  const ga = r?.ohneGlobalAufschlag ? 0 : (parseFloat(b?.materialAufschlagGlobal) || 0);
   return ek * (1 + aufschlag / 100) * (1 + ga / 100) * rabattFactor;
+}
+
+// Unproduktive Arbeitszeit zählt nicht im Betrag (Parität bkAzBetrag, AP-20261119 B3)
+function azBetrag(r) {
+  return r && !r.unproduktiv ? (parseFloat(r.stunden) || 0) * (parseFloat(r.stundenpreis) || 0) : 0;
 }
 
 function calcTotals(b) {
   let matSum = 0, azSum = 0, pSum = 0, absSum = 0;
   (b.material    || []).forEach(r => { matSum += matVk(r, b) * r.anzahl; });
-  (b.arbeitszeit || []).forEach(r => { azSum  += r.stunden * r.stundenpreis; });
+  (b.arbeitszeit || []).forEach(r => { azSum  += azBetrag(r); });
   (b.pauschalen  || []).forEach(entry => {
     const pid = typeof entry === 'object' ? entry.id : entry;
     const anz = typeof entry === 'object' ? (entry.anzahl || 1) : 1;
@@ -5063,7 +5069,7 @@ function openSeBaustellePicker() {
         <button onclick="document.getElementById('seBaustellePickerModal')?.remove()" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--grey-500);padding:4px">✕</button>
       </div>
       <div style="padding:10px 14px">
-        <input type="text" id="seBsPickerSearch" placeholder="🔍 Name oder Projekt-Nr…" oninput="_renderSeBsPickerList(this.value)"
+        <input type="text" id="seBsPickerSearch" placeholder="🔍 Name, Projekt-Nr. oder Kunde…" oninput="_renderSeBsPickerList(this.value)"
           style="width:100%;padding:9px 12px;border:1.5px solid var(--grey-200);border-radius:10px;font-size:.95rem;box-sizing:border-box">
       </div>
       <div id="seBsPickerList" style="flex:1;overflow-y:auto;padding:0 8px 8px"></div>
@@ -5078,13 +5084,17 @@ function _renderSeBsPickerList(q) {
   if (!container) return;
   const tokens = q ? q.toLowerCase().split(/\s+/).filter(Boolean) : [];
   const kundeHay = {};
+  const kundeName = {};
   if (typeof kundenData !== 'undefined') {
-    kundenData.forEach(k => { kundeHay[k.id] = [k.firma, k.vorname, k.nachname].filter(Boolean).join(' ').toLowerCase(); });
+    kundenData.forEach(k => {
+      kundeHay[String(k.id)] = [k.firma, k.vorname, k.nachname].filter(Boolean).join(' ').toLowerCase();
+      kundeName[String(k.id)] = String(k.firma || '').trim() || [k.vorname, k.nachname].filter(Boolean).join(' ').trim();
+    });
   }
   const list = (appData.baustellen || [])
     .filter(b => {
       if (!tokens.length) return true;
-      const kh = (b.kundeId && kundeHay[b.kundeId]) ? kundeHay[b.kundeId] : '';
+      const kh = (b.kundeId != null && kundeHay[String(b.kundeId)]) ? kundeHay[String(b.kundeId)] : '';
       const hay = ((b.name || '') + ' ' + (b.projektNr || '') + ' ' + kh).toLowerCase();
       return tokens.every(t => hay.includes(t));
     });
@@ -5097,7 +5107,10 @@ function _renderSeBsPickerList(q) {
   list.forEach(b => {
     const el = document.createElement('div');
     el.style.cssText = 'padding:11px 12px;cursor:pointer;font-size:.9rem;border-bottom:1px solid var(--grey-100)';
-    el.textContent = (b.projektNr ? b.projektNr + ' – ' : '') + b.name;
+    // Kunde als zweite Zeile (AP-20261119 B5, F4)
+    const kName = b.kundeId != null ? (kundeName[String(b.kundeId)] || '') : '';
+    el.innerHTML = esc((b.projektNr ? b.projektNr + ' – ' : '') + b.name)
+      + (kName ? `<div style="font-size:.78rem;color:var(--grey-500);margin-top:2px">${esc(kName)}</div>` : '');
     el.onclick = () => { _applySeSelection(b.id, b.name); document.getElementById('seBaustellePickerModal')?.remove(); };
     container.appendChild(el);
   });
@@ -7992,7 +8005,7 @@ function buildTbMobileHTML(b, datumVon, datumBis, editable) {
     if (showPrices) {
       html += '<table style="width:100%;border-collapse:collapse;font-size:.8rem;"><tr style="background:#f0f8fa;"><th style="border:1px solid #ddd;padding:4px;text-align:left;">Beschreibung</th><th style="border:1px solid #ddd;padding:4px;width:50px;">Std.</th><th style="border:1px solid #ddd;padding:4px;width:70px;text-align:right;">Gesamt</th></tr>';
       azFiltered.forEach(r => {
-        const ges = r.stunden * r.stundenpreis;
+        const ges = azBetrag(r);
         azSum += ges;
         html += `<tr><td style="border:1px solid #ddd;padding:4px;">${esc(r.beschreibung)}</td><td style="border:1px solid #ddd;padding:4px;">${r.stunden}</td><td style="border:1px solid #ddd;padding:4px;text-align:right;">${fmtC(ges)}</td></tr>`;
       });
@@ -8335,7 +8348,7 @@ function renderSubReportMobile(report, bName) {
       let azSum = 0;
       html += '<div style="font-weight:600;font-size:0.85rem;color:#555;margin:8px 0 4px">Arbeitszeit</div>';
       group.arbeitszeit.forEach(az => {
-        const ges = az.stunden * (az.stundenpreis||0);
+        const ges = azBetrag(az);
         azSum += ges;
         html += `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:0.85rem;border-bottom:1px solid #f0f0f0"><span>${esc(az.beschreibung)}</span><span style="color:#666">${az.stunden}h · ${fmtDE(az.datum)}${showPrices ? ' · ' + fmtC(ges) + ' €' : ''}</span></div>`;
       });

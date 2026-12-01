@@ -1,0 +1,98 @@
+{
+  "_hinweis": "Gemeinsame Fallliste PHP (tests/Unit/KalkulationParityTest.php) und JS (tests/js/kalkulation-summen.test.mjs) – AP-20261119 B3, E-036. Vergleich auf 2 Nachkommastellen gerundet.",
+  "matPosition": [
+    {
+      "name": "Standard: Positions- und Globalaufschlag",
+      "position": { "ek": 100, "anzahl": 2, "aufschlag": 20, "rabatt": 0 },
+      "globalAufschlag": 10,
+      "expected": { "vk": 132, "gesamt": 264, "ekGesamt": 200, "aufschlag": 64, "marge": 64 }
+    },
+    {
+      "name": "Rabatt mindert Marge, nicht Aufschlag",
+      "position": { "ek": 100, "anzahl": 2, "aufschlag": 20, "rabatt": 10 },
+      "globalAufschlag": 10,
+      "expected": { "vk": 118.8, "gesamt": 237.6, "ekGesamt": 200, "aufschlag": 64, "marge": 37.6 }
+    },
+    {
+      "name": "ohneGlobalAufschlag: nur Positionsaufschlag + Rabatt",
+      "position": { "ek": 100, "anzahl": 2, "aufschlag": 20, "rabatt": 10, "ohneGlobalAufschlag": true },
+      "globalAufschlag": 10,
+      "expected": { "vk": 108, "gesamt": 216, "ekGesamt": 200, "aufschlag": 40, "marge": 16 }
+    },
+    {
+      "name": "ohneGlobalAufschlag ohne Positionsaufschlag = EK",
+      "position": { "ek": 50, "anzahl": 3, "aufschlag": 0, "ohneGlobalAufschlag": true },
+      "globalAufschlag": 15,
+      "expected": { "vk": 50, "gesamt": 150, "ekGesamt": 150, "aufschlag": 0, "marge": 0 }
+    },
+    {
+      "name": "ohneGlobalAufschlag=false wie Standard",
+      "position": { "ek": 100, "anzahl": 2, "aufschlag": 20, "rabatt": 0, "ohneGlobalAufschlag": false },
+      "globalAufschlag": 10,
+      "expected": { "vk": 132, "gesamt": 264, "ekGesamt": 200, "aufschlag": 64, "marge": 64 }
+    },
+    {
+      "name": "vkDirekt: kein Aufschlag, nur Rabatt",
+      "position": { "ek": 80, "anzahl": 2, "aufschlag": 30, "rabatt": 5, "vkDirekt": true },
+      "globalAufschlag": 10,
+      "expected": { "vk": 76, "gesamt": 152, "ekGesamt": 160, "aufschlag": 0, "marge": -8 }
+    },
+    {
+      "name": "vkDirekt hat Vorrang vor ohneGlobalAufschlag",
+      "position": { "ek": 80, "anzahl": 2, "aufschlag": 30, "rabatt": 5, "vkDirekt": true, "ohneGlobalAufschlag": true },
+      "globalAufschlag": 10,
+      "expected": { "vk": 76, "gesamt": 152, "ekGesamt": 160, "aufschlag": 0, "marge": -8 }
+    },
+    {
+      "name": "Gutschrift (negative Anzahl)",
+      "position": { "ek": 10, "anzahl": -2, "aufschlag": 10 },
+      "globalAufschlag": 0,
+      "expected": { "vk": 11, "gesamt": -22, "ekGesamt": -20, "aufschlag": -2, "marge": -2 }
+    },
+    {
+      "name": "Altdaten: Zahlen als Text, Felder fehlen",
+      "position": { "ek": "12.5", "anzahl": "4", "aufschlag": null },
+      "globalAufschlag": "8",
+      "expected": { "vk": 13.5, "gesamt": 54, "ekGesamt": 50, "aufschlag": 4, "marge": 4 }
+    }
+  ],
+  "projektSummen": [
+    {
+      "name": "Gemischtes Projekt mit unproduktiver Zeile",
+      "projekt": {
+        "materialAufschlagGlobal": 10,
+        "material": [
+          { "ek": 100, "anzahl": 2, "aufschlag": 20, "rabatt": 0 },
+          { "ek": 100, "anzahl": 2, "aufschlag": 20, "rabatt": 10, "ohneGlobalAufschlag": true },
+          { "ek": 80, "anzahl": 2, "aufschlag": 30, "rabatt": 5, "vkDirekt": true }
+        ],
+        "arbeitszeit": [
+          { "stunden": 8, "stundenpreis": 60, "fixkosten": 35 },
+          { "stunden": 2, "stundenpreis": 60, "fixkosten": 35, "unproduktiv": true },
+          { "stunden": 1.5, "stundenpreis": 50 }
+        ]
+      },
+      "expected": { "matVk": 632, "matEk": 560, "matAufschlag": 104, "matMarge": 72, "azStunden": 9.5, "azEin": 555, "azFk": 280, "azUnprodStunden": 2 }
+    },
+    {
+      "name": "Leeres Projekt",
+      "projekt": {},
+      "expected": { "matVk": 0, "matEk": 0, "matAufschlag": 0, "matMarge": 0, "azStunden": 0, "azEin": 0, "azFk": 0, "azUnprodStunden": 0 }
+    },
+    {
+      "name": "Altprojekt ohne neue Flags",
+      "projekt": {
+        "material": [ { "ek": 10, "anzahl": 1, "aufschlag": 0 } ],
+        "arbeitszeit": [ { "stunden": 3, "stundenpreis": 40, "unproduktiv": false } ]
+      },
+      "expected": { "matVk": 10, "matEk": 10, "matAufschlag": 0, "matMarge": 0, "azStunden": 3, "azEin": 120, "azFk": 0, "azUnprodStunden": 0 }
+    },
+    {
+      "name": "Nur unproduktive Arbeitszeit",
+      "projekt": {
+        "arbeitszeit": [ { "stunden": 4, "stundenpreis": 55, "fixkosten": 30, "unproduktiv": true } ]
+      },
+      "expected": { "matVk": 0, "matEk": 0, "matAufschlag": 0, "matMarge": 0, "azStunden": 0, "azEin": 0, "azFk": 0, "azUnprodStunden": 4 }
+    }
+  ]
+}

@@ -3,6 +3,7 @@ namespace App\Handlers;
 
 use App\Auth;
 use App\DataService;
+use App\Services\ProjektPositionen;
 
 class BaustelleActions
 {
@@ -751,27 +752,13 @@ class BaustelleActions
             // Finanzkennzahlen berechnen – defensiv: fehlende Felder (z.B. 'ek')
             // dürfen keine Warnung auslösen, da der globale Error-Handler daraus
             // eine Exception macht und sonst die ganze Archiv-Auswertung (500) kippt.
-            $matVk = 0; $matEk = 0;
-            $globalAufschlag = ($b['materialAufschlagGlobal'] ?? 0) / 100;
-            foreach ($b['material'] ?? [] as $m) {
-                if (!is_array($m)) continue;
-                $ek       = (float)($m['ek'] ?? 0);
-                $rabattF  = 1 - ((float)($m['rabatt'] ?? 0)) / 100;
-                $anzahl   = (float)($m['anzahl'] ?? 1);
-                if (!empty($m['vkDirekt'])) {
-                    $matVk += $ek * $rabattF * $anzahl;
-                } else {
-                    $aufschlag = ((float)($m['aufschlag'] ?? 0)) / 100;
-                    $matVk += $ek * (1 + $aufschlag) * (1 + $globalAufschlag) * $rabattF * $anzahl;
-                }
-                $matEk += $ek * $anzahl;
-            }
-            $azEin = 0; $azFk = 0;
-            foreach ($b['arbeitszeit'] ?? [] as $a) {
-                if (!is_array($a)) continue;
-                $azEin += ($a['stunden'] ?? 0) * ($a['stundenpreis'] ?? 0);
-                $azFk  += ($a['stunden'] ?? 0) * ($a['fixkosten'] ?? 0);
-            }
+            // Eine Rechenquelle mit Frontend/Export (AP-20261119 B3): ohneGlobalAufschlag,
+            // unproduktive Arbeitszeit zählt weder in Einnahmen noch in Fixkosten.
+            $summen = ProjektPositionen::summen($b);
+            $matVk = $summen['matVk'];
+            $matEk = $summen['matEk'];
+            $azEin = $summen['azEin'];
+            $azFk  = $summen['azFk'];
             $pSum = 0;
             $pauschalen = $snap['pauschalen'] ?? [];
             foreach ($b['pauschalen'] ?? [] as $entry) {

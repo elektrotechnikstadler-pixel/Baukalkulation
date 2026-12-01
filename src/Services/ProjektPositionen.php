@@ -5,7 +5,9 @@ namespace App\Services;
 /**
  * Abrechenbare Projektpositionen (Material, Arbeitszeit, Pauschalen) mit Verkaufspreis –
  * eine Rechenquelle für IN-FORM-Export und Lexware-Übertragung (AP-20261126, B4, E-086).
- * JS-Gegenstück der Materialformel: `matVk()` in public/script.js.
+ * JS-Gegenstück der Rechenregeln: public/kalkulation-summen.js (`bkMatVk`, `bkAzZaehlt`,
+ * `bkKalkulationSummen`); gemeinsame Fallliste tests/fixtures/kalkulation/faelle.json (E-036).
+ * Unproduktive Arbeitszeit (`unproduktiv`) ist nicht abrechenbar und fehlt hier komplett (AP-20261119 B3, F3).
  */
 final class ProjektPositionen
 {
@@ -37,6 +39,9 @@ final class ProjektPositionen
             ];
         }
         foreach ((array) ($projekt['arbeitszeit'] ?? []) as $a) {
+            if (!is_array($a) || !self::arbeitszeitZaehlt($a)) {
+                continue;
+            }
             $kat = $stundenKategorien[(int) ($a['stundenKatId'] ?? 0)] ?? '';
             $out[] = [
                 'art'         => 'arbeitszeit',
@@ -76,7 +81,10 @@ final class ProjektPositionen
         return round(round($menge, 4) * round($ep, 4), 2);
     }
 
-    /** Verkaufs-Einzelpreis Material (EK × Aufschlag × globaler Aufschlag × Rabatt bzw. VK direkt). */
+    /**
+     * Verkaufs-Einzelpreis Material (EK × Aufschlag × globaler Aufschlag × Rabatt bzw. VK direkt).
+     * `ohneGlobalAufschlag`: nur der globale Aufschlag entfällt, der Positionsaufschlag bleibt.
+     */
     public static function materialVk(array $m, float $globalAufschlag): float
     {
         $ek = (float) ($m['ek'] ?? 0);
@@ -84,7 +92,71 @@ final class ProjektPositionen
         if (!empty($m['vkDirekt'])) {
             return $ek * $rabattF;
         }
-        return $ek * (1 + ((float) ($m['aufschlag'] ?? 0)) / 100) * (1 + $globalAufschlag / 100) * $rabattF;
+        $ga = empty($m['ohneGlobalAufschlag']) ? $globalAufschlag : 0.0;
+        return $ek * (1 + ((float) ($m['aufschlag'] ?? 0)) / 100) * (1 + $ga / 100) * $rabattF;
+    }
+
+    /**
+     * Aufschlüsselung je Materialposition (Zeilenbeträge, × Anzahl):
+     * aufschlag = (VK vor Rabatt − EK) × Anzahl, marge = gesamt − ekGesamt.
+     * @return array{vk:float,gesamt:float,ekGesamt:float,aufschlag:float,marge:float}
+     */
+    public static function materialPosition(array $m, float $globalAufschlag): array
+    {
+        $anzahl = (float) ($m['anzahl'] ?? 0);
+        $ek = (float) ($m['ek'] ?? 0);
+        $vk = self::materialVk($m, $globalAufschlag);
+        if (!empty($m['vkDirekt'])) {
+            $vkOhneRabatt = $ek;
+        } else {
+            $ohneRabatt = $m;
+            $ohneRabatt['rabatt'] = 0;
+            $vkOhneRabatt = self::materialVk($ohneRabatt, $globalAufschlag);
+        }
+        return [
+            'vk'        => $vk,
+            'gesamt'    => $vk * $anzahl,
+            'ekGesamt'  => $ek * $anzahl,
+            'aufschlag' => ($vkOhneRabatt - $ek) * $anzahl,
+            'marge'     => ($vk - $ek) * $anzahl,
+        ];
+    }
+
+    /** Unproduktive Arbeitszeit zählt weder in Stunden noch in Beträgen (F3). */
+    public static function arbeitszeitZaehlt(array $a): bool
+    {
+        return empty($a['unproduktiv']);
+    }
+
+    /**
+     * Projektsummen Material + Arbeitszeit (ohne Pauschalen) – Parität zu `bkKalkulationSummen()`.
+     * @return array{matVk:float,matEk:float,matAufschlag:float,matMarge:float,azStunden:float,azEin:float,azFk:float,azUnprodStunden:float}
+     */
+    public static function summen(array $projekt): array
+    {
+        $s = ['matVk' => 0.0, 'matEk' => 0.0, 'matAufschlag' => 0.0, 'matMarge' => 0.0,
+              'azStunden' => 0.0, 'azEin' => 0.0, 'azFk' => 0.0, 'azUnprodStunden' => 0.0];
+        $ga = (float) ($projekt['materialAufschlagGlobal'] ?? 0);
+        foreach ((array) ($projekt['material'] ?? []) as $m) {
+            if (!is_array($m)) continue;
+            $p = self::materialPosition($m, $ga);
+            $s['matVk'] += $p['gesamt'];
+            $s['matEk'] += $p['ekGesamt'];
+            $s['matAufschlag'] += $p['aufschlag'];
+            $s['matMarge'] += $p['marge'];
+        }
+        foreach ((array) ($projekt['arbeitszeit'] ?? []) as $a) {
+            if (!is_array($a)) continue;
+            $stunden = (float) ($a['stunden'] ?? 0);
+            if (!self::arbeitszeitZaehlt($a)) {
+                $s['azUnprodStunden'] += $stunden;
+                continue;
+            }
+            $s['azStunden'] += $stunden;
+            $s['azEin'] += $stunden * (float) ($a['stundenpreis'] ?? 0);
+            $s['azFk'] += $stunden * (float) ($a['fixkosten'] ?? 0);
+        }
+        return $s;
     }
 
     /** Pauschalenkatalog aus der DB (Preis in Cent gespeichert). @return array<int,array{name:string,preis:float}> */
