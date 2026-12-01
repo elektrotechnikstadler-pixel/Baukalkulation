@@ -2,10 +2,10 @@
 
 | Feld | Wert |
 |---|---|
-| Status | in Umsetzung (B1 + B2a abgeschlossen; B2b–B2d, B3–B9 offen) |
+| Status | in Umsetzung (B1 + B2a abgeschlossen, Release 3.0.27; B2b abgeschlossen; B2c–B2d, B3–B9 offen) |
 | Typ | Feature · Bugfix · Sicherheit (Sammelplan) |
 | Testläufe rot | 1 |
-| Review-Runden | 2 |
+| Review-Runden | 2 (B2a), 1 (B2b) |
 | Commit | 4e8997c (B1), 95fbc02 (B2a) |
 
 ## 1. Auftrag
@@ -561,6 +561,17 @@ Abweichungen vom Plan:
 - Status 409 statt 400 für den Typwechsel gewählt (im Auftrag als Option genannt und zu begründen) – siehe Begründung oben.
 - Keine sonstigen Abweichungen.
 
+**B2b** (Runde 1, 2026-12-01) – M5, M8 (DIN-Teil), L6, L16
+
+- `src/Auth.php` – neuer Helfer `Auth::requirePost()` (405 + `Allow: POST`, feste Meldung); Aufruf stets nach der Rechteprüfung (401 → 403 → 405, E-015). B2c nutzt ihn für die übrigen Schreibaktionen.
+- `public/din1090_api.php` – eigene Session-Prüfung ersetzt durch `Auth::requireAuth()` **nach** DB-Connect und Timeout-Zweig (Rollenwechsel/`sessionInvalidatedAt` wirken, eine per Timeout geleerte Session endet mit 401 statt als `normal` weiterzulaufen); `mustChangePassword` → 403 wie `api.php`; Feature-Flag + `LicenseService::isModuleAllowed('din1090')` → 403.
+- `modules/din1090/Din1090Actions.php` `dispatch` – Rechte-Ablehnungen jetzt HTTP 403 statt 200 (Body `ok:false,error` unverändert, E-088); 19 Schreib-subs verlangen POST (`requirePost()` nach `canWriteDin1090`) → `?sub=delete_project&id=…` per GET wirkt nicht mehr. Gilt für beide Einstiege (`din1090_api.php` und `api.php?action=module&module=din1090`, gleicher `dispatch`).
+- `tests/Api/Din1090EinstiegTest.php` (neu, 13 Tests: 401 beide Einstiege, Rollenwechsel → 401, `mustChangePassword` → 403, Lizenz → 403, Lese-/Schreibrecht → 403 beide Einstiege, Schreib-sub per GET → 405 + Projekt bleibt erhalten, Lese-sub per GET → 200, Standardrolle `normal` liest, Schreiber speichert per POST); `tests/fixtures/endpunkt-luecken.json` – jetzt getestete Aktionen ausgetragen (`set_role`, DIN `list_projects`/`get_project`/`save_project`/`delete_project`), Wächter grün.
+- E-088-Nachweis: `public/modules/din1090/din1090.js:19–27` `din1090Api()` sendet **immer** POST und wertet nur `j.ok` aus → 403 statt 200 bricht nichts; keine Frontend-Änderung, kein Cache-Busting nötig.
+- Prüfungen: SQLite `--filter "Din1090|RechteHaertung|EndpunktInventar"` → **GRÜN** 95/95 (1450 Assertions); `phpstan` → OK; `npm.cmd run test:js` → 55/55; `php-cs-fixer check` → OK (neue Testdatei formatiert). PostgreSQL siehe §4.
+- Ablauf: Entwickler-Aufruf brach nach vollständiger Umsetzung vor den Prüfläufen ab (Sitzungsunterbrechung); Leitstand hat laut E-097 Diff und Arbeitsbaum geprüft und nur die Prüfungen + Doku selbst ergänzt. Den übrig gebliebenen Wegwerf-Container `bk-pg-test` (Port 55432) entfernt.
+- Nicht in B2b (Folgepunkt, vorbestehend): `din1090_api.php:100` gibt bei `SchemaTooNewException` `$e->getMessage()` aus (E-014; gleiches Muster wie `api.php`, an Admins/Nutzer → in B2d bei M12 mitnehmen). Feature-Flag-Fall ohne eigenen Test (Flag im Testserver nicht umschaltbar → Tester prüft).
+
 ## 4. Tests
 
 <!-- Tester: GRÜN/ROT, neue Tests, Ergebnis SQLite/PostgreSQL (je Runde) -->
@@ -630,6 +641,19 @@ Ausgeführte Läufe:
 Befunde:
 - Kein neuer Produktivfehler im B2a-Scope gefunden.
 - Bekannter, vorbestehender Windows-`realpath`-Bug (`moveFile()`/`downloadFile()`) bleibt dokumentiert; deshalb bei `testM11MoveFileMitBeidenRechtenKommtDurch` bewusst „nicht 403“ statt hartem 200-Assert.
+
+**B2b** (Runde 1, 2026-12-01, Läufe durch Leitstand) – **GRÜN**
+
+- SQLite `--filter "Din1090|RechteHaertung|EndpunktInventar"` → 95/95 (1450 Assertions); PostgreSQL (`scripts/test-pgsql.ps1`, gleicher Filter) → 95/95 (1450, identisch); `test:js` 55/55; `phpstan` OK; `php-cs-fixer check` OK.
+
+| Abnahmekriterium / Maßnahme | Test (`Din1090EinstiegTest::…`) | SQLite | PostgreSQL | JS |
+|---|---|---|---|---|
+| M5 anonym → 401 (beide Einstiege) | `testAnonymIst401UeberDin1090ApiPhp`; `testAnonymIst401UeberModulWeg` | GRÜN | GRÜN | n/a |
+| M5 Rollenwechsel/Session-Invalidierung → 401 | `testRollenwechselInvalidiertSessionUndLiefert401` | GRÜN | GRÜN | n/a |
+| M5 `mustChangePassword` → 403; Lizenz → 403 | `testMustChangePasswordIst403`; `testOhneDin1090LizenzIst403` | GRÜN | GRÜN | n/a |
+| L16 Rechte-Ablehnung HTTP 403 (Lesen/Schreiben, beide Einstiege) | `testOhneCanReadDin1090Ist403Ueber…` (2); `testOhneCanWriteDin1090BeiSchreibSubIst403Ueber…` (2) | GRÜN | GRÜN | n/a |
+| M8 Schreib-sub per GET → 405, Datensatz bleibt (Abnahme B2-a) | `testSchreibSubPerGetMitRechtIst405UndProjektBleibtErhalten` | GRÜN | GRÜN | n/a |
+| E-088 Lese-sub per GET, Standardrolle `normal`, Schreiben per POST | `testLeseSubPerGetBleibt200`; `testNormalMitDefaultrechtenBehaeltLesezugriff`; `testSchreiberKannPerPostSpeichern` | GRÜN | GRÜN | n/a |
 
 ## 5. Review
 
@@ -707,6 +731,22 @@ Lernpunkt-Kandidaten:
 - `baustelleId` wird als Rohwert gespeichert, aber als `int` geprüft – beim Speichern normalisieren.
 - Windows-`realpath`-Vergleich in `moveFile()`/`downloadFile()` (Backslash vs. „/“) lässt die Aktionen unter Windows scheitern (vorbestehend, Linux/Docker nicht betroffen).
 - `tests/Unit/EndpunktInventarTest.php` (Klicktest-AP, unkommittiert) wird rot, bis dessen `endpunkt-luecken.json` die in B2a neu getesteten Aktionen austrägt – beim Zusammenführen des Klicktest-APs anpassen.
+
+**B2b** Runde 1 – **APPROVE**
+
+Geprüft: `git diff` der 4 Dateien + neue Testdatei; `Auth::requireAuth`, `jsonOut` (`never`), `ModuleLoader::dispatch/userHasAccess`, `din1090/backend/Module.php`, `api.php:130–215,445–459`, alle 32 subs (19 Schreib-subs vollständig in `$writeActions`, die 13 Lese-subs ohne Schreibzugriff), Aufrufer (`din1090.js` immer POST, `script.js:10036,10302` GET nur `list_projects` und prüft `jDin.ok`). Kette korrekt: Timeout leert die Session → `requireAuth` 401; `sub` aus dem Body hat Vorrang vor dem GET-Merge, Rechte- und POST-Prüfung nutzen denselben `$sub`; HEAD/OPTIONS/PUT → 405. SQL portabel (identisch mit `api.php:451`), kein `@`, feste Meldungen. Selbst ausgeführt: `phpunit --filter "Din1090EinstiegTest|EndpunktInventar"` (SQLite) → 15/15 GRÜN; `phpstan` → OK. Die neuen Tests (außer anonym über den Modul-Weg und Lesen per GET) wären ohne den Fix rot.
+
+| Schwere | Datei:Zeile | Problem | Vorschlag |
+|---|---|---|---|
+| Minor | public/api.php:210–215 vs. 445–459 | Vorbestehend, nicht im Plan (E-075): Der Modul-Weg `action=module` endet mit `exit` vor der `mustChangePassword`-Sperre. DIN (und lager/aufmass/vde) bleibt mit Pflicht-Passwortwechsel über `api.php?action=module&module=din1090` nutzbar, und `script.js` nutzt genau diesen Weg. Das Ziel von M5 lässt sich so umgehen. Der Test-Docblock („beide Einstiege gleich gehärtet“) gilt hier nicht. | In B2c (berührt `api.php`) die Sperre vor den `module`-Zweig ziehen und `testMustChangePasswordIst403` um den Modul-Weg ergänzen. |
+| Hinweis | public/din1090_api.php:130–134 | Das Gate prüft Flag und Lizenz, aber nicht die Rollenliste `permissions` aus `module.json` (`ModuleLoader:120–124`). Heute gleichwertig (alle 3 Rollen), wird eine Rolle entfernt, laufen die Prüfungen auseinander. | Bei Gelegenheit das Manifest lesen oder einen gemeinsamen Helfer nutzen. |
+| Hinweis | public/din1090_api.php:104–119 | Der Timeout-Zweig (Teil des L6-Kernbefunds) hat keinen Test, abgesichert ist nur der Rollenwechsel. | Tester: kurzes `sessionTimeout` setzen und warten, oder manuell prüfen. |
+| Hinweis | tests/fixtures/endpunkt-luecken.json:53–54 | `delete_project` ist ausgetragen, getestet ist aber nur die 405-Ablehnung, das Löschen selbst nicht. | Positivtest „Löschen per POST“ nachziehen (Tester). |
+
+Lernpunkt-Kandidaten:
+- (Sicherheit/Planung) Globale Sperren (`mustChangePassword`, Wartung, Rechte) für **jeden Dispatch-Zweig** prüfen, auch für frühe `exit`-Zweige innerhalb eines Einstiegs (`action=module`) – E-075 vorhanden (nur Einstiegsdateien), 2. Auftreten → E-075 erweitern.
+
+**Entscheidung Leitstand B2b (2026-12-01):** APPROVE angenommen, Commit. Minor `mustChangePassword` vor dem `action=module`-Zweig in `api.php` → **B2c** (berührt ohnehin den Router; Test `testMustChangePasswordIst403` um den Modul-Weg ergänzen). Hinweise → B2c-Tester: Timeout-Zweig-Test, Positivtest „`delete_project` per POST“; Rollenliste aus `module.json` im DIN-Gate → Folgepunkt. E-075 erweitert (2. Auftreten). Prüfläufe ab B2c über `node scripts/pruefen.mjs` (E-100).
 
 ## 6. Lernpunkte
 
