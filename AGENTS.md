@@ -23,6 +23,7 @@ Aufbau und Struktur nach Vorlage `../copier-astral-main/template/` – Abbildung
 - Rollen laufen mit dem Modell aus ihrer `.agent.md`; Reviewer und Tester nie dieselbe Modellfamilie wie der Entwickler (E-089).
 - Jede für Nutzer sichtbare Änderung ergänzt `public/bedienungsanleitung.html` im selben Arbeitspaket (E-081).
 - Alte Sicherungen (`tests/fixtures/backups/`) bleiben importierbar.
+- Abwärtskompatibilität bei jeder Änderung berücksichtigen und vor jedem Release prüfen: alte Sicherungen (Import migriert sie), gespeicherte Altdaten (bei geänderter Rechenregel per Migration/Neuabgleich nachziehen), Clients der Vorversion (API-Felder nur additiv, E-088), alte Import-Dateien (z. B. Excel ohne neue Spalten), Projekt-JSON (neue Felder optional); Ergebnis im CHANGELOG nennen.
 - Schema nur per neuer Phinx-Migration; `legacy_baseline` und `LegacySchema.php` nie ändern.
 - Keine Secrets, Kundendaten oder Inhalte aus `data/` in Code, Tests oder `.md`-Dateien.
 - Kein `@`-Unterdrücken – der globale Error-Handler wirft trotzdem.
