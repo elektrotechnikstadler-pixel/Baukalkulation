@@ -1,7 +1,7 @@
 {
     "_hinweis": "Bekannte, noch ungetestete Endpunkte/Aktionen (AP-20261119-testabdeckung-klicktests, B0.4). Diese Liste darf nur schrumpfen - analog phpstan-baseline.neon. tests/Unit/EndpunktInventarTest.php schlaegt fehl, wenn ein Eintrag inzwischen getestet ist (dann hier entfernen) oder ein neuer Endpunkt weder getestet noch hier gelistet ist.",
     "api": [
-        "delete_user", "list_users_basic", "set_role", "set_kuerzel", "set_personalnummer",
+        "delete_user", "list_users_basic", "set_kuerzel", "set_personalnummer",
         "set_show_in_wochenplanung", "admin_reset_password", "set_subunternehmer",
         "set_theme",
         "project_heartbeat", "project_presence",
@@ -51,11 +51,10 @@
         ]
     },
     "din1090": [
-        "list_projects", "get_project", "save_project", "delete_project", "list_materials",
-        "save_material", "delete_material", "delete_welder", "list_wps", "save_wps",
-        "delete_wps", "list_weld_log", "save_weld_log", "delete_weld_log", "list_inspections",
-        "save_inspection", "delete_inspection", "list_ncr", "save_ncr", "delete_ncr",
-        "list_surface", "save_surface", "delete_surface", "get_checklists",
+        "list_materials", "save_material", "delete_material", "delete_welder", "list_wps",
+        "save_wps", "delete_wps", "list_weld_log", "save_weld_log", "delete_weld_log",
+        "list_inspections", "save_inspection", "delete_inspection", "list_ncr", "save_ncr",
+        "delete_ncr", "list_surface", "save_surface", "delete_surface", "get_checklists",
         "generate_checklist", "update_checklist", "get_audit_log", "dashboard",
         "export_project", "copy_from_project"
     ],

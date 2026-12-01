@@ -26,6 +26,7 @@ require_once APP_ROOT . '/vendor/autoload.php';
 
 use App\Database;
 use App\Auth;
+use App\Services\LicenseService;
 
 // ── Session (identisch mit api.php) ─────────────────────────
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -65,13 +66,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SERVER['HTTP_ORIGIN'])) {
             exit;
         }
     }
-}
-
-// ── Auth-Check ───────────────────────────────────────────────
-if (empty($_SESSION['authenticated'])) {
-    http_response_code(401);
-    echo json_encode(['ok' => false, 'error' => 'Nicht angemeldet.']);
-    exit;
 }
 
 // ── Konstanten (benötigt für Database::connect()) ────────────
@@ -117,6 +111,26 @@ if (!empty($_SESSION['authenticated'])) {
     } else {
         $_SESSION['_last_activity'] = time();
     }
+}
+
+// ── Auth-Check (identisch mit api.php: Rollenänderung/sessionInvalidatedAt
+// wirken jetzt auch hier; nach dem Timeout-Zweig oben, damit eine durch
+// Inaktivität geleerte Session nicht mit der Default-Rolle "normal" weiterläuft) ──
+Auth::requireAuth();
+
+// ── Erzwungener Passwort-Wechsel (identisch mit api.php:447–458) ──
+$stmt = $db->prepare("SELECT mustChangePassword FROM users WHERE username = ?");
+$stmt->execute([$_SESSION['username'] ?? '']);
+$mustChange = (int)$stmt->fetchColumn() === 1;
+unset($stmt);
+if ($mustChange) {
+    jsonOut(['error' => 'Bitte zuerst das Passwort ändern.', 'mustChangePassword' => true], 403);
+}
+
+// ── Modul-Gate: Feature-Flag + Lizenz (identisch mit ModuleLoader::userHasAccess()
+// für den Modul-Weg api.php?action=module&module=din1090) ──
+if (!feature_enabled('din1090') || !LicenseService::isModuleAllowed('din1090')) {
+    jsonOut(['error' => 'Keine Berechtigung für dieses Modul.'], 403);
 }
 
 // ── Request parsen ───────────────────────────────────────────

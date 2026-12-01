@@ -52,6 +52,20 @@ class Auth
         }
     }
 
+    /**
+     * Zustandsändernde Aktionen nur per POST zulassen (E-015): GET-Links
+     * umgehen die Origin-Prüfung (SameSite=Lax lässt Top-Level-GET-Navigation
+     * das Session-Cookie mitsenden). Immer NACH der Rechteprüfung aufrufen
+     * (Reihenfolge 401 → 403 → 405).
+     */
+    public static function requirePost(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            header('Allow: POST');
+            jsonOut(['error' => 'Diese Aktion ist nur per POST erlaubt.'], 405);
+        }
+    }
+
     // ── Systemadmin sicherstellen ────────────────────────────
     public static function ensureSystemadmin(\PDO $db): void
     {

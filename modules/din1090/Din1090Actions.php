@@ -28,9 +28,10 @@ class Din1090Actions
         $sub = $this->body['sub'] ?? '';
 
         // ── Berechtigungsprüfung (v2.8.8) ─────────────────────
+        // L16/M8 (AP-20261119-sammel-aenderungen B2b): Rechte-Ablehnung als
+        // HTTP 403 statt 200 (Body-Felder ok/error unverändert, E-088).
         if (!\App\Auth::canDo($this->db, 'canReadDin1090')) {
-            echo json_encode(['ok' => false, 'error' => 'Keine Berechtigung: canReadDin1090']);
-            return;
+            jsonOut(['ok' => false, 'error' => 'Keine Berechtigung: canReadDin1090'], 403);
         }
         $writeActions = [
             'save_project','delete_project','save_material','delete_material',
@@ -39,9 +40,15 @@ class Din1090Actions
             'save_ncr','delete_ncr','save_surface','delete_surface',
             'generate_checklist','update_checklist','copy_from_project',
         ];
-        if (in_array($sub, $writeActions, true) && !\App\Auth::canDo($this->db, 'canWriteDin1090')) {
-            echo json_encode(['ok' => false, 'error' => 'Keine Berechtigung: canWriteDin1090']);
-            return;
+        $istSchreibaktion = in_array($sub, $writeActions, true);
+        if ($istSchreibaktion && !\App\Auth::canDo($this->db, 'canWriteDin1090')) {
+            jsonOut(['ok' => false, 'error' => 'Keine Berechtigung: canWriteDin1090'], 403);
+        }
+        // M8/L6: POST-Pflicht erst NACH der Rechteprüfung (Reihenfolge 401 → 403 → 405,
+        // E-015); GET-Aufrufe zustandsändernder subs (z. B. ?sub=delete_project&id=…)
+        // wirken damit nicht mehr, auch wenn der Wert aus $_GET in den Body gemischt wird.
+        if ($istSchreibaktion) {
+            \App\Auth::requirePost();
         }
         // ──────────────────────────────────────────────────────
 
