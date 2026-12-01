@@ -37,6 +37,28 @@
 
 ---
 
+## v3.0.35 – Sammeländerungen: Übersicht, Stundenerfassung, Benutzer, Kalkulation, KI-Scan
+
+### Behoben
+- **Lexware: bezahlte Rechnungen mindern den offenen Betrag netto.** Bisher wurde der Bruttobetrag
+  von der Netto-Projektsumme abgezogen. Schlussrechnungen zählen netto abzüglich der erhaltenen
+  Abschläge. Die Abschlagstabelle zeigt netto, darunter brutto. Bereits bezahlte
+  Schlussrechnungen bitte einmal „Mit Lexware abgleichen“.
+
+### Neu
+- **Gesamtübersicht (B4):** neue Spalte „Kunde“, sortier- und durchsuchbar.
+- **Projektauswahl (B5):** Der Kunde steht als zweite Zeile in der Projektauswahl (Desktop,
+  Mobile, Mobile Light) und ist durchsuchbar.
+- **Benutzerverwaltung (B8):** jetzt eingebettet unter Verwaltung → „Benutzer“; das Fenster entfällt.
+- **Kalkulation (B3):**
+  - Material-Option „ohne Global“: Der globale Aufschlag entfällt, der Positionsaufschlag bleibt.
+  - Neue interne Spalten „Aufschlag (€)“ und „Marge (€)“ mit Summen; nicht im PDF oder Angebot.
+  - Unproduktive Stunden zählen weder bei Stunden noch bei Beträgen, Gewinn, Übersicht und Archiv.
+  - Der Arbeitszeit-Export und -Import hat eine zusätzliche Spalte „Unproduktiv“.
+- **KI-Scan (B6):**
+  - „Modelle laden“ in den Einstellungen fragt die verfügbaren Gemini-Modelle ab (nur Admin).
+  - Preisbasis wie „€/100 Stk“ wird erkannt und auf den Einzelpreis umgerechnet.
+
 ## v3.0.34 – Lexware: Teil-/Schlussrechnung und „abgerechnet“ im Projekt
 
 ### Neu
