@@ -132,8 +132,10 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->vorbereiten(true, true, 'fake-beleg');
         $sperre = fn() => $this->server->db()->query("SELECT status FROM lexoffice_verknuepfung WHERE objektTyp = 'projekt'")->fetchColumn();
 
-        // 503 beim Angebot: Beleg evtl. angelegt → Sperre bleibt „fehler“, kein stiller Neuversand
-        $this->assertSame('nicht_erreichbar', $this->assertStatus(502, $this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'angebot']]))['fehlerCode']);
+        // 503 beim Angebot: Beleg evtl. angelegt → Sperre bleibt „fehler“, kein stiller Neuversand; Hinweis rät zur Prüfung
+        $json503 = $this->assertStatus(502, $this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'angebot']]));
+        $this->assertSame('nicht_erreichbar', $json503['fehlerCode']);
+        $this->assertSame('Beleg wurde evtl. schon angelegt', $json503['hinweise'][0]['titel']);
         $this->assertSame('fehler', $sperre());
         $this->assertStatus(409, $this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'angebot']]));
         $this->assertCount(1, $this->anfragen('POST', '/v1/quotations'));
@@ -143,6 +145,10 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->assertSame('fehler', $json['fehlerCode']);
         $this->assertFalse($sperre());
         $this->assertSame(0, (int) $this->server->db()->query('SELECT COUNT(*) FROM lexoffice_abrechnung')->fetchColumn());
+        // Anpassungsvorschlag mit Zeile und Positionsname (Zeile 1 = Überschrift „Material“), ohne Freitext von Lexware
+        $this->assertSame('Zeile 2 „NYM-J 3x1,5“: Einheit fehlt', $json['hinweise'][0]['titel']);
+        $this->assertSame('projekt', $json['hinweise'][0]['ziel']);
+        $this->assertStringNotContainsString('darf nicht leer', json_encode($json, JSON_UNESCAPED_UNICODE));
     }
 
     public function testOhnePreisrechtKeineUebertragungUndStornoGibtPositionenFrei(): void

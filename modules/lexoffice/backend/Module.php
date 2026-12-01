@@ -16,6 +16,7 @@ use App\Services\RechnungsModus;
 
 require_once __DIR__ . '/LexofficeTransport.php';
 require_once __DIR__ . '/LexofficeClient.php';
+require_once __DIR__ . '/LexofficeHinweise.php';
 require_once __DIR__ . '/LexofficeMapper.php';
 require_once __DIR__ . '/LexofficeSync.php';
 require_once __DIR__ . '/LexofficeBeleg.php';
@@ -61,7 +62,12 @@ class Module extends AbstractModule
                 $this->nurPost();
                 $kundeId = (int) ($this->body['kundeId'] ?? 0);
                 $this->mitSync($settings, function (LexofficeSync $s) use ($kundeId) {
-                    $lexId = $s->kontaktSicherstellen($kundeId);
+                    try {
+                        $lexId = $s->kontaktSicherstellen($kundeId);
+                    } catch (LexofficeFehler $e) {
+                        $e->hinweise = LexofficeHinweise::erklaeren($e, ['kundeId' => $kundeId]);
+                        throw $e;
+                    }
                     $this->audit('kunde_uebertragen', "Kunde {$kundeId} → {$lexId}");
                     return ['lexId' => $lexId];
                 });
@@ -80,8 +86,14 @@ class Module extends AbstractModule
                 $this->nurPost();
                 $baustelleId = $this->projektZugriff($settings);
                 $this->mitSync($settings, function (LexofficeSync $s) use ($baustelleId, $settings) {
-                    $ergebnis = (new LexofficeProjekt($this->db, $s))
-                        ->senden($baustelleId, (array) ($this->body['auswahl'] ?? []), $settings, ($this->body['trotzdem'] ?? false) === true);
+                    try {
+                        $ergebnis = (new LexofficeProjekt($this->db, $s))
+                            ->senden($baustelleId, (array) ($this->body['auswahl'] ?? []), $settings, ($this->body['trotzdem'] ?? false) === true);
+                    } catch (LexofficeFehler $e) {
+                        // Fehler vor dem Versand (kein Kunde, keine Positionen, Konto) – senden() setzt sonst selbst mit Kontext.
+                        $e->hinweise = $e->hinweise ?: LexofficeHinweise::erklaeren($e);
+                        throw $e;
+                    }
                     $this->audit('projekt_senden', "Projekt {$baustelleId} → {$ergebnis['belegart']} {$ergebnis['lexId']}");
                     return $ergebnis;
                 });
@@ -154,7 +166,9 @@ class Module extends AbstractModule
             $ergebnis = $vorgang(LexofficeSync::fuer($this->db, $settings));
         } catch (LexofficeFehler $e) {
             error_log('[Lexoffice] ' . $e->fehlerCode . ' – ' . $e->getMessage());
-            \jsonOut(['error' => $e->meldung(), 'fehlerCode' => $e->fehlerCode], self::httpStatus($e));
+            // Anpassungsvorschläge setzen nur die übertragenden Aktionen (kunde_uebertragen, projekt_senden).
+            $hinweise = $e->hinweise;
+            \jsonOut(['error' => $e->meldung(), 'fehlerCode' => $e->fehlerCode] + ($hinweise ? ['hinweise' => $hinweise] : []), self::httpStatus($e));
         }
         \jsonOut(['ok' => true] + $ergebnis);
     }

@@ -219,8 +219,12 @@ final class LexofficeSync
     {
         self::lexIdPruefen($lexId);
         $kontakt = $this->client->get('/v1/contacts/' . $lexId);
-        if ((string) ($kontakt['organizationId'] ?? $this->organisationId) !== $this->organisationId || !isset($kontakt['roles']['customer'])) {
-            throw new LexofficeFehler('fehler', 400, 'Kontakt gehört nicht zum Konto oder ist kein Kunde');
+        if ((string) ($kontakt['organizationId'] ?? $this->organisationId) !== $this->organisationId) {
+            // Bewusst „fehler“ (nur diese Zeile scheitert), nicht „anderes_konto“ – das bricht den Kunden-Abgleich ab.
+            throw new LexofficeFehler('fehler', 400, 'Kontakt gehört zu einem anderen Konto', [['feld' => 'organizationId', 'art' => 'invalid']], 'kontakt');
+        }
+        if (!isset($kontakt['roles']['customer'])) {
+            throw new LexofficeFehler('fehler', 400, 'Kontakt ist kein Kunde', [['feld' => 'roles.customer', 'art' => 'invalid']], 'kontakt');
         }
         $this->abschliessen($kundeId, $token, $lexId, (int) ($kontakt['version'] ?? 0), '');
         return $lexId;

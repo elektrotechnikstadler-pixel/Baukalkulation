@@ -1,5 +1,21 @@
 {
   "status": 406,
-  "headers": { "content-type": "application/json" },
-  "body": { "IssueList": [{ "i18nKey": "invalid_value", "source": "lineItems[0].unitPrice.netAmount", "type": "validation_failure" }] }
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "timestamp": "2026-11-27T10:00:00.000+01:00",
+    "status": 406,
+    "error": "Not Acceptable",
+    "path": "/v1/invoices",
+    "traceId": "0000test",
+    "message": "Validation failed for request. Please see details list for specific causes.",
+    "details": [
+      {
+        "violation": "NOTNULL",
+        "field": "lineItems[1].unitName",
+        "message": "darf nicht leer sein"
+      }
+    ]
+  }
 }

@@ -32,8 +32,20 @@ final class LexofficeFehler extends \RuntimeException
         'fehler'               => 'Lexware Office hat die Anfrage abgelehnt.',
     ];
 
-    public function __construct(public readonly string $fehlerCode, public readonly int $httpStatus = 0, string $detail = '')
-    {
+    /** Für die Oberfläche: Anpassungsvorschläge (LexofficeHinweise), feste Texte. */
+    public array $hinweise = [];
+
+    /**
+     * @param list<array{feld:string, art:string}> $probleme beanstandete Felder aus der Lexware-Antwort (nur technische Namen)
+     * @param string $bereich 'kontakt' | 'beleg' | '' – welche Anfrage abgelehnt wurde
+     */
+    public function __construct(
+        public readonly string $fehlerCode,
+        public readonly int $httpStatus = 0,
+        string $detail = '',
+        public readonly array $probleme = [],
+        public readonly string $bereich = '',
+    ) {
         parent::__construct($detail !== '' ? $detail : $fehlerCode);
     }
 
@@ -124,19 +136,48 @@ final class LexofficeClient
                 $json = json_decode($antwort['body'], true);
                 return is_array($json) ? $json : [];
             }
-            // Fürs Log nur Pfad ohne Query (E-Mail/Name) und Lexware-Fehlerschlüssel – keine Personendaten.
-            throw new LexofficeFehler(self::codeFuerStatus($status), $status, "{$methode} " . explode('?', $pfad)[0] . " → HTTP {$status}" . self::fehlerSchluessel($antwort['body']));
+            // Fürs Log nur Pfad ohne Query (E-Mail/Name) und beanstandete Felder – keine Personendaten.
+            $probleme = self::probleme($antwort['body']);
+            $pfadOhneQuery = explode('?', $pfad)[0];
+            $bereich = match (true) {
+                str_starts_with($pfadOhneQuery, '/v1/contacts')                                         => 'kontakt',
+                str_starts_with($pfadOhneQuery, '/v1/quotations'), str_starts_with($pfadOhneQuery, '/v1/invoices') => 'beleg',
+                default                                                                                => '',
+            };
+            $liste = array_map(static fn($p) => $p['art'] . '@' . $p['feld'], array_slice($probleme, 0, 5));
+            throw new LexofficeFehler(self::codeFuerStatus($status), $status,
+                "{$methode} {$pfadOhneQuery} → HTTP {$status}" . ($liste ? ' [' . implode(', ', $liste) . ']' : ''), $probleme, $bereich);
         }
     }
 
-    private static function fehlerSchluessel(string $body): string
+    /**
+     * Beanstandete Felder aus beiden Fehlerformaten von Lexware: alt `IssueList[{i18nKey, source}]` (Kontakte),
+     * neu `details[{violation, field}]` (Angebote/Rechnungen). Freitexte (`message`) werden nie übernommen (E-014).
+     * @return list<array{feld:string, art:string}>
+     */
+    public static function probleme(string $body): array
     {
         $json = json_decode($body, true);
-        $schluessel = [];
-        foreach ((array) ($json['IssueList'] ?? []) as $i) {
-            $schluessel[] = preg_replace('/[^A-Za-z0-9_.\-]/', '', (string) ($i['i18nKey'] ?? '') . '@' . ($i['source'] ?? ''));
+        if (!is_array($json)) {
+            return [];
         }
-        return $schluessel ? ' [' . implode(', ', array_slice($schluessel, 0, 5)) . ']' : '';
+        $roh = [];
+        foreach ((array) ($json['IssueList'] ?? []) as $i) {
+            $roh[] = [(string) ($i['source'] ?? ''), (string) ($i['i18nKey'] ?? '')];
+        }
+        foreach ((array) ($json['details'] ?? []) as $d) {
+            $roh[] = [(string) ($d['field'] ?? ''), (string) ($d['violation'] ?? '')];
+        }
+        $out = [];
+        foreach (array_slice($roh, 0, 10) as [$feld, $art]) {
+            // Leerzeichen nur im bekannten Ausdruck „company and person“ – sonst könnten Freitexte durchrutschen.
+            $erlaubt = trim($feld) === 'company and person' ? '/[^a-z ]/' : '/[^A-Za-z0-9_.\[\]]/';
+            $out[] = [
+                'feld' => mb_substr((string) preg_replace($erlaubt, '', trim($feld)), 0, 100),
+                'art'  => mb_substr((string) preg_replace('/[^A-Za-z0-9_]/', '', $art), 0, 50),
+            ];
+        }
+        return $out;
     }
 
     private function drosseln(): void

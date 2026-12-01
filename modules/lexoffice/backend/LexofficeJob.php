@@ -18,6 +18,7 @@ use App\Services\RechnungsModus;
 
 require_once __DIR__ . '/LexofficeTransport.php';
 require_once __DIR__ . '/LexofficeClient.php';
+require_once __DIR__ . '/LexofficeHinweise.php';
 require_once __DIR__ . '/LexofficeMapper.php';
 require_once __DIR__ . '/LexofficeSync.php';
 require_once __DIR__ . '/LexofficeBeleg.php';

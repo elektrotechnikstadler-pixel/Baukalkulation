@@ -37,6 +37,20 @@
 
 ---
 
+## Unveröffentlicht – Lexware Office: verständliche Ablehnungen
+
+### Neu
+- **Lehnt Lexware Office eine Übertragung ab**, zeigt die Übertragungsmaske „Was ist anzupassen?“: je beanstandetem Feld
+  Zeile und Position (z. B. „Zeile 2 „NYM-J 3x1,5“: Einheit fehlt“), einen Anpassungsvorschlag und einen Knopf zur
+  passenden Stelle (Auswahl anpassen, Projekt bzw. Kunde bearbeiten, Firmeneinstellungen, Lexware-Einstellungen).
+  Ohne Feldangabe nennt die App erkennbare Ursachen (Gutschrift-Positionen, Betrag 0 €, abweichende
+  Kleinunternehmer-Einstellung). Auch beim Übertragen eines Kunden erscheinen die Vorschläge.
+- Die Vorschau warnt vorab, wenn die Kleinunternehmer-Einstellung von Lexware Office und Baukalkulation abweicht.
+
+### Behoben
+- Fehlerantworten von Lexware für Angebote und Rechnungen (neues Fehlerformat) wurden nicht ausgewertet – das
+  beanstandete Feld fehlte auch im Server-Log.
+
 ## v3.0.29 – Lexware Office: Kunden, Projekte, Belege und automatischer Abgleich
 
 ### Neu

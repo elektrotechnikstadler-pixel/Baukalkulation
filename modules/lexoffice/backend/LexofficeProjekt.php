@@ -65,6 +65,12 @@ final class LexofficeProjekt
         if ($abweichung != 0.0) {
             $hinweise[] = sprintf('Durch das Zusammenfassen weicht der Nettobetrag um %s € von der Summe der Einzelpositionen ab.', number_format($abweichung, 2, ',', '.'));
         }
+        $lexKlein = self::lexwareKleinunternehmer($settings);
+        if ($lexKlein !== null && $lexKlein !== self::firma($settings)['kleinunternehmer']) {
+            $hinweise[] = ($lexKlein ? 'Lexware Office ist als Kleinunternehmer eingerichtet, die Baukalkulation nicht'
+                : 'Die Baukalkulation ist als Kleinunternehmer eingerichtet, Lexware Office nicht')
+                . ' – Lexware lehnt den Beleg dann ab. Bitte unter Verwaltung → Firma angleichen.';
+        }
         $inBeleg = [];
         foreach ($beleg['positionen'] as $p) {
             $inBeleg[$p['art'] . ':' . $p['id']] = true;
@@ -121,6 +127,12 @@ final class LexofficeProjekt
             } else {
                 $this->entsperren($baustelleId, $token);
             }
+            $e->hinweise = LexofficeHinweise::erklaeren($e, [
+                'lineItems' => $beleg['lineItems'], 'kundeId' => $projekt['kundeId'], 'taxType' => $beleg['taxType'],
+                'netto' => $beleg['summen']['netto'], 'gesendet' => $belegGesendet,
+                'kleinunternehmerBk' => self::firma($settings)['kleinunternehmer'],
+                'kleinunternehmerLexware' => self::lexwareKleinunternehmer($settings),
+            ]);
             throw $e;
         }
         // Beleg ist angelegt und vermerkt – ein Fehler beim Freigeben darf das Ergebnis nicht verfälschen (E-022).
@@ -253,6 +265,13 @@ final class LexofficeProjekt
             'kleinunternehmer' => (bool) ($settings['firma_kleinunternehmer'] ?? false),
             'steuersatz'       => (float) str_replace(',', '.', (string) ($settings['firma_mwst_satz'] ?? '19')),
         ];
+    }
+
+    /** Kleinunternehmer laut letzter Verbindungsprüfung (null = unbekannt). */
+    private static function lexwareKleinunternehmer(array $settings): ?bool
+    {
+        $wert = is_array($settings['lexoffice_profil'] ?? null) ? ($settings['lexoffice_profil']['kleinunternehmer'] ?? null) : null;
+        return is_bool($wert) ? $wert : null;
     }
 
     /** @return array{name:string, kundeId:int, data:array<string,mixed>} */

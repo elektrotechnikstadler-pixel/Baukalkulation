@@ -1,0 +1,343 @@
+{
+  "_zweck": "Ablehnungen von Lexware Office -> Anpassungsvorschläge (LexofficeHinweise). antwort = Lexware-Antwortkörper; erwartet = je Hinweis Teil des Titels und Ziel (Reihenfolge wie ausgegeben).",
+  "kontext": {
+    "lineItems": [
+      {
+        "type": "text",
+        "name": "Material"
+      },
+      {
+        "type": "custom",
+        "name": "NYM-J 3x1,5",
+        "quantity": 100,
+        "unitName": "m",
+        "unitPrice": {
+          "netAmount": 1.1,
+          "taxRatePercentage": 19
+        }
+      },
+      {
+        "type": "custom",
+        "name": "Gutschrift Kabelrest",
+        "quantity": 1,
+        "unitName": "Stk",
+        "unitPrice": {
+          "netAmount": -12.5,
+          "taxRatePercentage": 19
+        }
+      }
+    ],
+    "kundeId": 7,
+    "taxType": "net",
+    "netto": 97.5,
+    "kleinunternehmerBk": false,
+    "kleinunternehmerLexware": false
+  },
+  "faelle": [
+    {
+      "name": "neues Format: Steuersatz fehlt in Zeile 2",
+      "code": "fehler",
+      "bereich": "beleg",
+      "antwort": {
+        "status": 406,
+        "message": "Validation failed",
+        "details": [
+          {
+            "violation": "NOTNULL",
+            "field": "lineItems[1].unitPrice.taxRatePercentage",
+            "message": "darf nicht leer sein"
+          }
+        ]
+      },
+      "erwartet": [
+        [
+          "Zeile 2 „NYM-J 3x1,5“: Steuersatz fehlt",
+          "firma"
+        ]
+      ]
+    },
+    {
+      "name": "negativer Einzelpreis -> Gutschrift-Vorschlag statt Projekt",
+      "code": "fehler",
+      "bereich": "beleg",
+      "antwort": {
+        "details": [
+          {
+            "violation": "DECIMAL_MIN",
+            "field": "lineItems[2].unitPrice.netAmount"
+          }
+        ]
+      },
+      "erwartet": [
+        [
+          "Zeile 3 „Gutschrift Kabelrest“: Einzelpreis liegt außerhalb des erlaubten Bereichs",
+          "maske"
+        ]
+      ]
+    },
+    {
+      "name": "altes Format: Kontakt ohne Land",
+      "code": "fehler",
+      "bereich": "kontakt",
+      "antwort": {
+        "IssueList": [
+          {
+            "i18nKey": "missing_entity",
+            "source": "addresses.billing[0].countryCode",
+            "type": "validation_failure"
+          }
+        ]
+      },
+      "erwartet": [
+        [
+          "Land des Kunden fehlt",
+          "kunde",
+          7
+        ]
+      ]
+    },
+    {
+      "name": "altes Format: Name fehlt (company and person)",
+      "code": "fehler",
+      "bereich": "kontakt",
+      "antwort": {
+        "IssueList": [
+          {
+            "i18nKey": "missing_entity",
+            "source": "company and person",
+            "type": "validation_failure"
+          }
+        ]
+      },
+      "erwartet": [
+        [
+          "Name des Kunden fehlt",
+          "kunde",
+          7
+        ]
+      ]
+    },
+    {
+      "name": "Leistungszeitraum und Schlusstext",
+      "code": "fehler",
+      "bereich": "beleg",
+      "antwort": {
+        "details": [
+          {
+            "violation": "INVALID",
+            "field": "shippingConditions.shippingEndDate"
+          },
+          {
+            "violation": "SIZE",
+            "field": "remark"
+          }
+        ]
+      },
+      "erwartet": [
+        [
+          "Leistungsdatum/-zeitraum ist ungültig",
+          "maske"
+        ],
+        [
+          "Schlusstext ist zu lang oder zu kurz",
+          "maske"
+        ]
+      ]
+    },
+    {
+      "name": "Steuerart bei § 13b",
+      "code": "fehler",
+      "bereich": "beleg",
+      "kontext": {
+        "taxType": "constructionService13b",
+        "lineItems": []
+      },
+      "antwort": {
+        "details": [
+          {
+            "violation": "INVALID",
+            "field": "taxConditions.taxType"
+          }
+        ]
+      },
+      "erwartet": [
+        [
+          "Steuerart ist ungültig",
+          "maske"
+        ]
+      ]
+    },
+    {
+      "name": "unbekanntes Feld -> allgemeiner Hinweis mit Feldnamen",
+      "code": "fehler",
+      "bereich": "beleg",
+      "kontext": {
+        "lineItems": []
+      },
+      "antwort": {
+        "details": [
+          {
+            "violation": "NOTNULL",
+            "field": "xRechnung.buyerReference"
+          }
+        ]
+      },
+      "erwartet": [
+        [
+          "Feld „xRechnung.buyerReference“ fehlt",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "ohne Feldangabe: Kleinunternehmer weicht ab",
+      "code": "fehler",
+      "bereich": "beleg",
+      "kontext": {
+        "lineItems": [],
+        "kleinunternehmerLexware": true
+      },
+      "antwort": {
+        "message": "Bad Request"
+      },
+      "erwartet": [
+        [
+          "Lexware Office ist als Kleinunternehmer eingerichtet",
+          "firma"
+        ]
+      ]
+    },
+    {
+      "name": "ohne Feldangabe und ohne Vermutung",
+      "code": "fehler",
+      "bereich": "beleg",
+      "kontext": {
+        "lineItems": []
+      },
+      "antwort": {
+        "message": "Bad Request"
+      },
+      "erwartet": [
+        [
+          "keinen Grund genannt",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "Schlüssel abgelehnt -> Verbindung",
+      "code": "schluessel_ungueltig",
+      "bereich": "",
+      "antwort": {
+        "message": "Unauthorized"
+      },
+      "erwartet": [
+        [
+          "Verbindung zu Lexware Office",
+          "verbindung"
+        ]
+      ]
+    },
+    {
+      "name": "Zeitüberschreitung: kein Vorschlag",
+      "code": "unklar_beleg",
+      "bereich": "",
+      "antwort": {},
+      "erwartet": []
+    },
+    {
+      "name": "Steuersatz fehlt bei Gutschrift-Zeile -> trotzdem Firma",
+      "code": "fehler",
+      "bereich": "beleg",
+      "antwort": {
+        "details": [
+          {
+            "violation": "NOTNULL",
+            "field": "lineItems[2].unitPrice.taxRatePercentage"
+          }
+        ]
+      },
+      "erwartet": [
+        [
+          "Zeile 3 „Gutschrift Kabelrest“: Steuersatz fehlt",
+          "firma"
+        ]
+      ]
+    },
+    {
+      "name": "ohne Feldangabe: Gutschrift-Vermutung",
+      "code": "fehler",
+      "bereich": "beleg",
+      "antwort": {
+        "message": "Bad Request"
+      },
+      "erwartet": [
+        [
+          "Gutschrift-Positionen",
+          "maske"
+        ]
+      ]
+    },
+    {
+      "name": "Kontakt ohne Grund -> Kunde",
+      "code": "fehler",
+      "bereich": "kontakt",
+      "antwort": {
+        "message": "Bad Request"
+      },
+      "erwartet": [
+        [
+          "keinen Grund genannt",
+          "kunde",
+          7
+        ]
+      ]
+    },
+    {
+      "name": "Zeitüberschreitung nach dem Versand: nicht einfach erneut senden",
+      "code": "nicht_erreichbar",
+      "bereich": "beleg",
+      "kontext": {
+        "gesendet": true
+      },
+      "antwort": {},
+      "erwartet": [
+        [
+          "evtl. schon angelegt",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "nicht erreichbar vor dem Versand: warten",
+      "code": "nicht_erreichbar",
+      "bereich": "",
+      "antwort": {},
+      "erwartet": [
+        [
+          "nicht erreichbar",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "Kontakt eines anderen Kontos -> nur diese Zuordnung scheitert",
+      "code": "fehler",
+      "bereich": "kontakt",
+      "antwort": {
+        "IssueList": [
+          {
+            "i18nKey": "invalid",
+            "source": "organizationId"
+          }
+        ]
+      },
+      "erwartet": [
+        [
+          "anderen Lexware-Konto",
+          "verbindung"
+        ]
+      ]
+    }
+  ]
+}

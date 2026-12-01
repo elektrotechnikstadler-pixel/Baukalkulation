@@ -50,7 +50,7 @@
     if (senden) senden.onclick = async (ev) => {
       ev.target.disabled = true;
       const r = await aufruf('kunde_uebertragen', { kundeId });
-      if (!r.ok) { alert(r.j.error || 'Übertragung fehlgeschlagen.'); ev.target.disabled = false; return; }
+      if (!r.ok) { alert(fehlerMitHinweisen(r.j, 'Übertragung fehlgeschlagen.')); ev.target.disabled = false; return; }
       lexofficeKundeBadge(kundeId, el);
     };
   }
@@ -244,19 +244,79 @@
         ${zeilen ? '<button class="btn btn-primary btn-sm" data-lex-senden>Übertragen</button>' : ''}</div>`;
     karte.querySelector('[data-lex-zurueck]').onclick = zurueck;
     const senden = karte.querySelector('[data-lex-senden]');
-    if (senden) senden.onclick = () => uebertragen(karte, overlay, baustelleId, auswahl, senden, false);
+    if (senden) senden.onclick = () => uebertragen(karte, overlay, baustelleId, auswahl, senden, false, zurueck);
   }
 
-  async function uebertragen(karte, overlay, baustelleId, auswahl, knopf, trotzdem) {
+  // ── Ablehnung durch Lexware: was anpassen, mit Sprung zur Stelle ─────
+  const ZIEL_KNOPF = { maske: 'Auswahl anpassen', projekt: 'Dialog schließen und Projekt prüfen', kunde: 'Kunde bearbeiten', firma: 'Firmeneinstellungen öffnen', verbindung: 'Lexware-Einstellungen öffnen' };
+
+  function zielErlaubt(ziel, zurueck) {
+    const rolle = typeof currentRole !== 'undefined' ? currentRole : '';
+    if (ziel === 'maske') return typeof zurueck === 'function';
+    // Recht der Zielaktion (schreiben) prüfen; ohne Prüffunktion keinen Knopf zeigen.
+    if (ziel === 'kunde') return typeof canDo === 'function' && canDo('canWriteKunden');
+    if (ziel === 'firma') return ['admin', 'master'].includes(rolle);
+    if (ziel === 'verbindung') return rolle === 'admin';
+    return ziel === 'projekt';
+  }
+
+  async function zielOeffnen(hw, overlay, zurueck) {
+    if (hw.ziel === 'maske') { zurueck(); return; }
+    if (overlay) overlay.remove();
+    if (hw.ziel === 'kunde') {
+      const k = (typeof kundenData !== 'undefined' && Array.isArray(kundenData)) ? kundenData.find(x => String(x.id) === String(hw.zielId)) : null;
+      if (k && typeof openKundeForm === 'function') openKundeForm(k.id);
+      else if (typeof showKundenstamm === 'function') showKundenstamm();
+    } else if (hw.ziel === 'firma' || hw.ziel === 'verbindung') {
+      if (typeof showAllgemeinSettings === 'function') await showAllgemeinSettings();
+      if (typeof vwBereichWaehlen === 'function') vwBereichWaehlen(hw.ziel === 'firma' ? 'firma' : 'schnittstellen');
+    }
+  }
+
+  /** Liste „Was ist anzupassen?“ – Texte vom Server sind feste Texte, Positionsnamen trotzdem escaped. */
+  function hinweisListe(j, overlay, zurueck) {
+    const hinweise = j.hinweise || [];
+    const knopf = (hw, i) => {
+      if (!ZIEL_KNOPF[hw.ziel]) return '';
+      if (zielErlaubt(hw.ziel, zurueck)) return `<br><button class="btn btn-secondary btn-sm" data-lex-ziel="${i}">${h(ZIEL_KNOPF[hw.ziel])}</button>`;
+      return `<br><small style="color:#777">${hw.ziel === 'kunde' ? 'Bitte jemanden mit Recht „Kunden bearbeiten“ informieren.' : ['projekt', 'maske'].includes(hw.ziel) ? '' : 'Bitte einen Administrator informieren.'}</small>`;
+    };
+    // „Nichts angelegt“ nur bei eindeutiger Ablehnung – nach einer Zeitüberschreitung kann der Beleg existieren (E-022).
+    const fuss = j.fehlerCode === 'fehler'
+      ? 'Nach der Anpassung erneut „Vorschau“ und „Übertragen“ – in Lexware Office wurde nichts angelegt.'
+      : 'Bitte die Hinweise beachten, bevor erneut übertragen wird.';
+    const box = document.createElement('div');
+    box.className = 'lex-hinweise';
+    box.innerHTML = `<p class="lex-warn"><strong>${h(j.error || 'Lexware Office hat die Übertragung abgelehnt.')}</strong></p>
+      <p style="font-size:.8rem;margin:4px 0">Was ist anzupassen?</p>
+      <ul>${hinweise.map((hw, i) => `<li><strong>${h(hw.titel)}</strong><br><span>${h(hw.vorschlag)}</span>${knopf(hw, i)}</li>`).join('')}</ul>
+      <p style="font-size:.75rem;color:#777">${h(fuss)}</p>`;
+    box.querySelectorAll('[data-lex-ziel]').forEach(b => { b.onclick = () => zielOeffnen(hinweise[Number(b.dataset.lexZiel)], overlay, zurueck); });
+    return box;
+  }
+
+  /** Für einfache Meldungen (alert): Fehler plus Vorschläge als Text. */
+  function fehlerMitHinweisen(j, standard) {
+    const zeilen = (j.hinweise || []).map(hw => '• ' + hw.titel + ': ' + hw.vorschlag);
+    return (j.error || standard) + (zeilen.length ? '\n\nWas ist anzupassen?\n' + zeilen.join('\n') : '');
+  }
+
+  async function uebertragen(karte, overlay, baustelleId, auswahl, knopf, trotzdem, zurueck) {
     knopf.disabled = true;
     const status = karte.querySelector('.lex-fortschritt');
     status.textContent = 'Übertrage nach Lexware Office…';
+    const alt = karte.querySelector('.lex-hinweise');
+    if (alt) alt.remove();
     const r = await aufruf('projekt_senden', { baustelleId, auswahl, trotzdem });
     if (!r.ok) {
       status.textContent = '';
-      if (r.j.fehlerCode === 'unklar_beleg' && confirm(r.j.error + '\n\nTrotzdem jetzt senden?')) return uebertragen(karte, overlay, baustelleId, auswahl, knopf, true);
-      alert(r.j.error || 'Übertragung fehlgeschlagen.');
+      if (r.j.fehlerCode === 'unklar_beleg' && confirm(r.j.error + '\n\nTrotzdem jetzt senden?')) return uebertragen(karte, overlay, baustelleId, auswahl, knopf, true, zurueck);
       knopf.disabled = false;
+      if ((r.j.hinweise || []).length) {
+        status.insertAdjacentElement('afterend', hinweisListe(r.j, overlay, zurueck));
+      } else {
+        alert(r.j.error || 'Übertragung fehlgeschlagen.');
+      }
       return;
     }
     karte.innerHTML = `<h3>Übertragen ✓</h3>

@@ -11,3 +11,7 @@
 .lex-kopf { background: #F5F7FA; font-size: .82rem; }
 .lex-kopf .btn { font-size: .72rem; padding: 2px 8px; margin-left: 6px; }
 .lex-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .7rem; font-weight: 600; margin-left: 6px; }
+.lex-hinweise { border: 1px solid #FFCDD2; background: #FFF8F8; border-radius: 6px; padding: 8px 12px; margin: 8px 0; max-height: 30vh; overflow: auto; }
+.lex-hinweise ul { margin: 4px 0 4px 18px; padding: 0; font-size: .82rem; }
+.lex-hinweise li { margin-bottom: 6px; }
+.lex-hinweise .btn { margin-top: 3px; font-size: .72rem; padding: 2px 8px; }
