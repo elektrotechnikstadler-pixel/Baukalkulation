@@ -30,7 +30,7 @@
         "lineItems": [
           { "type": "text", "name": "Material" },
           { "type": "custom", "name": "NYM-J 3x1,5", "quantity": 100, "unitName": "m", "unitPrice": { "currency": "EUR", "netAmount": 1.1, "taxRatePercentage": 19 }, "discountPercentage": 0 },
-          { "type": "custom", "name": "Schalter", "quantity": 3, "unitName": "Stk", "unitPrice": { "currency": "EUR", "netAmount": 3.591, "taxRatePercentage": 19 }, "discountPercentage": 0 },
+          { "type": "custom", "name": "Schalter", "quantity": 3, "unitName": "Stk", "unitPrice": { "currency": "EUR", "netAmount": 3.59, "taxRatePercentage": 19 }, "discountPercentage": 0 },
           { "type": "custom", "name": "Dose", "description": "Art.-Nr. D-1", "quantity": 10, "unitName": "Stk", "unitPrice": { "currency": "EUR", "netAmount": 0.6, "taxRatePercentage": 19 }, "discountPercentage": 0 },
           { "type": "text", "name": "Arbeitsleistung" },
           { "type": "custom", "name": "Arbeitszeit Geselle", "description": "Leistungszeitraum 02.03.2026 – 03.03.2026", "quantity": 12.5, "unitName": "Std", "unitPrice": { "currency": "EUR", "netAmount": 58, "taxRatePercentage": 19 }, "discountPercentage": 0 },
@@ -83,7 +83,7 @@
       }
     },
     {
-      "name": "Krumme Werte: EP mit 4 Stellen wie Export, Gutschrift mit negativer Menge, zusammengefasste Viertelstunden",
+      "name": "Krumme Werte: EP auf 2 Stellen gerundet (Lexware), Gutschrift mit negativer Menge, zusammengefasste Viertelstunden",
       "projekt": {
         "material": [
           { "id": 1, "bezeichnung": "Spezialkabel", "anzahl": 100, "einheit": "m", "ek": 1.234, "aufschlag": 30 },
@@ -102,10 +102,10 @@
       "auswahl": { "belegart": "rechnung", "ueberschriften": false },
       "erwartet": {
         "taxType": "net", "von": "2026-05-04", "bis": "2026-05-04",
-        "summen": { "netto": 208.73, "steuer": 39.66, "brutto": 248.39 },
+        "summen": { "netto": 208.31, "steuer": 39.58, "brutto": 247.89 },
         "positionenNetto": 208.74,
         "lineItems": [
-          { "type": "custom", "name": "Spezialkabel", "quantity": 100, "unitName": "m", "unitPrice": { "currency": "EUR", "netAmount": 1.6042, "taxRatePercentage": 19 }, "discountPercentage": 0 },
+          { "type": "custom", "name": "Spezialkabel", "quantity": 100, "unitName": "m", "unitPrice": { "currency": "EUR", "netAmount": 1.6, "taxRatePercentage": 19 }, "discountPercentage": 0 },
           { "type": "custom", "name": "Gutschrift Kabelrest", "quantity": 2, "unitName": "Stk", "unitPrice": { "currency": "EUR", "netAmount": -5, "taxRatePercentage": 19 }, "discountPercentage": 0 },
           { "type": "custom", "name": "Arbeitszeit Geselle", "description": "Leistungszeitraum 04.05.2026", "quantity": 1, "unitName": "Std", "unitPrice": { "currency": "EUR", "netAmount": 58.31, "taxRatePercentage": 19 }, "discountPercentage": 0 }
         ]

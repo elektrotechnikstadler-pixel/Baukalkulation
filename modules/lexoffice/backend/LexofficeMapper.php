@@ -14,6 +14,7 @@ final class LexofficeMapper
     {
         $t = static fn(string $f): string => trim((string) ($k[$f] ?? ''));
         $anrede = in_array($t('anrede'), ['Herr', 'Frau'], true) ? $t('anrede') : '';
+        $email = filter_var($t('email'), FILTER_VALIDATE_EMAIL) !== false ? $t('email') : '';
         $kontakt = ['version' => 0, 'roles' => ['customer' => new \stdClass()]];
 
         if ($t('firma') !== '') {
@@ -26,17 +27,20 @@ final class LexofficeMapper
                     'salutation'   => $anrede,
                     'firstName'    => $t('vorname'),
                     'lastName'     => $t('nachname'),
-                    'emailAddress' => $t('email'),
+                    'emailAddress' => $email,
                     'phoneNumber'  => $t('telefon') !== '' ? $t('telefon') : $t('mobil'),
                 ], static fn($v) => $v !== '');
                 $firma['contactPersons'] = [$person + ['primary' => true]];
             }
             $kontakt['company'] = $firma;
         } else {
+            // Lexware verlangt für Personen einen Nachnamen.
+            $nachname = $t('nachname') !== '' ? $t('nachname') : ($t('vorname') !== '' ? $t('vorname') : 'Unbekannt');
+            $vorname = $t('nachname') !== '' ? $t('vorname') : '';
             $kontakt['person'] = array_filter([
                 'salutation' => $anrede,
-                'firstName'  => $t('vorname'),
-                'lastName'   => $t('nachname'),
+                'firstName'  => $vorname,
+                'lastName'   => $nachname,
             ], static fn($v) => $v !== '');
         }
 
@@ -48,8 +52,8 @@ final class LexofficeMapper
                 'countryCode' => $t('land') !== '' ? strtoupper($t('land')) : 'DE',
             ], static fn($v) => $v !== '')]];
         }
-        if ($t('email') !== '') {
-            $kontakt['emailAddresses'] = ['business' => [$t('email')]];
+        if ($email !== '') {
+            $kontakt['emailAddresses'] = ['business' => [$email]];
         }
         $telefon = array_filter(['business' => $t('telefon'), 'mobile' => $t('mobil')], static fn($v) => $v !== '');
         if ($telefon) {

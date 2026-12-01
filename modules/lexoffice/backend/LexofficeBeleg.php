@@ -210,7 +210,11 @@ final class LexofficeBeleg
         }
         // Gutschrift (negative Menge): positive Menge mit negativem Einzelpreis.
         $menge = round((float) $z['menge'], 4);
-        $ep = round((float) $z['ep'], 4);
+        if ($menge == 0.0) {
+            $menge = 0.0001;
+        }
+        // Lexware lehnt Einzelpreise mit mehr als zwei Nachkommastellen ab.
+        $ep = round((float) $z['ep'], 2);
         if ($menge < 0) {
             [$menge, $ep] = [-$menge, -$ep];
         }

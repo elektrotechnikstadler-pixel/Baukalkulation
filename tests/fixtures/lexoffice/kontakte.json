@@ -28,5 +28,10 @@
     "name": "Privatperson ohne Adresse",
     "kunde": { "nachname": "Meier" },
     "kontakt": { "version": 0, "roles": { "customer": {} }, "person": { "lastName": "Meier" } }
+  },
+  {
+    "name": "Person nur mit Vorname und ungültiger E-Mail: Nachname Pflicht, E-Mail entfällt",
+    "kunde": { "vorname": "Anna", "email": "keine-mail" },
+    "kontakt": { "version": 0, "roles": { "customer": {} }, "person": { "lastName": "Anna" } }
   }
 ]
