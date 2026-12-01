@@ -161,10 +161,14 @@ final class LexofficeProjekt
         }, $stmt->fetchAll(\PDO::FETCH_ASSOC));
     }
 
-    /** @return array<int,float> bezahlte Lexware-Rechnungen/-Abschläge je Projekt (Spiegel, ohne API-Aufruf) */
+    /**
+     * Bezahlte Lexware-Rechnungen/-Abschläge je Projekt, **netto** – die Projektsummen der Baukalkulation sind netto
+     * (Spiegel, ohne API-Aufruf).
+     * @return array<int,float>
+     */
     public static function bezahltSummen(\PDO $db, string $organisationId): array
     {
-        $stmt = $db->prepare("SELECT baustelleId, SUM(brutto) AS summe FROM lexoffice_belege
+        $stmt = $db->prepare("SELECT baustelleId, SUM(netto) AS summe FROM lexoffice_belege
             WHERE organisationId = ? AND belegart IN ('invoice', 'downpaymentinvoice') AND status IN ('paid', 'paidoff') AND baustelleId IS NOT NULL
             GROUP BY baustelleId");
         $stmt->execute([$organisationId]);
@@ -244,7 +248,8 @@ final class LexofficeProjekt
         $schluss = !empty($daten['closingInvoice']);
         $preis = (array) ($daten['totalPrice'] ?? []);
         // Schlussrechnung: nur der noch geforderte Betrag (ohne erhaltene Abschläge) – keine Doppelzählung.
-        $brutto = $schluss && isset($preis['claimedGrossAmount']) ? (float) $preis['claimedGrossAmount'] : (float) ($daten['totalPrice']['totalGrossAmount'] ?? 0);
+        $brutto = $schluss && isset($preis['claimedGrossAmount']) ? (float) $preis['claimedGrossAmount'] : (float) ($preis['totalGrossAmount'] ?? 0);
+        $netto = $schluss ? self::schlussNetto($daten) : (float) ($preis['totalNetAmount'] ?? 0);
         $bezahltAm = (string) ($b['bezahltAm'] ?? '');
         if (in_array($status, ['paid', 'paidoff'], true) && $bezahltAm === '') {
             try {
@@ -260,7 +265,21 @@ final class LexofficeProjekt
         }
         $this->db->prepare('UPDATE lexoffice_belege SET status = ?, nummer = ?, datum = ?, netto = ?, brutto = ?, schlussrechnung = ?, bezahltAm = ?, geprueftAm = ? WHERE lexId = ?')
             ->execute([$status, (string) ($daten['voucherNumber'] ?? ''), substr((string) ($daten['voucherDate'] ?? ''), 0, 10),
-                (float) ($preis['totalNetAmount'] ?? 0), $brutto, $schluss ? 1 : 0, $bezahltAm, date('c'), $b['lexId']]);
+                round($netto, 2), $brutto, $schluss ? 1 : 0, $bezahltAm, date('c'), $b['lexId']]);
+    }
+
+    /** Geforderter Nettobetrag einer Schlussrechnung: Gesamt netto abzüglich der netto erhaltenen Abschläge. */
+    private static function schlussNetto(array $daten): float
+    {
+        $preis = (array) ($daten['totalPrice'] ?? []);
+        $netto = (float) ($preis['totalNetAmount'] ?? 0);
+        $brutto = (float) ($preis['totalGrossAmount'] ?? 0);
+        // Fehlt receivedNetAmount, anteilig über das Verhältnis netto/brutto des Belegs.
+        $quote = $brutto != 0.0 ? $netto / $brutto : 1.0;
+        foreach ((array) ($daten['downPaymentDeductions'] ?? []) as $abzug) {
+            $netto -= isset($abzug['receivedNetAmount']) ? (float) $abzug['receivedNetAmount'] : (float) ($abzug['receivedGrossAmount'] ?? 0) * $quote;
+        }
+        return $netto;
     }
 
     private static function firma(array $settings): array

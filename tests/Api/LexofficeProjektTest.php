@@ -231,7 +231,7 @@ final class LexofficeProjektTest extends ApiTestCase
         $abschlag = $belege['d3d3d3d3-0000-4000-8000-000000000003'];
         $this->assertSame(['downpaymentinvoice', 'paid', '2026-11-30', 1190.0], [$abschlag['belegart'], $abschlag['status'], $abschlag['bezahltAm'], (float) $abschlag['brutto']]);
         $schluss = $belege['e4e4e4e4-0000-4000-8000-000000000004'];
-        $this->assertSame([true, 2380.0, ''], [$schluss['schlussrechnung'], (float) $schluss['brutto'], $schluss['bezahltAm']], 'nur noch geforderter Betrag');
+        $this->assertSame([true, 2380.0, 2000.0, ''], [$schluss['schlussrechnung'], (float) $schluss['brutto'], (float) $schluss['netto'], $schluss['bezahltAm']], 'nur noch geforderter Betrag (brutto und netto)');
         $this->assertStringContainsString('/permalink/down-payment-invoices/view/', $abschlag['link']);
 
         // Gelöschter Rechnungsentwurf gibt seine Positionen frei
@@ -243,7 +243,8 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->assertSame($schreibendVorher, $schreibend(), 'Abgleich schreibt nie nach Lexware');
 
         // Summen für alle Leser: nur bezahlter Abschlag (Schlussrechnung offen, Angebot zählt nie)
-        $this->assertEquals(['1' => 1190], $this->assertOk($this->api->module('lexoffice', 'bezahlt_summen'))['summen']);
+        // netto, weil die Projektsummen (Rechnungssumme − Abschläge = offen) netto sind
+        $this->assertEquals(['1' => 1000], $this->assertOk($this->api->module('lexoffice', 'bezahlt_summen'))['summen']);
 
         // Fehlender fertiggestellter Beleg gibt nichts frei, sondern meldet einen Fehler
         $this->server->db()->exec("UPDATE lexoffice_belege SET status = 'open' WHERE lexId = '" . self::RECHNUNG . "'");

@@ -351,6 +351,7 @@
     if (x.rechnungsart === 'teil') return 'Teilrechnung';
     return x.status === 'draft' ? 'Rechnungsentwurf' : 'Rechnung';
   }
+  const geld = v => (typeof fmt === 'function' ? fmt(v) : euro(v));
   const datumDe = d => (d && d.length >= 10) ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : '';
 
   function projektAktiv() {
@@ -447,7 +448,8 @@
           <span class="lex-badge" style="background:${bg};color:${fg}">${h(text)}${x.bezahltAm ? ' am ' + h(datumDe(x.bezahltAm)) : ''}</span>
           <span style="font-size:.72rem;color:#888">Lexware${x.datum ? ' · ' + h(datumDe(x.datum)) : ''}</span></td>
         <td style="font-size:.75rem;color:var(--text-muted)">${h(art)}</td>
-        <td class="price-sensitive text-right" style="${zaehlt ? 'font-weight:600' : 'color:#888'}">${typeof fmt === 'function' ? fmt(x.brutto) : euro(x.brutto)}</td>
+        <td class="price-sensitive text-right" style="${zaehlt ? 'font-weight:600' : 'color:#888'}" title="Netto – die Projektsummen sind netto">${geld(x.netto)}
+          <br><span style="font-size:.7rem;font-weight:400;color:#888">brutto ${geld(x.brutto)}</span></td>
         <td><a class="btn btn-secondary btn-sm" style="font-size:.7rem;padding:2px 6px" href="${h(x.link)}" target="_blank" rel="noopener">öffnen</a></td>`;
       tbody.appendChild(tr);
     }
