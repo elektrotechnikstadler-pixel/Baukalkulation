@@ -37,7 +37,7 @@
 
 ---
 
-## Unveröffentlicht – Lexware Office: verständliche Ablehnungen
+## v3.0.30 – Lexware-Ablehnungen verständlich, Sicherheits-Härtung
 
 ### Neu
 - **Lehnt Lexware Office eine Übertragung ab**, zeigt die Übertragungsmaske „Was ist anzupassen?“: je beanstandetem Feld
@@ -46,10 +46,30 @@
   Ohne Feldangabe nennt die App erkennbare Ursachen (Gutschrift-Positionen, Betrag 0 €, abweichende
   Kleinunternehmer-Einstellung). Auch beim Übertragen eines Kunden erscheinen die Vorschläge.
 - Die Vorschau warnt vorab, wenn die Kleinunternehmer-Einstellung von Lexware Office und Baukalkulation abweicht.
+- **Wochenplan-Anzeige mit geheimem Link:** Die Anzeige (z. B. Bildschirm im Büro) ist ohne Anmeldung nur noch über
+  einen Anzeige-Link mit Token erreichbar. Administratoren erzeugen, zeigen und erneuern den Link in der Verwaltung;
+  Erneuern macht den alten Link ungültig. **Bestehende Anzeigen müssen einmalig mit dem neuen Link eingerichtet
+  werden.** Die Anzeige erhält nur noch die angezeigten Daten (Abwesenheitsgrund nur als Typ) und blättert im Bereich
+  eine Woche zurück bis acht Wochen voraus.
 
 ### Behoben
 - Fehlerantworten von Lexware für Angebote und Rechnungen (neues Fehlerformat) wurden nicht ausgewertet – das
   beanstandete Feld fehlte auch im Server-Log.
+- **SMTP-Passwort und API-Schlüssel gingen verloren**, wenn ein Administrator in der mobilen Ansicht das
+  Gleitzeit-Startdatum änderte. Geheime Einstellungen bleiben jetzt erhalten, wenn ein Wert leer gesendet wird;
+  Löschen geht nur noch ausdrücklich über den jeweiligen Löschen-Knopf.
+
+### Sicherheit
+- **Schreibaktionen nur per POST:** Alle zustandsändernden Aktionen (auch in den Modulen Lager, Aufmaß, VDE 0100 und
+  DIN 1090) lassen sich nicht mehr per Link auslösen. Archiv leeren/reparieren: Vorschau weiterhin, Ausführen nur per
+  Bestätigung im Programm.
+- **DIN 1090:** gleiche Anmeldeprüfung wie die übrige App (abgelaufene Sitzung, Rollenwechsel, Passwortwechsel-Pflicht,
+  Modulschalter und Lizenz greifen); fehlende Rechte werden als Fehler gemeldet. Die Passwortwechsel-Pflicht gilt jetzt
+  auch für alle Module.
+- **Stunden von Kollegen:** Ohne „Alle Stunden sehen“ bzw. „Stundenauswertung“ zeigt die App bei fremden Buchungen nur
+  Datum, Typ, Baustelle und Stunden (ohne Bemerkung und Von–Bis); eigene Buchungen unverändert.
+- Fehlermeldungen geben keine technischen Interna mehr preis (Details nur im Server-Log).
+- Keine Datenbankänderung; alte Sicherungen bleiben importierbar.
 
 ## v3.0.29 – Lexware Office: Kunden, Projekte, Belege und automatischer Abgleich
 
