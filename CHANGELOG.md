@@ -37,6 +37,16 @@
 
 ---
 
+## v3.0.32 – Lexware-Ablehnungen nachvollziehbar
+
+### Behoben
+- **Lehnt Lexware Office einen Beleg ohne Feldangabe ab** („Lexware Office hat keinen Grund genannt“), nennt die Maske
+  jetzt HTTP-Status und Lexware-Fehler-ID für den Support. Die Fehlermeldung von Lexware steht im Server-Log
+  (`docker logs <container> 2>&1 | grep Lexoffice`), in der Oberfläche erscheinen weiterhin keine Lexware-Freitexte.
+- Keine Datenbankänderung; alte Sicherungen bleiben importierbar.
+
+---
+
 ## v3.0.31 – Lexware-Übertragung: Einzelpreise mit 2 Nachkommastellen
 
 ### Behoben
