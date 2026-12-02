@@ -12020,13 +12020,34 @@ function firmaField(key, label, s) {
 
 let _jwData = null; // geladene Daten aus get_jahreswechsel_data
 
+// Vorgeschlagenes Quell-Jahr: im ersten Halbjahr das Vorjahr (Jahreswechsel wird
+// meist erst im Januar erledigt), ab Juli das laufende Jahr.
+function _jwStandardQuelljahr(heute) {
+  return heute.getMonth() < 6 ? heute.getFullYear() - 1 : heute.getFullYear();
+}
+
+// Datum eines betrieblichen Feiertags ins Ziel-Jahr verschieben; 29.02. wird in
+// Nicht-Schaltjahren zum 28.02.
+function _jwFeiertagZielDatum(datum, zielJahr) {
+  let md = String(datum).substring(5, 10);
+  const schalt = (zielJahr % 4 === 0 && zielJahr % 100 !== 0) || zielJahr % 400 === 0;
+  if (md === '02-29' && !schalt) md = '02-28';
+  return `${zielJahr}-${md}`;
+}
+
+// Neue Feiertage ergänzen, bereits gepflegte Einträge (auch des Ziel-Jahres) bleiben
+// erhalten; bei gleichem Datum gewinnt der neue Eintrag.
+function _jwFeiertageZusammenfuehren(bestehend, neu) {
+  const neueDaten = new Set(neu.map(f => f.datum));
+  return [...(Array.isArray(bestehend) ? bestehend : []).filter(f => !neueDaten.has(f?.datum)), ...neu];
+}
+
 function openJahreswechselModal() {
   const modal = document.getElementById('jahreswechselModal');
   if (!modal) return;
   show('jahreswechselModal');
-  // Quell-Jahr = laufendes Jahr (Ziel-Jahr = Quell-Jahr + 1). Zuvor wurde
-  // fälschlich das Folgejahr als Quelle gesetzt (z.B. 2027 statt 2026).
-  const sourceYear = new Date().getFullYear();
+  // Ziel-Jahr = Quell-Jahr + 1; im Januar ist das abgelaufene Jahr die Quelle.
+  const sourceYear = _jwStandardQuelljahr(new Date());
   document.getElementById('jwModalBody').innerHTML = `<p style="padding:24px;color:#888">Lädt Daten für ${sourceYear}…</p>`;
   document.getElementById('jwStatus').textContent = '';
   _loadJahreswechselData(sourceYear);
@@ -12080,9 +12101,13 @@ function _renderJahreswechselModal(d, year) {
       const sign  = saldo >= 0 ? '+' : '';
       const color = saldo >= 0 ? '#28A745' : '#e53935';
       const defaultKommentar = `Gleitzeitübertrag ${year}→${nextYear}`;
+      const vorhanden = u.gleitzeitUebertrag && u.gleitzeitUebertrag.anzahl > 0 ? u.gleitzeitUebertrag : null;
+      const vorhandenHinweis = vorhanden
+        ? `<div style="font-size:.72rem;color:#e65100;font-weight:400">bereits gebucht: ${vorhanden.summe >= 0 ? '+' : ''}${Number(vorhanden.summe).toFixed(2)} h am 01.01.${nextYear}</div>`
+        : '';
       return `<tr>
         <td style="padding:6px 8px;font-size:.85rem">${esc(u.username)}</td>
-        <td style="padding:6px 8px;font-size:.85rem;text-align:right;color:${color};font-weight:600">${sign}${saldo.toFixed(2)} h</td>
+        <td style="padding:6px 8px;font-size:.85rem;text-align:right;color:${color};font-weight:600">${sign}${saldo.toFixed(2)} h${vorhandenHinweis}</td>
         <td style="padding:6px 8px">
           <input type="number" step="0.01" value="${saldo.toFixed(2)}"
                  style="width:90px;font-size:.85rem;padding:3px 6px;border:1px solid #ccc;border-radius:4px;text-align:center"
@@ -12094,7 +12119,7 @@ function _renderJahreswechselModal(d, year) {
                  data-jw-gz-kommentar="${esc(u.username)}">
         </td>
         <td style="padding:6px 8px;text-align:center">
-          <input type="checkbox" data-jw-gz-check="${esc(u.username)}" ${Math.abs(saldo) > 0.01 ? 'checked' : ''}
+          <input type="checkbox" data-jw-gz-check="${esc(u.username)}" ${Math.abs(saldo) > 0.01 && !vorhanden ? 'checked' : ''}
                  title="Gleitzeit-Übertrag für ${nextYear} buchen">
         </td>
       </tr>`;
@@ -12103,7 +12128,8 @@ function _renderJahreswechselModal(d, year) {
     gleitzeitSection = `
     <div style="padding:16px 20px;border-top:1px solid #e8e8e8">
       <h3 style="font-size:.95rem;margin-bottom:4px;color:var(--primary,#00B4D8)">⏱ Gleitzeitkonto-Übertrag</h3>
-      <p style="font-size:.8rem;color:#666;margin-bottom:10px">Gebuchter Saldo ${year}. Der Betrag wird als Buchung im neuen Jahr (${nextYear}) eingetragen.</p>
+      <p style="font-size:.8rem;color:#666;margin-bottom:10px">Saldo ${year}. Der Betrag wird als Buchung am 01.01.${nextYear} eingetragen. Ist dort bereits ein Übertrag gebucht, ist der Haken nicht gesetzt (kein doppelter Übertrag).</p>
+      ${year >= new Date().getFullYear() ? `<p style="font-size:.8rem;color:#e65100;margin-bottom:10px">⚠ ${year} ist noch nicht abgelaufen – der Saldo läuft nur bis heute. Für den endgültigen Übertrag den Assistenten nach dem 31.12. erneut öffnen.</p>` : ''}
       ${gzRows ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:480px">
         <thead><tr style="background:#f5f5f5">
           <th style="padding:6px 8px;font-size:.8rem;text-align:left">Mitarbeiter</th>
@@ -12122,7 +12148,7 @@ function _renderJahreswechselModal(d, year) {
   let feiertageSection = '';
   if (cfFiltered.length > 0) {
     const cfRows = cfFiltered.map((f, idx) => {
-      const newDatum = `${nextYear}-${String(f.datum).substring(5)}`;
+      const newDatum = _jwFeiertagZielDatum(f.datum, nextYear);
       return `<tr>
         <td style="padding:6px 8px;font-size:.85rem">${esc(f.name || '')}</td>
         <td style="padding:6px 8px;font-size:.85rem;color:#888">${esc(f.datum)}</td>
@@ -12137,7 +12163,7 @@ function _renderJahreswechselModal(d, year) {
     feiertageSection = `
     <div style="padding:16px 20px;border-top:1px solid #e8e8e8">
       <h3 style="font-size:.95rem;margin-bottom:4px;color:var(--primary,#00B4D8)">📅 Betriebliche Feiertage kopieren</h3>
-      <p style="font-size:.8rem;color:#666;margin-bottom:10px">Betriebliche Sonderfeiertage aus ${year} werden mit angepasstem Datum nach ${nextYear} übernommen.</p>
+      <p style="font-size:.8rem;color:#666;margin-bottom:10px">Betriebliche Sonderfeiertage aus ${year} werden mit angepasstem Datum nach ${nextYear} übernommen. Bereits für ${nextYear} gepflegte Feiertage bleiben erhalten. Bewegliche Termine (z.B. Brückentage) bitte danach prüfen.</p>
       <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:380px">
         <thead><tr style="background:#f5f5f5">
           <th style="padding:6px 8px;font-size:.8rem;text-align:left">Bezeichnung</th>
@@ -12282,6 +12308,12 @@ async function executeJahreswechsel() {
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || 'Fehler');
+      chk.checked = false; // erneutes „Übernehmen“ darf nicht doppelt buchen
+      const u = (_jwData.users || []).find(u => u.username === username);
+      if (u) {
+        const alt = u.gleitzeitUebertrag || { summe: 0, anzahl: 0 };
+        u.gleitzeitUebertrag = { summe: Math.round((alt.summe + betrag) * 100) / 100, anzahl: alt.anzahl + 1 };
+      }
       done++;
     } catch(e) { errors.push(`Gleitzeit ${username}: ${e.message}`); }
   }
@@ -12295,11 +12327,9 @@ async function executeJahreswechsel() {
   }
   if (newCf.length > 0) {
     try {
-      // Bestehende custom_feiertage laden und Einträge für nextYear entfernen, dann neue hinzufügen
       let existing = [];
       try { existing = appSettings.custom_feiertage ? JSON.parse(appSettings.custom_feiertage) : []; } catch(e) {}
-      const filtered = existing.filter(f => !String(f.datum || '').startsWith(String(nextYear)));
-      const merged   = [...filtered, ...newCf];
+      const merged = _jwFeiertageZusammenfuehren(existing, newCf);
       const r = await fetch('api.php?action=save_settings', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({ custom_feiertage: JSON.stringify(merged) })

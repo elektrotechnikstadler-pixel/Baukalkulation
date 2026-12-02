@@ -37,6 +37,24 @@
 
 ---
 
+## v3.0.37 – Jahreswechsel-Assistent (in Vorbereitung)
+
+### Behoben
+- **Gleitzeit-Übertrag nicht mehr doppelt:** Der Assistent zeigt einen bereits am 1. Januar des Ziel-Jahres gebuchten
+  Übertrag an und setzt den Haken dann nicht. Ein erneutes „Übernehmen“ bucht nicht noch einmal.
+- **Betriebliche Feiertage:** Beim Kopieren ins Ziel-Jahr bleiben dort bereits gepflegte Feiertage erhalten (bisher
+  wurden sie überschrieben). Der 29. Februar wird in Nicht-Schaltjahren zum 28. Februar statt zu einem ungültigen Datum.
+- **Quell-Jahr:** Im ersten Halbjahr ist das Vorjahr vorgewählt (Aufruf im Januar: abgelaufenes Jahr → neues Jahr).
+- Hinweis im Assistenten, wenn das Quell-Jahr noch läuft und der Saldo deshalb nur bis heute reicht.
+
+### Dokumentation
+- Neuer Abschnitt „Jahreswechsel“ in der Bedienungsanleitung. Der Gleitzeitsaldo ist korrekt als Saldo je Kalenderjahr
+  beschrieben, mit Übertrag über die Buchung am 1. Januar.
+
+### Abwärtskompatibilität
+- `get_jahreswechsel_data` liefert zusätzlich `gleitzeitUebertrag` (nur ergänzt). Ältere Clients ignorieren das Feld.
+- Keine Schema-Änderung; gespeicherte Daten, Backups und Importe bleiben unverändert.
+
 ## v3.0.36 – Offener Betrag durchgehend netto
 
 ### Behoben

@@ -150,6 +150,25 @@ final class GleitzeitSaldoTest extends ApiTestCase
         self::assertSame($serviceSaldo, (float) $users['monteur']['gleitzeitSaldo']);
     }
 
+    public function testJahreswechselDataMeldetBereitsGebuchtenUebertrag(): void
+    {
+        $this->setupAdmin();
+        $this->createActiveUser('monteur', 'Monteur-Pass-1');
+        $this->assertOk($this->api->post('save_settings', ['gleitzeit_enabled' => true]));
+        $this->assertOk($this->api->post('save_gleitzeitkonto_buchung', [
+            'username' => 'monteur', 'betrag' => 12.5, 'kommentar' => 'Gleitzeitübertrag 2025→2026', 'datum' => '2026-01-01',
+        ]));
+        $this->assertOk($this->api->post('save_gleitzeitkonto_buchung', [
+            'username' => 'monteur', 'betrag' => 3, 'kommentar' => 'Korrektur', 'datum' => '2026-01-02',
+        ]));
+
+        $users = array_column($this->assertOk($this->api->get('get_jahreswechsel_data', ['year' => 2025]))['users'], null, 'username');
+        self::assertSame(['summe' => 12.5, 'anzahl' => 1], $users['monteur']['gleitzeitUebertrag']);
+
+        $vorjahr = array_column($this->assertOk($this->api->get('get_jahreswechsel_data', ['year' => 2024]))['users'], null, 'username');
+        self::assertNull($vorjahr['monteur']['gleitzeitUebertrag']);
+    }
+
     /** @return array<string,mixed> */
     private function fallliste(): array
     {

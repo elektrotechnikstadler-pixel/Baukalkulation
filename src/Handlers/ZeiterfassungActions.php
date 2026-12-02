@@ -2327,6 +2327,16 @@ class ZeiterfassungActions
               ORDER BY LOWER(username)"
         )->fetchAll();
 
+        // Bereits gebuchte Überträge am 01.01. des Ziel-Jahres – schützt vor doppeltem Übertrag.
+        $uebertraege = [];
+        if ($gleitzeitAktiv) {
+            $stmt = $this->db->prepare('SELECT username, SUM(betrag) AS summe, COUNT(*) AS anzahl FROM gleitzeitkonto_buchungen WHERE datum = ? GROUP BY username');
+            $stmt->execute([sprintf('%04d-01-01', $year + 1)]);
+            foreach ($stmt->fetchAll() as $u) {
+                $uebertraege[(string)$u['username']] = ['summe' => round((float)$u['summe'], 2), 'anzahl' => (int)$u['anzahl']];
+            }
+        }
+
         $users = [];
         foreach ($rows as $r) {
             $uProJahr  = json_decode($r['urlaubstageProJahr'] ?? '{}', true) ?? [];
@@ -2340,6 +2350,7 @@ class ZeiterfassungActions
                 'role'              => $r['role'],
                 'urlaubstageProJahr' => $uProJahr,
                 'gleitzeitSaldo'    => $gleitzeitSaldo,
+                'gleitzeitUebertrag' => $uebertraege[(string)$r['username']] ?? null,
             ];
         }
 
