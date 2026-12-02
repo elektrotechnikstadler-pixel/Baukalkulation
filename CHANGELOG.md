@@ -37,7 +37,7 @@
 
 ---
 
-## v3.0.40 – VDE 0100: Gossen ETC „ortsfeste Anlagen“, Excel-Import (in Vorbereitung)
+## v3.0.40 – VDE 0100: Gossen ETC „ortsfeste Anlagen“, Excel-Import
 
 ### Behoben
 - **Falsche ETC-Struktur / Stromkreise hießen „BK-…“:** Der Export „Gossen Metrawatt ETC“ nutzte die Struktur für
