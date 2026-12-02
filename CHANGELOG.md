@@ -37,7 +37,7 @@
 
 ---
 
-## v3.0.37 – Jahreswechsel-Assistent, VDE 0100 (in Vorbereitung)
+## v3.0.37 – Jahreswechsel-Assistent, VDE 0100, Über / Lizenzen
 
 ### VDE 0100 – Behoben
 - **Abgänge ohne RCD verschwanden:** Eine Datenumstellung aus v2.7.2 lief bei jedem Aufruf erneut und schob direkt am
