@@ -144,7 +144,7 @@ class Module extends AbstractModule
                     b.name as b_name
              FROM vde0100_protokolle p
              LEFT JOIN kunden k ON k.id = p.kundeId
-             LEFT JOIN baustellen b ON b.id = p.baustelleId
+             LEFT JOIN baustellen b ON CAST(b.id AS TEXT) = p.baustelleId
              ORDER BY p.id DESC"
         )->fetchAll(\PDO::FETCH_ASSOC);
 

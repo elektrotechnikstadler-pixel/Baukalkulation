@@ -37,6 +37,12 @@
 
 ---
 
+## v3.0.39 – VDE 0100 mit PostgreSQL
+
+### Behoben
+- **VDE 0100 ließ sich mit PostgreSQL nicht öffnen** (Protokollliste: Serverfehler 500). Die Verknüpfung
+  Protokoll → Projekt verglich eine Zahl mit einem Text, was PostgreSQL ablehnt. SQLite war nicht betroffen.
+
 ## v3.0.38 – VDE 0100 öffnet zuverlässig, Updates greifen sofort, Materialtabelle: Marge in %
 
 ### VDE 0100 – Geändert
