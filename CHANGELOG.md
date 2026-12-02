@@ -37,6 +37,13 @@
 
 ---
 
+## v3.0.38 – Materialtabelle: Marge in % (in Vorbereitung)
+
+### Behoben
+- **Aufschlag (€) und Marge (€) zeigten dieselben Werte** (ohne Rabatt ist beides VK − EK). Die Spalte heißt jetzt
+  **Marge (%)** und zeigt den Ertrag in % vom Verkaufspreis nach Rabatt ((VK − EK) ÷ VK); die Summenzeile gewichtet
+  über alle Positionen. „Aufschlag (€)“ bleibt unverändert. Reine Anzeigeänderung, keine Daten-/API-Änderung.
+
 ## v3.0.37 – Jahreswechsel-Assistent, VDE 0100, Über / Lizenzen
 
 ### VDE 0100 – Behoben

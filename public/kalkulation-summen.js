@@ -44,6 +44,13 @@
     };
   }
 
+  // Marge in % vom Verkaufspreis (Handelsspanne): marge / VK-Gesamt × 100; ohne Umsatz → null.
+  // Ergänzt „Aufschlag €“ (Bezug EK), damit beide Spalten nicht dieselbe Zahl zeigen.
+  function bkMargeProzent(marge, gesamt) {
+    const vk = zahl(gesamt);
+    return vk > 0 ? zahl(marge) / vk * 100 : null;
+  }
+
   // Unproduktive Arbeitszeit zählt weder in Stunden noch in Beträgen (F3).
   function bkAzZaehlt(r) {
     return !!r && !r.unproduktiv;
@@ -88,6 +95,7 @@
 
   global.bkMatVk = bkMatVk;
   global.bkMatPosition = bkMatPosition;
+  global.bkMargeProzent = bkMargeProzent;
   global.bkAzZaehlt = bkAzZaehlt;
   global.bkAzStunden = bkAzStunden;
   global.bkAzBetrag = bkAzBetrag;

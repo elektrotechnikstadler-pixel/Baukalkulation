@@ -62,6 +62,15 @@ test('Statisch: index lädt kalkulation-summen.js vor script.min.js, sw.js preca
   assert.equal(swMatch[1], kalkMatch[1]);
 });
 
+test('Marge in % vom Verkaufspreis unterscheidet sich vom Aufschlag in €', () => {
+  const k = lade();
+  const pos = k.bkMatPosition({ anzahl: 2, ek: 100, aufschlag: 25 }, 0);
+  assert.equal(r2(pos.aufschlag), 50);
+  assert.equal(r2(k.bkMargeProzent(pos.marge, pos.gesamt)), 20);
+  assert.equal(k.bkMargeProzent(0, 0), null);
+  assert.equal(k.bkMargeProzent(5, '0'), null);
+});
+
 test('Statisch (F1): Spalten Aufschlag €/Marge € nur intern und preis-sensibel', async () => {
   const src = await readFile(new URL('../../public/script.js', import.meta.url), 'utf8');
   const zellen = src.match(/<t[dh][^>]*col-marge[^>]*>/g) || [];

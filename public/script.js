@@ -2647,7 +2647,7 @@ function renderDetail() {
               <th class="price-sensitive" style="width:115px">VK-Preis (€)</th>
               <th class="price-sensitive" style="width:115px">Gesamt (€)</th>
               <th class="col-marge price-sensitive" style="width:105px" title="Intern: (VK vor Rabatt − EK) × Anzahl">Aufschlag (€)</th>
-              <th class="col-marge price-sensitive" style="width:105px" title="Intern: (VK − EK) × Anzahl = Aufschlag − Rabatt">Marge (€)</th>
+              <th class="col-marge price-sensitive" style="width:105px" title="Intern: Marge in % vom Verkaufspreis = (VK − EK) ÷ VK (nach Rabatt)">Marge (%)</th>
               <th style="width:76px"></th>
             </tr>
           </thead>
@@ -2657,7 +2657,7 @@ function renderDetail() {
               <td id="matTotalLabelCell" colspan="${canSeeEk ? (showEkCols ? 7 : 4) : 3}" class="text-right">${canSeeEk ? 'Material Gesamt:' : ''}</td>
               <td class="calc-cell price-sensitive" id="matTotal">0,00 €</td>
               <td class="calc-cell price-sensitive col-marge" id="matAufschlagTotal" title="Aufschlag gesamt">0,00 €</td>
-              <td class="calc-cell price-sensitive col-marge" id="matMargeTotal" title="Marge gesamt">0,00 €</td>
+              <td class="calc-cell price-sensitive col-marge" id="matMargeTotal" title="Marge gesamt in % vom Verkaufspreis">–</td>
               <td></td>
             </tr>
           </tfoot>
@@ -4272,7 +4272,7 @@ function setMat(id, field, val) {
   setCell(`vk_${id}`,  fmt(vk));
   setCell(`mg_${id}`,  fmt(vk * r.anzahl));
   setCell(`mau_${id}`, fmt(pos.aufschlag));
-  setCell(`mma_${id}`, fmt(pos.marge));
+  setCell(`mma_${id}`, fmtMargeProzent(pos.marge, pos.gesamt));
   const filter = document.getElementById('matFilterInput');
   if (filter && filter.value.trim()) filterMatRows(filter.value);
   else updateMatFilterSummary(b);
@@ -4482,7 +4482,7 @@ function renderMatRows() {
       <td id="vk_${r.id}" class="calc-cell price-sensitive">${fmt(vk)}${r.vkDirekt ? '<span class="ga-badge" title="VK direkt – kein Aufschlag">VK</span>' : ''}</td>
       <td id="mg_${r.id}" class="calc-cell price-sensitive">${fmt(vk * r.anzahl)}</td>
       <td id="mau_${r.id}" class="calc-cell price-sensitive col-marge">${fmt(pos.aufschlag)}</td>
-      <td id="mma_${r.id}" class="calc-cell price-sensitive col-marge">${fmt(pos.marge)}</td>
+      <td id="mma_${r.id}" class="calc-cell price-sensitive col-marge">${fmtMargeProzent(pos.marge, pos.gesamt)}</td>
       <td class="row-actions">
         <button class="icon-btn" id="savebtn_${r.id}" onclick="saveMatRowToKatalog(${r.id})" title="In Katalog speichern">${ico('save')}</button>
         <button class="icon-btn" onclick="archiveMatRow(${r.id})" title="Position archivieren">${ico('box')}</button>
@@ -5520,7 +5520,7 @@ function recalc() {
 
   setCell('matTotal',     fmt(matSum));
   setCell('matAufschlagTotal', fmt(matAufschlagSum));
-  setCell('matMargeTotal',     fmt(matMargeSum));
+  setCell('matMargeTotal',     fmtMargeProzent(matMargeSum, matSum));
   setCell('azTotal',      fmt(azSum));
   setCell('azTotalHours', azHoursTotal.toFixed(2));
   setCell('azUnprodHours', azHoursUnproduktiv.toFixed(2));
@@ -7974,6 +7974,11 @@ function getBaustelle() {
 
 function fmt(v) {
   return (v || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+}
+
+function fmtMargeProzent(marge, gesamt) {
+  const p = bkMargeProzent(marge, gesamt);
+  return p === null ? '–' : p.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
 }
 
 function esc(s) {
