@@ -37,6 +37,16 @@
 
 ---
 
+## In Vorbereitung
+
+### VDE 0100: nicht zugeordnete Messwerte anlegen
+- Messgeräte-Import: Zeilen, die keinem Stromkreis/RCD im Protokoll zugeordnet werden können (im Messgerät
+  nachträglich angelegt), erscheinen in der Vorschau mit einem Strukturvorschlag. Auf Wunsch legt der Import
+  fehlende Gebäude, Verteiler, RCDs und Stromkreise an (Typ, Nennstrom, Querschnitt, RCD-Typ/IΔn aus der Datei)
+  und übernimmt die Messwerte; einzelne Zeilen sind abwählbar. Mehrdeutige Zeilen bekommen keinen Vorschlag.
+- API `messgeraet_import`: optionale Parameter `anlegen` und `anlegenAusser`, Antwort um `vorschlaege` und `neu` ergänzt
+  (rückwärtskompatibel – ohne `anlegen` wird nichts angelegt).
+
 ## v3.0.41 – Kundenansicht mobil, Kundensuche Stundenerfassung, Skript-Selbstheilung
 
 ### Neu

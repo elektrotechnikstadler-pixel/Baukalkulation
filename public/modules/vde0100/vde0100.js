@@ -1670,26 +1670,49 @@
     const btn = document.getElementById('vdeMgImportBtn');
     if (!_vdeMg.csv) return;
     try {
-      const j = await api('messgeraet_import', { protokollId: _vdeMg.protokollId, csv: _vdeMg.csv, vorschau });
+      // Vorschau mit „anlegen“, damit die Zahl der neu anzulegenden Elemente angezeigt wird (schreibt nichts)
+      const params = { protokollId: _vdeMg.protokollId, csv: _vdeMg.csv, vorschau, anlegen: true };
+      if (!vorschau) {
+        params.anlegen = !!document.getElementById('vdeMgAnlegen')?.checked;
+        params.anlegenAusser = [...document.querySelectorAll('.vde-mg-vorschlag:not(:checked)')].map(c => +c.value);
+        if (btn?.disabled) return;
+        if (btn) btn.disabled = true; // Doppelklick würde neue Stromkreise doppelt anlegen
+      }
+      const j = await api('messgeraet_import', params);
       if (!vorschau) {
         document.getElementById('vdeMgModal')?.remove();
-        notify(`Messwerte übernommen: ${j.stromkreise} Stromkreis(e), ${j.rcds} RCD(s).`);
+        const n = j.neu || {};
+        const neuTxt = [n.gebaeude && `${n.gebaeude} Gebäude`, n.verteiler && `${n.verteiler} Verteiler`,
+          n.rcds && `${n.rcds} RCD(s)`, n.stromkreise && `${n.stromkreise} Stromkreis(e)`].filter(Boolean).join(', ');
+        notify(`Messwerte übernommen: ${j.stromkreise} Stromkreis(e), ${j.rcds} RCD(s).` + (params.anlegen && neuTxt ? ` Neu angelegt: ${neuTxt}.` : ''));
         await openProtokolle(_vdeMg.protokollId, true);
         return;
       }
-      const liste = (j.nichtZugeordnet || []).map(n =>
-        `<li>Zeile ${n.zeile}: ${esc(n.text || '–')} – ${esc(n.grund)}</li>`).join('');
+      const liste = (j.nichtZugeordnet || []).map(n => n.vorschlag
+        ? `<li><label style="cursor:pointer;"><input type="checkbox" class="vde-mg-vorschlag" value="${n.zeile}" checked>
+            Zeile ${n.zeile}: ${esc(n.text || '–')} → <span style="color:#2e7d32;">${esc(n.vorschlag)}</span></label></li>`
+        : `<li>Zeile ${n.zeile}: ${esc(n.text || '–')} – ${esc(n.grund)}</li>`).join('');
+      const nv = j.neu || {};
+      const anlegenHtml = j.vorschlaege ? `
+          <label style="display:block;margin-top:8px;cursor:pointer;">
+            <input type="checkbox" id="vdeMgAnlegen" checked onchange="document.getElementById('vdeMgImportBtn').disabled = !(this.checked || ${j.stromkreise || j.rcds ? 'true' : 'false'})">
+            <strong>${j.vorschlaege} nicht zugeordnete Zeile(n) anlegen</strong> (Vorschlag:
+            ${[nv.gebaeude && `${nv.gebaeude} Gebäude`, nv.verteiler && `${nv.verteiler} Verteiler`, nv.rcds && `${nv.rcds} RCD(s)`,
+               nv.stromkreise && `${nv.stromkreise} Stromkreis(e)`].filter(Boolean).join(', ')} neu) – einzelne Zeilen unten abwählbar
+          </label>` : '';
       if (out) out.innerHTML = `
         <div style="padding:8px 10px;background:#f5f5f5;border-radius:6px;">
           <div><strong>${j.zugeordnet}</strong> von ${j.zeilen} Zeilen zugeordnet →
             ${j.stromkreise} Stromkreis(e), ${j.rcds} RCD(s) mit Messwerten.</div>
           <div style="color:#666;margin-top:4px;">Erkannte Spalten: ${esc((j.erkannteSpalten || []).join(', '))}</div>
           ${(j.unbekannteSpalten || []).length ? `<div style="color:#888;">Ignoriert: ${esc(j.unbekannteSpalten.join(', '))}</div>` : ''}
-          ${liste ? `<details style="margin-top:6px;"><summary style="color:#e65100;cursor:pointer;">${j.nichtZugeordnet.length} Zeile(n) nicht zugeordnet</summary><ul style="margin:4px 0 0 16px;">${liste}</ul></details>` : ''}
+          ${anlegenHtml}
+          ${liste ? `<details style="margin-top:6px;"${j.vorschlaege ? ' open' : ''}><summary style="color:#e65100;cursor:pointer;">${j.nichtZugeordnet.length} Zeile(n) nicht zugeordnet</summary><ul style="margin:4px 0 0 16px;list-style:none;padding-left:0;">${liste}</ul></details>` : ''}
         </div>`;
-      if (btn) btn.disabled = !(j.stromkreise || j.rcds);
+      if (btn) btn.disabled = !(j.stromkreise || j.rcds || j.vorschlaege);
     } catch (e) {
       if (out) out.innerHTML = `<div style="color:#b71c1c;">Fehler: ${esc(e.message)}</div>`;
+      if (btn && !vorschau) btn.disabled = false;
     }
   }
 

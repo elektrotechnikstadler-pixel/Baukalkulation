@@ -160,6 +160,70 @@ final class Vde0100Test extends ApiTestCase
         $this->vdeFehler(404, $this->api->module('vde0100', 'messgeraet_import', ['protokollId' => 999999, 'csv' => $csv]));
     }
 
+    public function testNichtZugeordneteZeilenWerdenMitVorschlagAngelegt(): void
+    {
+        $a = $this->anlage();
+        // Im Messgerät nachträglich angelegt: neues RCD mit zwei Stromkreisen, Stromkreis am vorhandenen FI1,
+        // neuer Verteiler im vorhandenen Gebäude, neues Gebäude
+        $csv = implode(';', \App\Modules\Vde0100\MessgeraetCsv::ETC_KOPF) . ";Zs (Ω);IΔ (mA)\r\n"
+            . "K;K;Haus;Haus;UV EG;UV EG;FI2;FI2;;A;30;40;Bad;Bad;;;2,5;B;16;0,51;\r\n"
+            . "K;K;Haus;Haus;UV EG;UV EG;FI2;FI2;;A;30;40;Bad Licht;Bad Licht;;;1,5;B;10;0,7;\r\n"
+            . "K;K;Haus;Haus;UV EG;UV EG;FI2;FI2;;A;30;40;;;;;;;;;19\r\n"
+            . "K;K;Haus;Haus;UV EG;UV EG;FI1;FI1;;;;;Flur;Flur;;;;;;0,8;\r\n"
+            . "K;K;Haus;Haus;UV OG;UV OG;;;;;;;Herd OG;Herd OG;;;;;;0,9;\r\n"
+            . "K;K;Garage;Garage;UV Garage;UV Garage;;;;;;;Tor;Tor;;;;;;1,1;\r\n"
+            . "K;K;Haus;Haus;UV EG;UV EG;;;;;;;Küche;Küche;;;;;;0,3;\r\n";
+
+        $vorschau = $this->assertOk($this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => $csv, 'vorschau' => true]));
+        $this->assertSame(1, $vorschau['zugeordnet'], json_encode($vorschau['nichtZugeordnet']));
+        $this->assertSame(6, $vorschau['vorschlaege']);
+        $this->assertSame(['gebaeude' => 0, 'verteiler' => 0, 'rcds' => 0, 'stromkreise' => 0], $vorschau['neu'], 'ohne „anlegen“ nichts neu');
+        $this->assertSame('Verteiler „UV EG“ › RCD „FI2“ (neu) › Stromkreis „Bad“ (neu)', $vorschau['nichtZugeordnet'][0]['vorschlag']);
+        $this->assertSame('Gebäude „Garage“ (neu) › Verteiler „UV Garage“ (neu) › Stromkreis „Tor“ (neu)', $vorschau['nichtZugeordnet'][5]['vorschlag']);
+
+        $mit = ['protokollId' => $a['p'], 'csv' => $csv, 'anlegen' => true, 'anlegenAusser' => [7]];
+        $vorschau = $this->assertOk($this->api->module('vde0100', 'messgeraet_import', $mit + ['vorschau' => true]));
+        $this->assertSame(['gebaeude' => 0, 'verteiler' => 1, 'rcds' => 1, 'stromkreise' => 4], $vorschau['neu'], 'Zeile 7 (Tor) abgewählt');
+        $this->assertCount(1, $this->assertOk($this->api->module('vde0100', 'protokoll_get', ['id' => $a['p']]))['protokoll']['gebaeude'], 'Vorschau legt nichts an');
+
+        $this->assertOk($this->api->module('vde0100', 'messgeraet_import', $mit + ['vorschau' => false]));
+        $geb = $this->assertOk($this->api->module('vde0100', 'protokoll_get', ['id' => $a['p']]))['protokoll']['gebaeude'];
+        $this->assertSame(['Haus'], array_column($geb, 'bezeichnung'), 'abgewählte Zeile legt kein Gebäude an');
+        [$eg, $og] = $geb[0]['verteiler'];
+        $this->assertSame('UV OG', $og['bezeichnung']);
+        $this->assertSame(0.9, $og['sicherungenDirekt'][0]['messung_zs']);
+        $this->assertSame(['FI1', 'FI2'], array_column($eg['rcd'], 'bezeichnung'));
+        $fi2 = $eg['rcd'][1];
+        $this->assertSame('A', $fi2['typ']);
+        $this->assertEquals(30, $fi2['nennfehlerstrom']);
+        $this->assertEquals(40, $fi2['nennstrom']);
+        $this->assertEquals(19, $fi2['messung_rcd_id']);
+        $this->assertSame(['Bad', 'Bad Licht'], array_column($fi2['sicherungen'], 'bezeichnung'));
+        $this->assertSame('2.5', $fi2['sicherungen'][0]['leiterquerschnitt']);
+        $this->assertEquals(16, $fi2['sicherungen'][0]['nennstrom']);
+        $this->assertSame('B', $fi2['sicherungen'][0]['typ']);
+        $this->assertSame(0.51, $fi2['sicherungen'][0]['messung_zs']);
+        $this->assertSame(['Küche', 'Flur'], array_column($eg['rcd'][0]['sicherungen'], 'bezeichnung'));
+        $this->assertSame(0.3, $eg['rcd'][0]['sicherungen'][0]['messung_zs']);
+
+        // erneuter Import: alles zugeordnet, nichts doppelt angelegt
+        $erneut = $this->assertOk($this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => $csv, 'anlegen' => true, 'vorschau' => true]));
+        $this->assertSame(['gebaeude' => 1, 'verteiler' => 1, 'rcds' => 0, 'stromkreise' => 1], $erneut['neu']);
+        $this->assertSame(6, $erneut['zugeordnet']);
+    }
+
+    public function testVorschlagNurBeiEindeutigemVerteiler(): void
+    {
+        $a = $this->anlage();
+        $g = $a['g'];
+        $this->assertOk($this->api->module('vde0100', 'verteiler_save', ['gebaeudeId' => $g, 'bezeichnung' => 'UV OG']));
+        // ohne Verteiler-Spalte bei zwei Verteilern ist unklar, wohin der neue Stromkreis gehört
+        $erg = $this->assertOk($this->api->module('vde0100', 'messgeraet_import', [
+            'protokollId' => $a['p'], 'csv' => "Stromkreis;Zs\nNeu;0,5", 'vorschau' => true, 'anlegen' => true]));
+        $this->assertSame(0, $erg['vorschlaege']);
+        $this->assertNull($erg['nichtZugeordnet'][0]['vorschlag']);
+    }
+
     public function testGossenEtcStrukturOrtsfesteAnlagenUndRueckimport(): void
     {
         $a = $this->anlage();

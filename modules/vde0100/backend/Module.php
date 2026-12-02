@@ -1468,16 +1468,18 @@ class Module extends AbstractModule
 
         // Indizes über den Baum
         $verteiler = [];
+        $gebaeude = [];
         $sicherungById = [];
         $rcdById = [];
         foreach ($this->ladeBaum($protokollId) as $g) {
+            $gebaeude[] = ['id' => (int)$g['id'], 'bez' => MessgeraetCsv::norm((string)$g['bezeichnung']), 'name' => (string)$g['bezeichnung']];
             foreach ($g['verteiler'] as $v) {
                 $eintrag = [
-                    'id' => (int)$v['id'], 'bez' => MessgeraetCsv::norm((string)$v['bezeichnung']),
+                    'id' => (int)$v['id'], 'bez' => MessgeraetCsv::norm((string)$v['bezeichnung']), 'name' => (string)$v['bezeichnung'],
                     'geb' => MessgeraetCsv::norm((string)$g['bezeichnung']), 'rcds' => [], 'sicherungen' => [],
                 ];
                 foreach ($v['rcd'] as $r) {
-                    $eintrag['rcds'][] = ['id' => (int)$r['id'], 'bez' => MessgeraetCsv::norm((string)$r['bezeichnung'])];
+                    $eintrag['rcds'][] = ['id' => (int)$r['id'], 'bez' => MessgeraetCsv::norm((string)$r['bezeichnung']), 'name' => (string)$r['bezeichnung']];
                     $rcdById[(int)$r['id']] = ['id' => (int)$r['id']];
                     foreach ($r['sicherungen'] as $sx) {
                         $eintrag['sicherungen'][] = ['id' => (int)$sx['id'], 'rcdId' => (int)$r['id'],
@@ -1499,7 +1501,37 @@ class Module extends AbstractModule
         $rAenderungen = [];   // rcdId → [feld => wert]
         $rExplizit = [];      // rcdId → [feld => wert] aus eigenen RCD-Zeilen
         $nichtZugeordnet = [];
+        $vorschlaege = [];    // Zeilennr. → ['z' => Zeile, 'pfad' => Vorschlag] (nicht zugeordnet, anlegbar)
         $zugeordnet = 0;
+        $anlegen = !empty($this->body['anlegen']);
+        $ausser = array_map('intval', (array)($this->body['anlegenAusser'] ?? []));
+
+        $uebernehmen = function (array $z, array $ziel) use (&$sAenderungen, &$rAenderungen, &$rExplizit): void {
+            $rcdWerte = [];
+            foreach (['rcd_id' => 'messung_rcd_id', 'rcd_tt' => 'messung_rcd_tt'] as $k => $feld) {
+                $w = MessgeraetCsv::messwert($z[$k] ?? '');
+                if ($w !== null) $rcdWerte[$feld] = $w;
+            }
+            if ($ziel[0] === 'r') {
+                if ($rcdWerte) $rExplizit[$ziel[1]['id']] = $rcdWerte + ($rExplizit[$ziel[1]['id']] ?? []);
+                return;
+            }
+            $sx = $ziel[1];
+            $werte = [];
+            foreach (MessgeraetCsv::MESSFELDER as $k => $feld) {
+                $w = MessgeraetCsv::messwert($z[$k] ?? '');
+                if ($w !== null) $werte[$feld] = $w;
+            }
+            $pol = MessgeraetCsv::bewertung($z['polaritaet'] ?? '');
+            if ($pol === 'ok' || $pol === 'fehler') $werte['messung_polaritaet'] = $pol;
+            $st = MessgeraetCsv::bewertung($z['status'] ?? '');
+            if ($st !== '') $werte['pruefstatus'] = $st;
+            if ($werte) $sAenderungen[$sx['id']] = array_merge($sAenderungen[$sx['id']] ?? [], $werte);
+            // FI-Messung einer Stromkreiszeile gehört zum vorgeschalteten RCD (nicht überschreiben, wenn RCD-Zeile vorhanden)
+            if ($rcdWerte && $sx['rcdId'] !== null) {
+                $rAenderungen[$sx['rcdId']] = ($rAenderungen[$sx['rcdId']] ?? []) + $rcdWerte;
+            }
+        };
         foreach ($parsed['zeilen'] as $nr => $z) {
             $skBez  = MessgeraetCsv::norm($z['stromkreis'] ?? '');
             $rcdBez = MessgeraetCsv::norm($z['rcd'] ?? '');
@@ -1560,50 +1592,39 @@ class Module extends AbstractModule
             }
 
             if ($ziel === null) {
+                $pfad = $this->importVorschlag($z, $verteiler, $gebaeude);
+                if ($pfad !== null) {
+                    $vorschlaege[$nr + 2] = ['z' => $z, 'pfad' => $pfad];
+                }
                 if (count($nichtZugeordnet) < 100) {
                     $nichtZugeordnet[] = [
-                        'zeile' => $nr + 2,
-                        'text'  => implode(' / ', array_filter([$z['verteiler'] ?? '', $z['rcd'] ?? '', $z['stromkreis'] ?? ''])),
-                        'grund' => $grund,
+                        'zeile'     => $nr + 2,
+                        'text'      => implode(' / ', array_filter([$z['verteiler'] ?? '', $z['rcd'] ?? '', $z['stromkreis'] ?? ''])),
+                        'grund'     => $grund,
+                        'vorschlag' => $pfad !== null ? self::vorschlagText($pfad) : null,
                     ];
                 }
                 continue;
             }
 
             $zugeordnet++;
-            $rcdWerte = [];
-            foreach (['rcd_id' => 'messung_rcd_id', 'rcd_tt' => 'messung_rcd_tt'] as $k => $feld) {
-                $w = MessgeraetCsv::messwert($z[$k] ?? '');
-                if ($w !== null) $rcdWerte[$feld] = $w;
-            }
-            if ($ziel[0] === 'r') {
-                if ($rcdWerte) $rExplizit[$ziel[1]['id']] = $rcdWerte + ($rExplizit[$ziel[1]['id']] ?? []);
-                continue;
-            }
-            $sx = $ziel[1];
-            $werte = [];
-            foreach (MessgeraetCsv::MESSFELDER as $k => $feld) {
-                $w = MessgeraetCsv::messwert($z[$k] ?? '');
-                if ($w !== null) $werte[$feld] = $w;
-            }
-            $pol = MessgeraetCsv::bewertung($z['polaritaet'] ?? '');
-            if ($pol === 'ok' || $pol === 'fehler') $werte['messung_polaritaet'] = $pol;
-            $st = MessgeraetCsv::bewertung($z['status'] ?? '');
-            if ($st !== '') $werte['pruefstatus'] = $st;
-            if ($werte) $sAenderungen[$sx['id']] = array_merge($sAenderungen[$sx['id']] ?? [], $werte);
-            // FI-Messung einer Stromkreiszeile gehört zum vorgeschalteten RCD (nicht überschreiben, wenn RCD-Zeile vorhanden)
-            if ($rcdWerte && $sx['rcdId'] !== null) {
-                $rAenderungen[$sx['rcdId']] = ($rAenderungen[$sx['rcdId']] ?? []) + $rcdWerte;
-            }
-        }
-        // Eigene RCD-Zeilen haben Vorrang vor FI-Werten aus Stromkreiszeilen – unabhängig von der Zeilenfolge
-        foreach ($rExplizit as $rid => $werte) {
-            $rAenderungen[$rid] = $werte + ($rAenderungen[$rid] ?? []);
+            $uebernehmen($z, $ziel);
         }
 
-        if (!$vorschau && ($sAenderungen || $rAenderungen)) {
+        $gewaehlt = $anlegen ? array_diff_key($vorschlaege, array_flip($ausser)) : [];
+        $neuAnzahl = self::vorschlagZaehlen($gewaehlt);
+
+        $schreiben = !$vorschau && ($sAenderungen || $rAenderungen || $rExplizit || $gewaehlt);
+        if ($schreiben) {
             $this->db->beginTransaction();
             try {
+                if ($gewaehlt) {
+                    $this->vorschlaegeAnlegen($protokollId, $gewaehlt, $uebernehmen);
+                }
+                // Eigene RCD-Zeilen haben Vorrang vor FI-Werten aus Stromkreiszeilen – unabhängig von der Zeilenfolge
+                foreach ($rExplizit as $rid => $werte) {
+                    $rAenderungen[$rid] = $werte + ($rAenderungen[$rid] ?? []);
+                }
                 foreach ($sAenderungen as $sid => $werte) {
                     $set = implode(', ', array_map(fn($f) => "$f = ?", array_keys($werte)));
                     $this->db->prepare("UPDATE vde0100_sicherungen SET $set WHERE id = ?")
@@ -1622,6 +1643,12 @@ class Module extends AbstractModule
             }
         }
 
+        if (!$schreiben) {
+            foreach ($rExplizit as $rid => $werte) {
+                $rAenderungen[$rid] = $werte + ($rAenderungen[$rid] ?? []);
+            }
+        }
+
         \jsonOut([
             'ok'                => true,
             'vorschau'          => $vorschau,
@@ -1629,10 +1656,200 @@ class Module extends AbstractModule
             'zugeordnet'        => $zugeordnet,
             'stromkreise'       => count($sAenderungen),
             'rcds'              => count($rAenderungen),
+            'vorschlaege'       => count($vorschlaege),
+            'neu'               => $neuAnzahl,
             'nichtZugeordnet'   => $nichtZugeordnet,
             'erkannteSpalten'   => $parsed['spalten'],
             'unbekannteSpalten' => $parsed['unbekannt'],
         ]);
+    }
+
+    /**
+     * Vorschlag für eine nicht zugeordnete Messwertzeile (im Messgerät nachträglich angelegter Stromkreis/RCD):
+     * vorhandene Ebenen werden wiederverwendet, fehlende neu angelegt. null, wenn die Zeile mehrdeutig ist
+     * (z. B. ohne Verteiler-Spalte bei mehreren Verteilern) oder nichts anzulegen wäre.
+     *
+     * @param list<array<string, mixed>> $verteiler Index aus messgeraetImport
+     * @param list<array{id: int, bez: string, name: string}> $gebaeude
+     * @return array{geb: ?array, vert: array, rcd: ?array, sk: ?array}|null
+     */
+    private function importVorschlag(array $z, array $verteiler, array $gebaeude): ?array
+    {
+        $roh = static fn(string $k): string => trim(preg_replace('/\s+/u', ' ', (string)($z[$k] ?? '')) ?? '');
+        $sk = $roh('stromkreis');
+        $rc = $roh('rcd');
+        $vt = $roh('verteiler');
+        $gb = $roh('gebaeude');
+        $skN = MessgeraetCsv::norm($sk);
+        $rcN = MessgeraetCsv::norm($rc);
+        $vtN = MessgeraetCsv::norm($vt);
+        $gbN = MessgeraetCsv::norm($gb);
+        if ($skN === '' && $rcN === '') return null;
+
+        // Zeile nur mit FI-Messung und ohne RCD-Spalte: das RCD ist selbst das Prüfobjekt (ETC)
+        $hatSkWert = false;
+        foreach (array_keys(MessgeraetCsv::MESSFELDER) as $k) {
+            if (MessgeraetCsv::messwert($z[$k] ?? '') !== null) $hatSkWert = true;
+        }
+        $hatFiWert = MessgeraetCsv::messwert($z['rcd_id'] ?? '') !== null || MessgeraetCsv::messwert($z['rcd_tt'] ?? '') !== null;
+        if ($skN !== '' && $rcN === '' && !$hatSkWert && $hatFiWert) {
+            [$rc, $rcN, $sk, $skN] = [$sk, $skN, '', ''];
+        }
+
+        $vert = null;
+        if ($vtN !== '') {
+            $kand = array_values(array_filter($verteiler, fn($v) => $v['bez'] === $vtN));
+            if (count($kand) > 1 && $gbN !== '') {
+                $kand = array_values(array_filter($kand, fn($v) => $v['geb'] === $gbN));
+            }
+            if (count($kand) > 1) return null;
+            $vert = $kand[0] ?? null;
+        } elseif (count($verteiler) > 1) {
+            return null;
+        } else {
+            $vert = $verteiler[0] ?? null;
+        }
+
+        $pfad = ['geb' => null, 'vert' => [], 'rcd' => null, 'sk' => null];
+        if ($vert === null) {
+            $g = null;
+            foreach ($gebaeude as $kandidat) {
+                if ($gbN === '' || $kandidat['bez'] === $gbN) { $g = $kandidat; break; }
+            }
+            $pfad['geb'] = $g !== null ? ['id' => $g['id'], 'name' => $g['name']] : ['id' => null, 'name' => $gb !== '' ? $gb : 'Gebäude'];
+            $pfad['vert'] = ['id' => null, 'name' => $vt !== '' ? $vt : 'Verteiler'];
+        } else {
+            $pfad['vert'] = ['id' => $vert['id'], 'name' => $vert['name']];
+        }
+
+        if ($rcN !== '') {
+            $treffer = $vert !== null ? array_values(array_filter($vert['rcds'], fn($r) => $r['bez'] === $rcN)) : [];
+            if (count($treffer) > 1) return null;
+            $pfad['rcd'] = $treffer
+                ? ['id' => $treffer[0]['id'], 'name' => $treffer[0]['name']]
+                : ['id' => null, 'name' => $rc, 'typ' => $roh('rcd_typ'),
+                   'nennfehler' => MessgeraetCsv::messwert($z['rcd_nennfehler'] ?? ''),
+                   'nennstrom' => MessgeraetCsv::messwert($z['rcd_nennstrom'] ?? '')];
+        }
+
+        if ($skN !== '') {
+            foreach ($vert['sicherungen'] ?? [] as $sx) {
+                // gleichnamiger Stromkreis vorhanden (ohne RCD-Angabe bzw. am selben RCD) → nicht doppelt anlegen
+                if ($sx['bez'] === $skN && ($rcN === '' || $sx['rcdBez'] === $rcN)) return null;
+            }
+            $pfad['sk'] = ['name' => $sk, 'typ' => $roh('typ'),
+                'nennstrom' => MessgeraetCsv::messwert($z['nennstrom'] ?? ''),
+                'querschnitt' => str_replace(',', '.', $roh('querschnitt'))];
+        } elseif ($pfad['rcd'] === null || $pfad['rcd']['id'] !== null) {
+            return null;
+        }
+        return $pfad;
+    }
+
+    /** Schlüssel je Ebene – gleiche neue Elemente aus mehreren Zeilen werden nur einmal angelegt. */
+    private static function vorschlagSchluessel(array $pfad): array
+    {
+        $g = $pfad['geb'] === null ? '' : ($pfad['geb']['id'] !== null ? 'g' . $pfad['geb']['id'] : 'gn:' . MessgeraetCsv::norm($pfad['geb']['name']));
+        $v = $pfad['vert']['id'] !== null ? 'v' . $pfad['vert']['id'] : $g . '|vn:' . MessgeraetCsv::norm($pfad['vert']['name']);
+        $r = $pfad['rcd'] === null ? '-' : ($pfad['rcd']['id'] !== null ? 'r' . $pfad['rcd']['id'] : $v . '|rn:' . MessgeraetCsv::norm($pfad['rcd']['name']));
+        $s = $pfad['sk'] === null ? null : $v . '|' . $r . '|s:' . MessgeraetCsv::norm($pfad['sk']['name']);
+        return ['g' => $g, 'v' => $v, 'r' => $r, 's' => $s];
+    }
+
+    private static function vorschlagText(array $pfad): string
+    {
+        $teile = [];
+        if ($pfad['geb'] !== null) $teile[] = 'Gebäude „' . $pfad['geb']['name'] . '“' . ($pfad['geb']['id'] === null ? ' (neu)' : '');
+        $teile[] = 'Verteiler „' . $pfad['vert']['name'] . '“' . ($pfad['vert']['id'] === null ? ' (neu)' : '');
+        if ($pfad['rcd'] !== null) $teile[] = 'RCD „' . $pfad['rcd']['name'] . '“' . ($pfad['rcd']['id'] === null ? ' (neu)' : '');
+        if ($pfad['sk'] !== null) $teile[] = 'Stromkreis „' . $pfad['sk']['name'] . '“ (neu)';
+        return implode(' › ', $teile);
+    }
+
+    /**
+     * @param array<int, array{z: array, pfad: array}> $vorschlaege
+     * @return array{gebaeude: int, verteiler: int, rcds: int, stromkreise: int}
+     */
+    private static function vorschlagZaehlen(array $vorschlaege): array
+    {
+        $neu = ['gebaeude' => [], 'verteiler' => [], 'rcds' => [], 'stromkreise' => []];
+        foreach ($vorschlaege as $v) {
+            $p = $v['pfad'];
+            $k = self::vorschlagSchluessel($p);
+            if ($p['geb'] !== null && $p['geb']['id'] === null) $neu['gebaeude'][$k['g']] = true;
+            if ($p['vert']['id'] === null) $neu['verteiler'][$k['v']] = true;
+            if ($p['rcd'] !== null && $p['rcd']['id'] === null) $neu['rcds'][$k['r']] = true;
+            if ($k['s'] !== null) $neu['stromkreise'][$k['s']] = true;
+        }
+        return array_map('count', $neu);
+    }
+
+    /**
+     * Legt die gewählten Vorschläge an (innerhalb der laufenden Transaktion) und übernimmt ihre Messwerte.
+     *
+     * @param array<int, array{z: array, pfad: array}> $vorschlaege
+     * @param callable(array, array): void $uebernehmen
+     */
+    private function vorschlaegeAnlegen(int $protokollId, array $vorschlaege, callable $uebernehmen): void
+    {
+        $ids = [];
+        $pos = function (string $tabelle, string $spalte, int $id): int {
+            $st = $this->db->prepare("SELECT COALESCE(MAX(sortPos), 0) FROM $tabelle WHERE $spalte = ?");
+            $st->execute([$id]);
+            return (int)$st->fetchColumn() + 1;
+        };
+        foreach ($vorschlaege as $v) {
+            $p = $v['pfad'];
+            $k = self::vorschlagSchluessel($p);
+
+            $vid = $p['vert']['id'];
+            if ($vid === null) {
+                $gid = $p['geb']['id'] ?? null;
+                if ($gid === null) {
+                    if (!isset($ids[$k['g']])) {
+                        $this->db->prepare("INSERT INTO vde0100_gebaeude (protokollId, bezeichnung, sortPos) VALUES (?,?,?)")
+                            ->execute([$protokollId, $p['geb']['name'], $pos('vde0100_gebaeude', 'protokollId', $protokollId)]);
+                        $ids[$k['g']] = (int)$this->db->lastInsertId();
+                    }
+                    $gid = $ids[$k['g']];
+                }
+                if (!isset($ids[$k['v']])) {
+                    $this->db->prepare("INSERT INTO vde0100_verteiler (gebaeudeId, bezeichnung, sortPos) VALUES (?,?,?)")
+                        ->execute([$gid, $p['vert']['name'], $pos('vde0100_verteiler', 'gebaeudeId', $gid)]);
+                    $ids[$k['v']] = (int)$this->db->lastInsertId();
+                }
+                $vid = $ids[$k['v']];
+            }
+
+            $rid = null;
+            if ($p['rcd'] !== null) {
+                $rid = $p['rcd']['id'];
+                if ($rid === null) {
+                    if (!isset($ids[$k['r']])) {
+                        $this->db->prepare(
+                            "INSERT INTO vde0100_rcd (verteilerId, bezeichnung, nennstrom, nennfehlerstrom, typ, sortPos) VALUES (?,?,?,?,?,?)"
+                        )->execute([$vid, $p['rcd']['name'], $p['rcd']['nennstrom'], $p['rcd']['nennfehler'], $p['rcd']['typ'],
+                            $pos('vde0100_rcd', 'verteilerId', $vid)]);
+                        $ids[$k['r']] = (int)$this->db->lastInsertId();
+                    }
+                    $rid = $ids[$k['r']];
+                }
+            }
+
+            if ($p['sk'] === null) {
+                $uebernehmen($v['z'], ['r', ['id' => $rid]]);
+                continue;
+            }
+            if (!isset($ids[$k['s']])) {
+                $this->db->prepare(
+                    "INSERT INTO vde0100_sicherungen (verteilerId, rcdId, bezeichnung, typ, nennstrom, leiterquerschnitt, sortPos)
+                     VALUES (?,?,?,?,?,?,?)"
+                )->execute([$vid, $rid, $p['sk']['name'], $p['sk']['typ'], $p['sk']['nennstrom'], $p['sk']['querschnitt'],
+                    $pos('vde0100_sicherungen', 'verteilerId', $vid)]);
+                $ids[$k['s']] = (int)$this->db->lastInsertId();
+            }
+            $uebernehmen($v['z'], ['s', ['id' => $ids[$k['s']], 'rcdId' => $rid]]);
+        }
     }
 
     // ── PDF-Erzeugung ─────────────────────────────────────────

@@ -559,6 +559,12 @@
           „BK-ID“ aus dem Export; ETC-Dateien über Verteiler-, RCD- und Stromkreis-Bezeichnung (RCD-Zeilen ohne Stromkreis = FI-Messung). Übernommen werden Riso, Zs (Z L-PE), Zi (Z L-N), Re/RPE, IΔ und tA (beim RCD), Polarität
           und Bewertung (i.O./n.i.O.). Zuerst erscheint eine Vorschau mit nicht zugeordneten Zeilen; erst „Messwerte
           übernehmen“ speichert. Leere Felder überschreiben nichts, „&gt;999“ wird als 999 übernommen.</li>
+        <li><em>Nachträglich im Messgerät angelegte Stromkreise:</em> Zeilen ohne Gegenstück im Protokoll zeigt die
+          Vorschau mit einem Vorschlag (z.&nbsp;B. „Verteiler „UV EG“ › RCD „FI2“ (neu) › Stromkreis „Bad“ (neu)“). Mit
+          „… nicht zugeordnete Zeile(n) anlegen“ werden fehlende Gebäude, Verteiler, RCDs und Stromkreise samt
+          Typ, Nennstrom, Querschnitt und Messwerten angelegt; einzelne Zeilen lassen sich abwählen. Ist die Zuordnung
+          nicht eindeutig (z.&nbsp;B. keine Verteiler-Spalte bei mehreren Verteilern), gibt es keinen Vorschlag – dann den
+          Stromkreis vorher von Hand anlegen.</li>
       </ul>
       <div class="warn">Die herstellereigenen Dateiformate (Metrel <code>.padfx</code>/<code>.atfx</code>, Gossen
         <code>.etc</code>/IZYTRONIQ-Datenbank) werden nicht direkt gelesen oder geschrieben – der Austausch läuft immer
