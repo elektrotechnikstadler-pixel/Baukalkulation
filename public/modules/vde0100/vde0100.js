@@ -1575,7 +1575,7 @@
             Gebäude, Verteiler, RCDs und Stromkreise als CSV (Excel-kompatibel). In Metrel ES Manager
             (Excel-Konverter) bzw. Gossen Metrawatt ETC / IZYTRONIQ als Struktur importieren und ins Prüfgerät übertragen.
             <br><b>Gossen ETC:</b> feste 18-Spalten-Struktur (Kunde, Liegenschaft = Protokoll, Gebäude, Ebene = Verteiler,
-            Raum = RCD, Prüfobjekt = RCD/Stromkreis) – in ETC mit „Datei enthält Spaltenüberschriften“ importieren.
+            Raum = RCD, Prüfobjekt-ID = Stromkreis-/RCD-Bezeichnung, Seriennummer = BK-Kennung) – in ETC mit „Datei enthält Spaltenüberschriften“ importieren.
           </p>
           <div style="display:flex;gap:8px;align-items:center;margin-bottom:16px;">
             <select id="vdeMgFormat" style="flex:1;padding:6px;">
@@ -1588,11 +1588,11 @@
           ${fixiert ? '<p style="font-size:.8rem;color:#888;">Protokoll ist fixiert – Messwert-Import nicht möglich.</p>' : `
           <div style="font-weight:600;font-size:.88rem;margin-bottom:4px;">⬆ Messwerte importieren (CSV)</div>
           <p style="font-size:.78rem;color:#666;margin:0 0 8px;">
-            CSV-/Excel-Export (als CSV gespeichert) der Prüfsoftware wählen. Zuordnung über Verteiler + Stromkreis
+            CSV- oder Excel-Export (.xlsx) der Prüfsoftware wählen. Zuordnung über Verteiler + Stromkreis
             (bzw. RCD) oder die Spalte „BK-ID“ bzw. „Prüfobjekt ID“ (BK-…) aus dem Export. Übernommen werden Riso, Zs, Zi, Re/RPE, IΔ, tA,
             Polarität und Status; leere Werte überschreiben nichts.
           </p>
-          <input type="file" id="vdeMgDatei" accept=".csv,.txt,text/csv,text/plain" onchange="window.vde0100Modul._mgDateiGewaehlt(this.files[0])">
+          <input type="file" id="vdeMgDatei" accept=".csv,.txt,.xlsx,.xls,text/csv,text/plain" onchange="window.vde0100Modul._mgDateiGewaehlt(this.files[0])">
           <div id="vdeMgErgebnis" style="margin-top:10px;font-size:.82rem;"></div>
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
             <button class="btn-vde-primary" id="vdeMgImportBtn" disabled onclick="window.vde0100Modul._mgImport(false)">✅ Messwerte übernehmen</button>
@@ -1628,6 +1628,27 @@
     }
   }
 
+  // Excel (.xlsx/.xls, z.B. ETC-Export): erstes Tabellenblatt als Semikolon-CSV
+  function _mgLadeXlsxLib() {
+    if (window.XLSX) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const sc = document.createElement('script');
+      sc.src = 'lib/xlsx.full.min.js';
+      sc.onload = () => resolve();
+      sc.onerror = () => reject(new Error('Excel-Bibliothek konnte nicht geladen werden.'));
+      document.head.appendChild(sc);
+    });
+  }
+
+  async function _mgLeseDatei(file) {
+    if (!/\.xlsx?$/i.test(file.name || '')) return _mgLeseText(file);
+    await _mgLadeXlsxLib();
+    const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const blatt = wb.Sheets[wb.SheetNames[0]];
+    if (!blatt) throw new Error('Excel-Datei enthält kein Tabellenblatt.');
+    return window.XLSX.utils.sheet_to_csv(blatt, { FS: ';', blankrows: false });
+  }
+
   async function _mgDateiGewaehlt(file) {
     const out = document.getElementById('vdeMgErgebnis');
     const btn = document.getElementById('vdeMgImportBtn');
@@ -1636,7 +1657,7 @@
     if (!file) return;
     if (file.size > 3 * 1024 * 1024) { if (out) out.textContent = 'Datei zu groß (max. 3 MB).'; return; }
     try {
-      _vdeMg.csv = await _mgLeseText(file);
+      _vdeMg.csv = await _mgLeseDatei(file);
       _vdeMg.dateiname = file.name;
       await _mgImport(true);
     } catch (e) {

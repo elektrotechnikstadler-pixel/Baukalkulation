@@ -1462,7 +1462,7 @@ class Module extends AbstractModule
             \jsonOut(['error' => 'Keine Messwert-Spalten erkannt (z.B. Riso, Zs/Z(L-PE), Zi/Z(L-N), RE/RPE, IΔ, tA, Status). '
                 . 'Erkannte Spalten: ' . (implode(', ', $parsed['spalten']) ?: 'keine')], 400);
         }
-        if (!array_intersect(['stromkreis', 'rcd', 'bkid'], $parsed['spalten'])) {
+        if (!array_intersect(['stromkreis', 'rcd', 'bkid', 'serien', 'objektid'], $parsed['spalten'])) {
             \jsonOut(['error' => 'Keine Spalte für Stromkreis/RCD gefunden – Zuordnung nicht möglich.'], 400);
         }
 
@@ -1508,6 +1508,11 @@ class Module extends AbstractModule
 
             // BK-ID: „123“ bzw. „BK-123“ (Stromkreis) oder „BK-R12“ (RCD, ETC-Prüfobjekt-ID)
             $bkidRoh = strtoupper(trim($z['bkid'] ?? ''));
+            foreach (['serien', 'objektid'] as $sp) {
+                if (preg_match('/^(BK-?)?R?\d+$/', $bkidRoh)) break;
+                $w = strtoupper(trim($z[$sp] ?? ''));
+                if (preg_match('/^BK-?R?\d+$/', $w)) $bkidRoh = $w;
+            }
             $bkid = preg_match('/^(?:BK-?)?(\d+)$/', $bkidRoh, $m) ? (int)$m[1] : 0;
             $bkRcd = preg_match('/^BK-?R(\d+)$/', $bkidRoh, $m) ? (int)$m[1] : 0;
             if ($bkid > 0 && isset($sicherungById[$bkid])) {
@@ -1540,6 +1545,11 @@ class Module extends AbstractModule
                     }
                     if (count($treffer) === 1) $ziel = ['s', $treffer[0]];
                     else $grund = $treffer ? 'Stromkreis mehrdeutig' : 'Stromkreis nicht gefunden';
+                    if (!$treffer) {
+                        // ETC-Struktur: das RCD ist selbst ein Prüfobjekt (Bezeichnung = RCD-Name)
+                        $rTreffer = array_values(array_filter($kand[0]['rcds'], fn($r) => $r['bez'] === $skBez));
+                        if (count($rTreffer) === 1) { $ziel = ['r', $rTreffer[0]]; $grund = ''; }
+                    }
                 } elseif ($rcdBez !== '') {
                     $treffer = array_values(array_filter($kand[0]['rcds'], fn($r) => $r['bez'] === $rcdBez));
                     if (count($treffer) === 1) $ziel = ['r', $treffer[0]];

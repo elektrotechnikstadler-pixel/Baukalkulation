@@ -37,6 +37,18 @@
 
 ---
 
+## v3.0.40 – VDE 0100: Gossen ETC mit lesbaren Prüfobjekt-Namen, Excel-Import (in Vorbereitung)
+
+### Behoben
+- **Stromkreise hießen in ETC „BK-…“:** ETC zeigt die Prüfobjekt-ID als Namen. Sie ist jetzt die Stromkreis- bzw.
+  RCD-Bezeichnung (bei Gleichnamigen mit Verteiler davor, notfalls „(2)“). Die Kennung `BK-…` steht in der Seriennummer.
+- **Rückimport:** Zuordnung über die Seriennummer `BK-…`, ohne Kennung über Ebene/Raum/Prüfobjekt-Bezeichnung (auch
+  RCD-Prüfobjekte). Exporte aus v3.0.38/39 (`BK-…` in der Prüfobjekt-ID) funktionieren weiter; reine Zahlen aus
+  Fremddaten werden nicht als Kennung gewertet.
+
+### Neu
+- **Messwert-Import aus Excel (.xlsx/.xls)** direkt, ohne Umweg über CSV (z. B. ETC-Export).
+
 ## v3.0.39 – VDE 0100 mit PostgreSQL
 
 ### Behoben

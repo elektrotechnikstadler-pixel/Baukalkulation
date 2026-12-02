@@ -178,18 +178,33 @@ final class Vde0100Test extends ApiTestCase
         $this->assertCount(4, $zeilen);
         [$rcd, $kueche, $herd] = array_slice($zeilen, 1);
         $this->assertSame(['P' . $a['p'], 'Testprotokoll', 'G' . $a['g'], 'Haus', 'V' . $a['v'], 'UV EG'], array_slice($rcd, 2, 6));
-        $this->assertSame(['FI1', 'BK-R' . $a['rcd'], 'FI1', 'RCD'], array_slice($rcd, 9, 4));
-        $this->assertSame(['BK-' . $a['sRcd'], 'Küche', 'Stromkreis 16'], array_slice($kueche, 10, 3));
-        $this->assertSame(['ohne RCD', 'BK-' . $a['sDirekt'], 'Herd'], array_slice($herd, 9, 3));
+        // ETC zeigt die Prüfobjekt-ID als Namen → lesbare Bezeichnung, BK-Kennung in der Seriennummer
+        $this->assertSame(['FI1', 'FI1', 'FI1', 'RCD', '', 'BK-R' . $a['rcd']], array_slice($rcd, 9, 6));
+        $this->assertSame(['Küche', 'Küche', 'Stromkreis 16', '', 'BK-' . $a['sRcd']], array_slice($kueche, 10, 5));
+        $this->assertSame(['ohne RCD', 'Herd', 'Herd'], array_slice($herd, 9, 3));
+        $this->assertSame('BK-' . $a['sDirekt'], $herd[14]);
 
-        // Rückimport: Messwerte allein über die Prüfobjekt-ID
-        $csv = "Prüfobjekt ID;Prüfobjekt Bezeichnung;Zs (Ω);IΔ (mA)\r\n"
-            . 'BK-' . $a['sDirekt'] . ";egal;0,77;\r\n"
-            . 'BK-R' . $a['rcd'] . ";egal;;19\r\n";
+        // Rückimport über die Seriennummer; numerische Fremd-IDs werden nicht als BK-ID gewertet
+        $csv = "Prüfobjekt ID;Prüfobjekt Seriennummer;Zs (Ω);IΔ (mA)\r\n"
+            . '9;BK-' . $a['sDirekt'] . ";0,77;\r\n"
+            . 'FI1;BK-R' . $a['rcd'] . ";;19\r\n";
         $erg = $this->assertOk($this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => $csv]));
         $this->assertSame(2, $erg['zugeordnet']);
         $v = $this->verteilerAus($a['p']);
         $this->assertSame(0.77, $v['sicherungenDirekt'][0]['messung_zs']);
         $this->assertEquals(19, $v['rcd'][0]['messung_rcd_id']);
+
+        // Ohne Seriennummer: Zuordnung über Ebene/Raum/Prüfobjekt-Bezeichnung – auch das RCD selbst;
+        // alte Dateien (v3.0.38/39) mit „BK-…“ in der Prüfobjekt-ID funktionieren weiter
+        $csv = "Ebene Bezeichnung;Raum Bezeichnung;Prüfobjekt ID;Prüfobjekt Bezeichnung;Zs (Ω);IΔ (mA)\r\n"
+            . "UV EG;FI1;Küche;Küche;0,33;\r\n"
+            . "UV EG;FI1;FI1;FI1;;25\r\n"
+            . 'UV EG;ohne RCD;BK-' . $a['sDirekt'] . ";anders;0,55;\r\n";
+        $erg = $this->assertOk($this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => $csv]));
+        $this->assertSame(3, $erg['zugeordnet'], json_encode($erg['nichtZugeordnet'] ?? []));
+        $v = $this->verteilerAus($a['p']);
+        $this->assertSame(0.33, $v['rcd'][0]['sicherungen'][0]['messung_zs']);
+        $this->assertEquals(25, $v['rcd'][0]['messung_rcd_id']);
+        $this->assertSame(0.55, $v['sicherungenDirekt'][0]['messung_zs']);
     }
 }

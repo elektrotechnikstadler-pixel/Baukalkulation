@@ -549,12 +549,13 @@
         <li>Format <em>„Gossen Metrawatt ETC“</em> erzeugt genau die 18 Spalten des ETC-Strukturimports
           (Kunde ID/Bezeichnung, Liegenschaft, Gebäude, Ebene, Raum, Prüfobjekt ID/Bezeichnung/Typ/Hersteller/Seriennummer/
           Kostenstelle/Abteilung/Bemerkung). Zuordnung: Kunde = Auftraggeber, Liegenschaft = Protokoll, Ebene = Verteiler,
-          Raum = RCD (Direktabgänge: „ohne RCD“), Prüfobjekt = RCD bzw. Stromkreis mit ID „BK-R…“ / „BK-…“,
-          Kostenstelle = Projektnummer, Querschnitt steht in der Bemerkung. In ETC beim Import
+          Raum = RCD (Direktabgänge: „ohne RCD“), Prüfobjekt = RCD bzw. Stromkreis. Die Prüfobjekt-ID ist die
+          Bezeichnung (z.&nbsp;B. „F1“; bei Gleichnamigen mit Verteiler davor, z.&nbsp;B. „UV1 F1“), die Seriennummer enthält die
+          Kennung „BK-…“ für den Rückimport. Kostenstelle = Projektnummer, Querschnitt steht in der Bemerkung. In ETC beim Import
           „Datei enthält Spaltenüberschriften“ angehakt lassen.</li>
-        <li><em>Importieren</em> liest einen CSV-Export der Prüfsoftware (Excel-Dateien vorher „Speichern unter → CSV“).
+        <li><em>Importieren</em> liest einen CSV- oder Excel-Export (.xlsx, erstes Tabellenblatt) der Prüfsoftware.
           Zuordnung über Verteiler + Stromkreis (bei Gleichnamigen zusätzlich Gebäude bzw. RCD) oder über die Spalte
-          „BK-ID“ bzw. „Prüfobjekt ID“ (BK-…) aus dem Export. Übernommen werden Riso, Zs (Z L-PE), Zi (Z L-N), Re/RPE, IΔ und tA (beim RCD), Polarität
+          „BK-ID“ bzw. die Kennung „BK-…“ (ETC: Seriennummer) aus dem Export; bei ETC-Dateien ohne Kennung über Ebene, Raum und Prüfobjekt-Bezeichnung. Übernommen werden Riso, Zs (Z L-PE), Zi (Z L-N), Re/RPE, IΔ und tA (beim RCD), Polarität
           und Bewertung (i.O./n.i.O.). Zuerst erscheint eine Vorschau mit nicht zugeordneten Zeilen; erst „Messwerte
           übernehmen“ speichert. Leere Felder überschreiben nichts, „&gt;999“ wird als 999 übernommen.</li>
       </ul>

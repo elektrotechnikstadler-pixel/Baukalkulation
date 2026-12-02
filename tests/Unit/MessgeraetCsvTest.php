@@ -86,4 +86,20 @@ final class MessgeraetCsvTest extends TestCase
             $this->assertContains('Herd', array_column($p['zeilen'], 'stromkreis'), $format);
         }
     }
+
+    public function testEtcPruefobjektIdBeiGleichnamigenStromkreisenEindeutig(): void
+    {
+        $sk = static fn(int $id, string $bez): array => ['id' => $id, 'bezeichnung' => $bez];
+        $csv = MessgeraetCsv::exportEtc(['protokollId' => 1, 'titel' => 'T'], [[
+            'id' => 1, 'bezeichnung' => 'Haus', 'verteiler' => [
+                ['id' => 1, 'bezeichnung' => 'UV1', 'rcd' => [], 'sicherungenDirekt' => [$sk(1, 'F1'), $sk(2, 'F1'), $sk(3, 'Licht')]],
+                ['id' => 2, 'bezeichnung' => 'UV2', 'rcd' => [], 'sicherungenDirekt' => [$sk(4, 'F1')]],
+            ],
+        ]]);
+        $ids = array_map(
+            static fn(string $z): string => str_getcsv($z, ';', '"', '')[10],
+            array_slice(array_values(array_filter(explode("\r\n", $csv))), 1),
+        );
+        $this->assertSame(['UV1 F1', 'UV1 F1 (2)', 'Licht', 'UV2 F1'], $ids);
+    }
 }

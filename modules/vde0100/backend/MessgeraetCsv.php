@@ -54,7 +54,11 @@ final class MessgeraetCsv
      * Reihenfolge ist egal; der erste Treffer je Spalte gewinnt.
      */
     private const ALIASE = [
-        'bkid'       => ['bkid', 'baukalkulationid', 'pruefobjektid'],
+        'bkid'       => ['bkid', 'baukalkulationid'],
+        // ETC: BK-Kennung steht in der Seriennummer (ab v3.0.40) bzw. in der Prüfobjekt-ID (v3.0.38/39);
+        // aus diesen Spalten zählen nur Werte mit „BK-“-Präfix
+        'serien'     => ['pruefobjektseriennummer', 'seriennummer'],
+        'objektid'   => ['pruefobjektid'],
         'gebaeude'   => ['gebaeude', 'gebude', 'building', 'objekt', 'object', 'liegenschaft', 'anlage',
                          'gebaeudebezeichnung'],
         'verteiler'  => ['verteiler', 'unterverteiler', 'verteilung', 'verteilerbezeichnung', 'distributionboard',
@@ -96,8 +100,9 @@ final class MessgeraetCsv
     /**
      * Strukturdatei für Gossen Metrawatt ETC: Kunde → Liegenschaft (Protokoll) → Gebäude →
      * Ebene (Verteiler) → Raum (RCD bzw. „ohne RCD“) → Prüfobjekt (RCD / Stromkreis).
-     * Prüfobjekt-ID „BK-R<id>“ (RCD) bzw. „BK-<id>“ (Stromkreis) – damit ordnet der Import
-     * zurückgelieferte Messwerte eindeutig zu.
+     * ETC zeigt die Prüfobjekt-ID als Namen an – sie ist deshalb die lesbare Bezeichnung (bei
+     * Doppelungen im Protokoll mit Verteiler davor, notfalls „(2)“ …). Die eindeutige Zuordnung für den
+     * Rückimport steht als „BK-R<id>“ (RCD) bzw. „BK-<id>“ (Stromkreis) in der Spalte Seriennummer.
      *
      * @param array{protokollId: int, titel: string, projektnummer?: string, kundeId?: int|null, kunde?: string} $kopf
      * @param list<array<string, mixed>> $gebaeude Baum wie protokoll_get
@@ -109,6 +114,33 @@ final class MessgeraetCsv
         $kunde = trim((string)($kopf['kunde'] ?? '')) ?: trim((string)$kopf['titel']);
         $liegenschaft = trim(implode(' ', array_filter([(string)($kopf['projektnummer'] ?? ''), (string)$kopf['titel']])));
         $kostenstelle = (string)($kopf['projektnummer'] ?? '');
+
+        // Bezeichnungen, die im Protokoll mehrfach vorkommen, bekommen den Verteiler vorangestellt
+        $anzahl = [];
+        foreach ($gebaeude as $g) {
+            foreach ((array)($g['verteiler'] ?? []) as $v) {
+                foreach ((array)($v['rcd'] ?? []) as $r) {
+                    $anzahl[self::norm((string)($r['bezeichnung'] ?? ''))] = ($anzahl[self::norm((string)($r['bezeichnung'] ?? ''))] ?? 0) + 1;
+                    foreach ((array)($r['sicherungen'] ?? []) as $sk) {
+                        $anzahl[self::norm((string)($sk['bezeichnung'] ?? ''))] = ($anzahl[self::norm((string)($sk['bezeichnung'] ?? ''))] ?? 0) + 1;
+                    }
+                }
+                foreach ((array)($v['sicherungenDirekt'] ?? []) as $sk) {
+                    $anzahl[self::norm((string)($sk['bezeichnung'] ?? ''))] = ($anzahl[self::norm((string)($sk['bezeichnung'] ?? ''))] ?? 0) + 1;
+                }
+            }
+        }
+        $vergeben = [];
+        $objektId = static function (string $bez, string $verteiler, string $ersatz) use ($anzahl, &$vergeben): string {
+            $bez = trim($bez) !== '' ? trim($bez) : $ersatz;
+            $id = ($anzahl[self::norm($bez)] ?? 0) > 1 && trim($verteiler) !== '' ? trim($verteiler) . ' ' . $bez : $bez;
+            $basis = $id;
+            for ($n = 2; isset($vergeben[self::norm($id)]); $n++) {
+                $id = $basis . ' (' . $n . ')';
+            }
+            $vergeben[self::norm($id)] = true;
+            return $id;
+        };
 
         $zeilen = [self::ETC_KOPF];
         foreach ($gebaeude as $g) {
@@ -124,17 +156,18 @@ final class MessgeraetCsv
                         self::zahl($r['nennfehlerstrom'] ?? null) !== '' ? self::zahl($r['nennfehlerstrom']) . ' mA' : '',
                         trim((string)($r['typ'] ?? '')) !== '' ? 'Typ ' . trim((string)$r['typ']) : '',
                     ]);
-                    $zeilen[] = [...$basis, ...$raum, 'BK-R' . $rid, (string)($r['bezeichnung'] ?? ''), 'RCD', '', '',
+                    $zeilen[] = [...$basis, ...$raum, $objektId((string)($r['bezeichnung'] ?? ''), $ebene[1], 'RCD ' . $rid),
+                        (string)($r['bezeichnung'] ?? ''), 'RCD', '', 'BK-R' . $rid,
                         $kostenstelle, '', trim(implode(', ', $daten) . ' ' . (string)($r['bemerkung'] ?? ''))];
                     foreach ((array)($r['sicherungen'] ?? []) as $sk) {
-                        $zeilen[] = [...$basis, ...$raum, ...self::etcStromkreis($sk, $kostenstelle)];
+                        $zeilen[] = [...$basis, ...$raum, ...self::etcStromkreis($sk, $kostenstelle, $objektId, $ebene[1])];
                     }
                 }
                 $direkt = (array)($v['sicherungenDirekt'] ?? []);
                 if ($direkt) {
                     $raum = ['V' . (int)($v['id'] ?? 0) . '-0', 'ohne RCD'];
                     foreach ($direkt as $sk) {
-                        $zeilen[] = [...$basis, ...$raum, ...self::etcStromkreis($sk, $kostenstelle)];
+                        $zeilen[] = [...$basis, ...$raum, ...self::etcStromkreis($sk, $kostenstelle, $objektId, $ebene[1])];
                     }
                 }
             }
@@ -148,15 +181,17 @@ final class MessgeraetCsv
     }
 
     /** @return list<string> Spalten 11–18 für einen Stromkreis */
-    private static function etcStromkreis(array $s, string $kostenstelle): array
+    private static function etcStromkreis(array $s, string $kostenstelle, callable $objektId, string $verteiler): array
     {
+        $sid = (int)($s['id'] ?? 0);
         $typ = trim(implode(' ', array_filter([(string)($s['typ'] ?? ''), self::zahl($s['nennstrom'] ?? null)])));
         $bem = array_filter([
             trim((string)($s['leiterquerschnitt'] ?? '')) !== '' ? 'Querschnitt ' . trim((string)$s['leiterquerschnitt']) . ' mm²' : '',
             trim((string)($s['bemerkung'] ?? '')),
         ]);
-        return ['BK-' . (int)($s['id'] ?? 0), (string)($s['bezeichnung'] ?? ''), $typ !== '' ? 'Stromkreis ' . $typ : 'Stromkreis',
-            '', '', $kostenstelle, '', implode(', ', $bem)];
+        return [$objektId((string)($s['bezeichnung'] ?? ''), $verteiler, 'Stromkreis ' . $sid),
+            (string)($s['bezeichnung'] ?? ''), $typ !== '' ? 'Stromkreis ' . $typ : 'Stromkreis',
+            '', 'BK-' . $sid, $kostenstelle, '', implode(', ', $bem)];
     }
 
     /**
