@@ -77,10 +77,11 @@ final class KundenTest extends ApiTestCase
             ['id' => 1, 'name' => 'Neubau', 'kundeId' => $sichtbar],
             ['id' => 2, 'name' => 'Geheim', 'kundeId' => $fremd],
         ]);
-        $this->createActiveUser('monteur', 'Monteur-Pass-1');
+        $passwort = 'Monteur-Pass-1';
+        $this->createActiveUser('monteur', $passwort);
         $this->assertOk($this->api->post('set_visibility', ['username' => 'monteur', 'visibleBaustellen' => [1]]));
         $monteur = $this->server->client();
-        $this->assertOk($monteur->post('login', ['username' => 'monteur', 'password' => 'Monteur-Pass-1']));
+        $this->assertOk($monteur->post('login', ['username' => 'monteur', 'password' => $passwort]));
 
         $this->assertStatus(403, $monteur->get('load_kunden'));
         $kunden = $this->assertOk($monteur->get('load_kunden_namen'))['kunden'];
