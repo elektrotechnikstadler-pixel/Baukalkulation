@@ -1422,7 +1422,7 @@ class Module extends AbstractModule
         if ($p === false) \jsonOut(['error' => 'Protokoll nicht gefunden.'], 404);
         $titel = (string)$p['titel'];
 
-        // Gossen Metrawatt ETC: feste 18-Spalten-Strukturdatei (Kunde … Prüfobjekt)
+        // Gossen Metrawatt ETC: feste 19-Spalten-Strukturdatei „ortsfeste Anlagen“ (Kunde … Stromkreis)
         $csv = $format === 'gossen'
             ? MessgeraetCsv::exportEtc([
                 'protokollId'   => $id,

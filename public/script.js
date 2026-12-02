@@ -13104,7 +13104,7 @@ function applyModuleSettings() {
   const _btnVde = document.getElementById('btnVde0100');
   if (_btnVde) _btnVde.style.display = _showVde ? '' : 'none';
   if (_showVde) {
-    loadOptionalModule('modules/vde0100/vde0100.js?v=97', 'modules/vde0100/vde0100.css?v=97', '⚡ VDE 0100', 'btnVde0100', 'showVde0100', 'vde0100View');
+    loadOptionalModule('modules/vde0100/vde0100.js?v=98', 'modules/vde0100/vde0100.css?v=98', '⚡ VDE 0100', 'btnVde0100', 'showVde0100', 'vde0100View');
   }
 }
 
@@ -23312,8 +23312,8 @@ function showVde0100() {
     window.vde0100Modul.showVde0100View();
     return;
   }
-  const src = 'modules/vde0100/vde0100.js?v=97';
-  const css = 'modules/vde0100/vde0100.css?v=97';
+  const src = 'modules/vde0100/vde0100.js?v=98';
+  const css = 'modules/vde0100/vde0100.css?v=98';
   if (!document.querySelector('link[href*="modules/vde0100/vde0100.css"]')) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';

@@ -160,7 +160,7 @@ final class Vde0100Test extends ApiTestCase
         $this->vdeFehler(404, $this->api->module('vde0100', 'messgeraet_import', ['protokollId' => 999999, 'csv' => $csv]));
     }
 
-    public function testGossenEtcStrukturexportMit18SpaltenUndRueckimportUeberPruefobjektId(): void
+    public function testGossenEtcStrukturOrtsfesteAnlagenUndRueckimport(): void
     {
         $a = $this->anlage();
 
@@ -169,22 +169,35 @@ final class Vde0100Test extends ApiTestCase
             static fn(string $z): array => str_getcsv($z, ';', '"', ''),
             array_values(array_filter(explode("\r\n", ltrim($exp['csv'], "\u{FEFF}")))),
         );
-        $this->assertSame('Kunde ID', $zeilen[0][0]);
-        $this->assertSame('Prüfobjekt Bemerkung', $zeilen[0][17]);
+        $this->assertSame(['Kunde ID', 'Kunde Bezeichnung', 'Gebäude ID'], array_slice($zeilen[0], 0, 3));
+        $this->assertSame(['RCD ID', 'Stromkreis ID', 'Stromkreis Nennstrom'], [$zeilen[0][6], $zeilen[0][12], $zeilen[0][18]]);
         foreach ($zeilen as $z) {
-            $this->assertCount(18, $z);
+            $this->assertCount(19, $z);
         }
-        // RCD, Stromkreis am RCD, Direktabgang
-        $this->assertCount(4, $zeilen);
-        [$rcd, $kueche, $herd] = array_slice($zeilen, 1);
-        $this->assertSame(['P' . $a['p'], 'Testprotokoll', 'G' . $a['g'], 'Haus', 'V' . $a['v'], 'UV EG'], array_slice($rcd, 2, 6));
-        // ETC zeigt die Prüfobjekt-ID als Namen → lesbare Bezeichnung, BK-Kennung in der Seriennummer
-        $this->assertSame(['FI1', 'FI1', 'FI1', 'RCD', '', 'BK-R' . $a['rcd']], array_slice($rcd, 9, 6));
-        $this->assertSame(['Küche', 'Küche', 'Stromkreis 16', '', 'BK-' . $a['sRcd']], array_slice($kueche, 10, 5));
-        $this->assertSame(['ohne RCD', 'Herd', 'Herd'], array_slice($herd, 9, 3));
-        $this->assertSame('BK-' . $a['sDirekt'], $herd[14]);
+        // eine Zeile je Stromkreis; IDs sind lesbare Bezeichnungen (ETC zeigt die ID als Namen)
+        $this->assertCount(3, $zeilen);
+        [$kueche, $herd] = array_slice($zeilen, 1);
+        $this->assertSame(
+            ['Testprotokoll', 'Testprotokoll', 'Haus', 'Haus', 'UV EG', 'UV EG', 'FI1', 'FI1', '', '', '30', '',
+                'Küche', 'Küche', '', '', '', '', '16'],
+            $kueche,
+        );
+        $this->assertSame(['', '', '', '', '', '', 'Herd', 'Herd'], array_slice($herd, 6, 8));
+        $this->assertStringNotContainsString('BK-', $exp['csv']);
 
-        // Rückimport über die Seriennummer; numerische Fremd-IDs werden nicht als BK-ID gewertet
+        // Rückimport im ETC-Spaltenformat über die Bezeichnungen, RCD-Zeile ohne Stromkreis = FI-Messung
+        $csv = implode(';', \App\Modules\Vde0100\MessgeraetCsv::ETC_KOPF) . ";Zs (Ω);IΔ (mA)\r\n"
+            . "Kunde;Kunde;Haus;Haus;UV EG;UV EG;FI1;FI1;;A;30;40;Küche;Küche;;;2,5;B;16;0,41;\r\n"
+            . "Kunde;Kunde;Haus;Haus;UV EG;UV EG;FI1;FI1;;A;30;40;;;;;;;;;23\r\n"
+            . "Kunde;Kunde;Haus;Haus;UV EG;UV EG;;;;;;;Herd;Herd;;;;;;0,62;\r\n";
+        $erg = $this->assertOk($this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => $csv]));
+        $this->assertSame(3, $erg['zugeordnet'], json_encode($erg['nichtZugeordnet'] ?? []));
+        $v = $this->verteilerAus($a['p']);
+        $this->assertSame(0.41, $v['rcd'][0]['sicherungen'][0]['messung_zs']);
+        $this->assertEquals(23, $v['rcd'][0]['messung_rcd_id']);
+        $this->assertSame(0.62, $v['sicherungenDirekt'][0]['messung_zs']);
+
+        // Dateien aus v3.0.38/39 (Prüfobjekt-Struktur): Seriennummer/Prüfobjekt-ID „BK-…“; numerische Fremd-IDs werden nicht als BK-ID gewertet
         $csv = "Prüfobjekt ID;Prüfobjekt Seriennummer;Zs (Ω);IΔ (mA)\r\n"
             . '9;BK-' . $a['sDirekt'] . ";0,77;\r\n"
             . 'FI1;BK-R' . $a['rcd'] . ";;19\r\n";

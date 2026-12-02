@@ -55,7 +55,7 @@ final class MessgeraetCsv
      */
     private const ALIASE = [
         'bkid'       => ['bkid', 'baukalkulationid'],
-        // ETC: BK-Kennung steht in der Seriennummer (ab v3.0.40) bzw. in der Prüfobjekt-ID (v3.0.38/39);
+        // ETC-Exporte aus v3.0.38/39 (Prüfobjekt-Struktur): BK-Kennung in der Prüfobjekt-ID;
         // aus diesen Spalten zählen nur Werte mit „BK-“-Präfix
         'serien'     => ['pruefobjektseriennummer', 'seriennummer'],
         'objektid'   => ['pruefobjektid'],
@@ -64,7 +64,7 @@ final class MessgeraetCsv
         'verteiler'  => ['verteiler', 'unterverteiler', 'verteilung', 'verteilerbezeichnung', 'distributionboard',
                          'board', 'db', 'uv', 'schaltschrank', 'ebenebezeichnung'],
         'rcd'        => ['rcd', 'fi', 'firc', 'firccb', 'fircd', 'rcdgruppe', 'figruppe', 'fischalter', 'rccb',
-                         'raumbezeichnung'],
+                         'rcdbezeichnung', 'raumbezeichnung'],
         'stromkreis' => ['stromkreis', 'stromkreisbezeichnung', 'stromkreisnr', 'abgang', 'circuit', 'circuitname',
                          'sicherung', 'bezeichnung', 'name', 'messstelle', 'betriebsmittel', 'pruefobjektbezeichnung'],
         'typ'        => ['typ', 'schutzorgan', 'sicherungstyp', 'protectiontype', 'type', 'charakteristik'],
@@ -87,88 +87,70 @@ final class MessgeraetCsv
         'riso' => 'messung_iso', 'zs' => 'messung_zs', 'zi' => 'messung_zi', 're' => 'messung_re',
     ];
 
-    /** Feste Spaltenfolge der Strukturdatei für Gossen Metrawatt ETC (Import „Struktur“, 18 Spalten). */
+    /** Feste Spaltenfolge der ETC-Strukturdatei „ortsfeste Anlagen“ (19 Spalten, ab v3.0.40). */
     public const ETC_KOPF = [
-        'Kunde ID', 'Kunde Bezeichnung', 'Liegenschaft ID', 'Liegenschaft Bezeichnung',
-        'Gebäude ID', 'Gebäude Bezeichnung', 'Ebene ID', 'Ebene Bezeichnung', 'Raum ID', 'Raum Bezeichnung',
-        'Prüfobjekt ID', 'Prüfobjekt Bezeichnung', 'Prüfobjekt Typ', 'Prüfobjekt Hersteller',
-        'Prüfobjekt Seriennummer', 'Prüfobjekt Kostenstelle', 'Prüfobjekt Abteilung', 'Prüfobjekt Bemerkung',
+        'Kunde ID', 'Kunde Bezeichnung', 'Gebäude ID', 'Gebäude Bezeichnung', 'Verteiler ID', 'Verteiler Bezeichnung',
+        'RCD ID', 'RCD Bezeichnung', 'RCD Charakteristik', 'RCD Type', 'RCD Nennfehlerstrom', 'RCD Nennstrom',
+        'Stromkreis ID', 'Stromkreis Bezeichnung', 'Stromkreis Leitungstyp', 'Stromkreis Leitungslänge',
+        'Stromkreis Querschnitt', 'Stromkreis Charakteristik', 'Stromkreis Nennstrom',
     ];
 
     // ── Export ────────────────────────────────────────────────
 
     /**
-     * Strukturdatei für Gossen Metrawatt ETC: Kunde → Liegenschaft (Protokoll) → Gebäude →
-     * Ebene (Verteiler) → Raum (RCD bzw. „ohne RCD“) → Prüfobjekt (RCD / Stromkreis).
-     * ETC zeigt die Prüfobjekt-ID als Namen an – sie ist deshalb die lesbare Bezeichnung (bei
-     * Doppelungen im Protokoll mit Verteiler davor, notfalls „(2)“ …). Die eindeutige Zuordnung für den
-     * Rückimport steht als „BK-R<id>“ (RCD) bzw. „BK-<id>“ (Stromkreis) in der Spalte Seriennummer.
+     * Strukturdatei für Gossen Metrawatt ETC, ortsfeste Anlagen:
+     * Kunde → Gebäude → Verteiler → RCD → Stromkreis, eine Zeile je Stromkreis (RCD ohne Stromkreise bzw.
+     * leere Verteiler/Gebäude als eigene Zeile, Direktabgänge mit leeren RCD-Spalten).
+     * ETC zeigt die IDs als Namen an – sie sind deshalb die lesbaren Bezeichnungen (innerhalb der
+     * übergeordneten Ebene eindeutig, notfalls mit „(2)“). Der Rückimport ordnet über die Bezeichnungen zu.
      *
      * @param array{protokollId: int, titel: string, projektnummer?: string, kundeId?: int|null, kunde?: string} $kopf
      * @param list<array<string, mixed>> $gebaeude Baum wie protokoll_get
      */
     public static function exportEtc(array $kopf, array $gebaeude): string
     {
-        $pid = (int)$kopf['protokollId'];
-        $kundeId = !empty($kopf['kundeId']) ? 'K' . (int)$kopf['kundeId'] : 'P' . $pid;
-        $kunde = trim((string)($kopf['kunde'] ?? '')) ?: trim((string)$kopf['titel']);
-        $liegenschaft = trim(implode(' ', array_filter([(string)($kopf['projektnummer'] ?? ''), (string)$kopf['titel']])));
-        $kostenstelle = (string)($kopf['projektnummer'] ?? '');
-
-        // Bezeichnungen, die im Protokoll mehrfach vorkommen, bekommen den Verteiler vorangestellt
-        $anzahl = [];
-        foreach ($gebaeude as $g) {
-            foreach ((array)($g['verteiler'] ?? []) as $v) {
-                foreach ((array)($v['rcd'] ?? []) as $r) {
-                    $anzahl[self::norm((string)($r['bezeichnung'] ?? ''))] = ($anzahl[self::norm((string)($r['bezeichnung'] ?? ''))] ?? 0) + 1;
-                    foreach ((array)($r['sicherungen'] ?? []) as $sk) {
-                        $anzahl[self::norm((string)($sk['bezeichnung'] ?? ''))] = ($anzahl[self::norm((string)($sk['bezeichnung'] ?? ''))] ?? 0) + 1;
-                    }
-                }
-                foreach ((array)($v['sicherungenDirekt'] ?? []) as $sk) {
-                    $anzahl[self::norm((string)($sk['bezeichnung'] ?? ''))] = ($anzahl[self::norm((string)($sk['bezeichnung'] ?? ''))] ?? 0) + 1;
-                }
-            }
-        }
-        $vergeben = [];
-        $objektId = static function (string $bez, string $verteiler, string $ersatz) use ($anzahl, &$vergeben): string {
-            $bez = trim($bez) !== '' ? trim($bez) : $ersatz;
-            $id = ($anzahl[self::norm($bez)] ?? 0) > 1 && trim($verteiler) !== '' ? trim($verteiler) . ' ' . $bez : $bez;
-            $basis = $id;
-            for ($n = 2; isset($vergeben[self::norm($id)]); $n++) {
-                $id = $basis . ' (' . $n . ')';
-            }
-            $vergeben[self::norm($id)] = true;
-            return $id;
-        };
+        $projektnr = trim((string)($kopf['projektnummer'] ?? ''));
+        $kunde = trim((string)($kopf['kunde'] ?? ''))
+            ?: trim(implode(' ', array_filter([$projektnr, trim((string)$kopf['titel'])])))
+            ?: 'Protokoll ' . (int)$kopf['protokollId'];
+        $kundeSp = [$kunde, $kunde];
 
         $zeilen = [self::ETC_KOPF];
+        $gebIds = [];
         foreach ($gebaeude as $g) {
-            $geb = ['G' . (int)($g['id'] ?? 0), (string)($g['bezeichnung'] ?? '')];
-            foreach ((array)($g['verteiler'] ?? []) as $v) {
-                $ebene = ['V' . (int)($v['id'] ?? 0), (string)($v['bezeichnung'] ?? '')];
-                $basis = [$kundeId, $kunde, 'P' . $pid, $liegenschaft, ...$geb, ...$ebene];
+            $gBez = trim((string)($g['bezeichnung'] ?? ''));
+            $gebSp = [self::eindeutig($gebIds, trim($projektnr . ' ' . ($gBez !== '' ? $gBez : 'Gebäude ' . (int)($g['id'] ?? 0)))), $gBez];
+            $verteiler = (array)($g['verteiler'] ?? []);
+            if ($verteiler === []) {
+                $zeilen[] = self::etcZeile([...$kundeSp, ...$gebSp]);
+            }
+            $vIds = [];
+            foreach ($verteiler as $v) {
+                $vBez = trim((string)($v['bezeichnung'] ?? ''));
+                $basis = [...$kundeSp, ...$gebSp,
+                    self::eindeutig($vIds, $vBez !== '' ? $vBez : 'Verteiler ' . (int)($v['id'] ?? 0)), $vBez];
+                $rIds = [];
+                $skIds = [];
+                $leer = true;
                 foreach ((array)($v['rcd'] ?? []) as $r) {
-                    $rid = (int)($r['id'] ?? 0);
-                    $raum = ['R' . $rid, (string)($r['bezeichnung'] ?? '')];
-                    $daten = array_filter([
-                        self::zahl($r['nennstrom'] ?? null) !== '' ? self::zahl($r['nennstrom']) . ' A' : '',
-                        self::zahl($r['nennfehlerstrom'] ?? null) !== '' ? self::zahl($r['nennfehlerstrom']) . ' mA' : '',
-                        trim((string)($r['typ'] ?? '')) !== '' ? 'Typ ' . trim((string)$r['typ']) : '',
-                    ]);
-                    $zeilen[] = [...$basis, ...$raum, $objektId((string)($r['bezeichnung'] ?? ''), $ebene[1], 'RCD ' . $rid),
-                        (string)($r['bezeichnung'] ?? ''), 'RCD', '', 'BK-R' . $rid,
-                        $kostenstelle, '', trim(implode(', ', $daten) . ' ' . (string)($r['bemerkung'] ?? ''))];
-                    foreach ((array)($r['sicherungen'] ?? []) as $sk) {
-                        $zeilen[] = [...$basis, ...$raum, ...self::etcStromkreis($sk, $kostenstelle, $objektId, $ebene[1])];
+                    $rBez = trim((string)($r['bezeichnung'] ?? ''));
+                    $rcdSp = [self::eindeutig($rIds, $rBez !== '' ? $rBez : 'RCD ' . (int)($r['id'] ?? 0)), $rBez, '',
+                        trim((string)($r['typ'] ?? '')), self::zahl($r['nennfehlerstrom'] ?? null), self::zahl($r['nennstrom'] ?? null)];
+                    $sk = (array)($r['sicherungen'] ?? []);
+                    if ($sk === []) {
+                        $zeilen[] = self::etcZeile([...$basis, ...$rcdSp]);
                     }
+                    foreach ($sk as $s) {
+                        $zeilen[] = self::etcZeile([...$basis, ...$rcdSp, ...self::etcStromkreis($s, $skIds)]);
+                    }
+                    $leer = false;
                 }
-                $direkt = (array)($v['sicherungenDirekt'] ?? []);
-                if ($direkt) {
-                    $raum = ['V' . (int)($v['id'] ?? 0) . '-0', 'ohne RCD'];
-                    foreach ($direkt as $sk) {
-                        $zeilen[] = [...$basis, ...$raum, ...self::etcStromkreis($sk, $kostenstelle, $objektId, $ebene[1])];
-                    }
+                foreach ((array)($v['sicherungenDirekt'] ?? []) as $s) {
+                    $zeilen[] = self::etcZeile([...$basis, '', '', '', '', '', '', ...self::etcStromkreis($s, $skIds)]);
+                    $leer = false;
+                }
+                if ($leer) {
+                    $zeilen[] = self::etcZeile($basis);
                 }
             }
         }
@@ -180,18 +162,32 @@ final class MessgeraetCsv
         return $out;
     }
 
-    /** @return list<string> Spalten 11–18 für einen Stromkreis */
-    private static function etcStromkreis(array $s, string $kostenstelle, callable $objektId, string $verteiler): array
+    /**
+     * @param array<string, true> $ids bereits vergebene IDs (Schreibweise egal) der Ebene
+     * @return list<string> Stromkreis-Spalten 13–19
+     */
+    private static function etcStromkreis(array $s, array &$ids): array
     {
-        $sid = (int)($s['id'] ?? 0);
-        $typ = trim(implode(' ', array_filter([(string)($s['typ'] ?? ''), self::zahl($s['nennstrom'] ?? null)])));
-        $bem = array_filter([
-            trim((string)($s['leiterquerschnitt'] ?? '')) !== '' ? 'Querschnitt ' . trim((string)$s['leiterquerschnitt']) . ' mm²' : '',
-            trim((string)($s['bemerkung'] ?? '')),
-        ]);
-        return [$objektId((string)($s['bezeichnung'] ?? ''), $verteiler, 'Stromkreis ' . $sid),
-            (string)($s['bezeichnung'] ?? ''), $typ !== '' ? 'Stromkreis ' . $typ : 'Stromkreis',
-            '', 'BK-' . $sid, $kostenstelle, '', implode(', ', $bem)];
+        $bez = trim((string)($s['bezeichnung'] ?? ''));
+        return [self::eindeutig($ids, $bez !== '' ? $bez : 'Stromkreis ' . (int)($s['id'] ?? 0)), $bez, '', '',
+            str_replace('.', ',', trim((string)($s['leiterquerschnitt'] ?? ''))), '', self::zahl($s['nennstrom'] ?? null)];
+    }
+
+    /** @param list<string> $werte @return list<string> auf ETC_KOPF-Breite aufgefüllt */
+    private static function etcZeile(array $werte): array
+    {
+        return array_pad($werte, count(self::ETC_KOPF), '');
+    }
+
+    /** @param array<string, true> $vergeben */
+    private static function eindeutig(array &$vergeben, string $id): string
+    {
+        $basis = $id;
+        for ($n = 2; isset($vergeben[self::norm($id)]); $n++) {
+            $id = $basis . ' (' . $n . ')';
+        }
+        $vergeben[self::norm($id)] = true;
+        return $id;
     }
 
     /**

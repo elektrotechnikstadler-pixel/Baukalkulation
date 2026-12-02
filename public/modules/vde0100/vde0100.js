@@ -1574,14 +1574,14 @@
           <p style="font-size:.78rem;color:#666;margin:0 0 8px;">
             Gebäude, Verteiler, RCDs und Stromkreise als CSV (Excel-kompatibel). In Metrel ES Manager
             (Excel-Konverter) bzw. Gossen Metrawatt ETC / IZYTRONIQ als Struktur importieren und ins Prüfgerät übertragen.
-            <br><b>Gossen ETC:</b> feste 18-Spalten-Struktur (Kunde, Liegenschaft = Protokoll, Gebäude, Ebene = Verteiler,
-            Raum = RCD, Prüfobjekt-ID = Stromkreis-/RCD-Bezeichnung, Seriennummer = BK-Kennung) – in ETC mit „Datei enthält Spaltenüberschriften“ importieren.
+            <br><b>Gossen ETC:</b> Struktur „ortsfeste Anlagen“ (19 Spalten: Kunde, Gebäude, Verteiler, RCD, Stromkreis;
+            IDs = Bezeichnungen) – in ETC mit „Datei enthält Spaltenüberschriften“ importieren.
           </p>
           <div style="display:flex;gap:8px;align-items:center;margin-bottom:16px;">
             <select id="vdeMgFormat" style="flex:1;padding:6px;">
               <option value="standard">Standard (Baukalkulation)</option>
               <option value="metrel">Metrel (ES Manager / Eurotest)</option>
-              <option value="gossen">Gossen Metrawatt ETC (Struktur-Import, 18 Spalten)</option>
+              <option value="gossen">Gossen Metrawatt ETC (ortsfeste Anlagen, 19 Spalten)</option>
             </select>
             <button class="btn-vde-primary" onclick="window.vde0100Modul._mgExport()">Exportieren</button>
           </div>
@@ -1589,7 +1589,7 @@
           <div style="font-weight:600;font-size:.88rem;margin-bottom:4px;">⬆ Messwerte importieren (CSV)</div>
           <p style="font-size:.78rem;color:#666;margin:0 0 8px;">
             CSV- oder Excel-Export (.xlsx) der Prüfsoftware wählen. Zuordnung über Verteiler + Stromkreis
-            (bzw. RCD) oder die Spalte „BK-ID“ bzw. „Prüfobjekt ID“ (BK-…) aus dem Export. Übernommen werden Riso, Zs, Zi, Re/RPE, IΔ, tA,
+            (bzw. RCD) oder die Spalte „BK-ID“ aus dem Export. Übernommen werden Riso, Zs, Zi, Re/RPE, IΔ, tA,
             Polarität und Status; leere Werte überschreiben nichts.
           </p>
           <input type="file" id="vdeMgDatei" accept=".csv,.txt,.xlsx,.xls,text/csv,text/plain" onchange="window.vde0100Modul._mgDateiGewaehlt(this.files[0])">

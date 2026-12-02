@@ -87,19 +87,27 @@ final class MessgeraetCsvTest extends TestCase
         }
     }
 
-    public function testEtcPruefobjektIdBeiGleichnamigenStromkreisenEindeutig(): void
+    public function testEtcIdsJeEbeneEindeutigUndLeereEbenenAlsZeile(): void
     {
-        $sk = static fn(int $id, string $bez): array => ['id' => $id, 'bezeichnung' => $bez];
-        $csv = MessgeraetCsv::exportEtc(['protokollId' => 1, 'titel' => 'T'], [[
+        $sk = static fn(int $id, string $bez): array => ['id' => $id, 'bezeichnung' => $bez, 'leiterquerschnitt' => '1.5'];
+        $csv = MessgeraetCsv::exportEtc(['protokollId' => 1, 'titel' => 'T', 'projektnummer' => 'P-7', 'kunde' => 'Muster GmbH'], [[
             'id' => 1, 'bezeichnung' => 'Haus', 'verteiler' => [
-                ['id' => 1, 'bezeichnung' => 'UV1', 'rcd' => [], 'sicherungenDirekt' => [$sk(1, 'F1'), $sk(2, 'F1'), $sk(3, 'Licht')]],
+                ['id' => 1, 'bezeichnung' => 'UV1', 'rcd' => [['id' => 1, 'bezeichnung' => 'FI', 'sicherungen' => []]],
+                    'sicherungenDirekt' => [$sk(1, 'F1'), $sk(2, 'F1'), $sk(3, '')]],
                 ['id' => 2, 'bezeichnung' => 'UV2', 'rcd' => [], 'sicherungenDirekt' => [$sk(4, 'F1')]],
+                ['id' => 3, 'bezeichnung' => 'UV1', 'rcd' => [], 'sicherungenDirekt' => []],
             ],
         ]]);
-        $ids = array_map(
-            static fn(string $z): string => str_getcsv($z, ';', '"', '')[10],
+        $z = array_map(
+            static fn(string $l): array => str_getcsv($l, ';', '"', ''),
             array_slice(array_values(array_filter(explode("\r\n", $csv))), 1),
         );
-        $this->assertSame(['UV1 F1', 'UV1 F1 (2)', 'Licht', 'UV2 F1'], $ids);
+        $this->assertSame(['Muster GmbH', 'Muster GmbH', 'P-7 Haus', 'Haus'], array_slice($z[0], 0, 4));
+        $this->assertSame(['FI', ''], [$z[0][6], $z[0][12]]);
+        $this->assertSame(['F1', 'F1 (2)', 'Stromkreis 3', 'F1'], [$z[1][12], $z[2][12], $z[3][12], $z[4][12]]);
+        $this->assertSame('1,5', $z[1][16]);
+        // leerer, gleichnamiger Verteiler bleibt als eigene Zeile erhalten
+        $this->assertSame(['UV1 (2)', 'UV1', ''], [$z[5][4], $z[5][5], $z[5][12]]);
+        $this->assertCount(6, $z);
     }
 }
