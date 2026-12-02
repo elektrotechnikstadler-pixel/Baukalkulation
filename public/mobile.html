@@ -1911,6 +1911,18 @@ let appData = {
 let currentBaustelleId = null;
 let editingAbschlagId  = null;
 let kundenData         = [];
+// Kundenliste: voll mit canReadKunden, sonst nur Namen der Kunden sichtbarer Baustellen
+// (load_kunden_namen) – damit auch normale User nach Kunde gruppieren und suchen können.
+async function bkKundenLaden() {
+  const r = await fetch('api.php?action=load_kunden');
+  const j = await r.json().catch(() => ({}));
+  if (j.ok) return j.kunden || [];
+  if (r.status !== 403) throw new Error(j.error || ('HTTP ' + r.status));
+  const rn = await fetch('api.php?action=load_kunden_namen');
+  const jn = await rn.json().catch(() => ({}));
+  // _nurNamen: reduzierter Datensatz – nie zum Bearbeiten verwenden (würde Kontaktdaten leeren)
+  return jn.ok ? (jn.kunden || []).map(k => ({ ...k, _nurNamen: true })) : [];
+}
 let appDataRev         = null;   // Optimistic Locking: Revision, auf der appData basiert
 let appDataBaseline    = null;   // Letzter server-synchroner Stand (für Auto-Merge-Diff)
 let _mobileSaveConflictActive = false; // Konflikt-Dialog offen -> Saves pausieren
@@ -5087,7 +5099,7 @@ function _renderSeBsPickerList(q) {
   const kundeName = {};
   if (typeof kundenData !== 'undefined') {
     kundenData.forEach(k => {
-      kundeHay[String(k.id)] = [k.firma, k.vorname, k.nachname].filter(Boolean).join(' ').toLowerCase();
+      kundeHay[String(k.id)] = [k.firma, k.vorname, k.nachname, k.kundennummer].filter(Boolean).join(' ').toLowerCase();
       kundeName[String(k.id)] = String(k.firma || '').trim() || [k.vorname, k.nachname].filter(Boolean).join(' ').trim();
     });
   }
@@ -8806,11 +8818,9 @@ async function mDeleteDashboardItem(id) {
       const kzTag = currentKuerzel ? `<span class="kz-tag">${currentKuerzel}</span>` : '';
       ub.innerHTML = currentUser + kzTag;
     }
-    // Kundenstamm vorladen
+    // Kundenstamm vorladen (normale User: nur Namen → Gruppierung/Suche nach Kunde)
     try {
-      const kr = await fetch('api.php?action=load_kunden');
-      const kj = await kr.json();
-      if (kj.ok) kundenData = kj.kunden || [];
+      kundenData = await bkKundenLaden();
     } catch (e) { console.warn('Kunden vorladen fehlgeschlagen:', e); }
     await showList();
     loadSyncBarStatus();

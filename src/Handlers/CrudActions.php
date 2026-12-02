@@ -33,6 +33,32 @@ class CrudActions
         jsonOut(['ok' => true, 'kunden' => $kunden]);
     }
 
+    /**
+     * Nur Namen/Kundennummer der Kunden, denen eine für den User sichtbare Baustelle zugeordnet ist –
+     * ohne canReadKunden (keine Kontaktdaten). Damit gruppieren und durchsuchen auch normale User
+     * ihre Baustellen nach Kunde (Projektliste, Stundenerfassung).
+     */
+    public function loadKundenNamen(): void
+    {
+        Auth::requireAuth();
+        $vis = Auth::getEffectiveVisibility($this->db);
+        $sql = "SELECT DISTINCT k.id, k.firma, k.vorname, k.nachname, k.kundennummer
+                FROM kunden k JOIN baustellen b ON b.kundeId = k.id WHERE b.archiviert = 0";
+        $params = [];
+        if (is_array($vis)) {
+            if ($vis === []) jsonOut(['ok' => true, 'kunden' => []]);
+            $sql .= ' AND b.id IN (' . implode(',', array_fill(0, count($vis), '?')) . ')';
+            $params = array_map('intval', $vis);
+        }
+        $stmt = $this->db->prepare($sql . ' ORDER BY k.id');
+        $stmt->execute($params);
+        $kunden = array_map(fn($r) => [
+            'id' => (int)$r['id'], 'firma' => (string)$r['firma'], 'vorname' => (string)$r['vorname'],
+            'nachname' => (string)$r['nachname'], 'kundennummer' => (string)($r['kundennummer'] ?? ''),
+        ], $stmt->fetchAll());
+        jsonOut(['ok' => true, 'kunden' => $kunden]);
+    }
+
     public function saveKunde(): void
     {
         Auth::requireAuth();

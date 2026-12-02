@@ -127,6 +127,7 @@ final class PostPflichtTest extends ApiTestCase
         'update_status', 'erinnerung_log', 'load_erinnerung_settings', 'datanorm_search',
         'metallzuschlag_get', 'hicad_list', 'material_top_used', 'export_inform_csv',
         'subunternehmer_report', 'generate_zugferd', 'render_beleg_pdf', 'oci_list_lieferanten',
+        'load_kunden_namen',
     ];
 
     // ── (a) Klassifizierungs-Wächter ─────────────────────────────────────────

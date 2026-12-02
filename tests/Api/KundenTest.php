@@ -66,4 +66,28 @@ final class KundenTest extends ApiTestCase
 
         $this->assertSame($firma, $this->assertOk($this->api->get('load_kunden'))['kunden'][0]['firma']);
     }
+
+    public function testNormalUserBekommtNurNamenDerKundenSeinerBaustellen(): void
+    {
+        $this->setupAdmin();
+        $sichtbar = $this->assertOk($this->api->post('save_kunde', ['firma' => 'Sichtbar GmbH', 'email' => 'a@example.com']))['kunde']['id'];
+        $fremd = $this->assertOk($this->api->post('save_kunde', ['firma' => 'Fremd AG']))['kunde']['id'];
+        $this->assertOk($this->api->post('save_kunde', ['firma' => 'Ohne Baustelle']));
+        $this->saveBaustellen([
+            ['id' => 1, 'name' => 'Neubau', 'kundeId' => $sichtbar],
+            ['id' => 2, 'name' => 'Geheim', 'kundeId' => $fremd],
+        ]);
+        $this->createActiveUser('monteur', 'Monteur-Pass-1');
+        $this->assertOk($this->api->post('set_visibility', ['username' => 'monteur', 'visibleBaustellen' => [1]]));
+        $monteur = $this->server->client();
+        $this->assertOk($monteur->post('login', ['username' => 'monteur', 'password' => 'Monteur-Pass-1']));
+
+        $this->assertStatus(403, $monteur->get('load_kunden'));
+        $kunden = $this->assertOk($monteur->get('load_kunden_namen'))['kunden'];
+        $this->assertCount(1, $kunden);
+        $this->assertSame('Sichtbar GmbH', $kunden[0]['firma']);
+        $this->assertArrayNotHasKey('email', $kunden[0]);
+
+        $this->assertStatus(401, $this->server->client()->get('load_kunden_namen'));
+    }
 }

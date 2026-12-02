@@ -377,6 +377,7 @@ $routes = [
 
     // Kunden
     'load_kunden'                  => ['App\\Handlers\\CrudActions',           'loadKunden'],
+    'load_kunden_namen'            => ['App\\Handlers\\CrudActions',           'loadKundenNamen'],
     'save_kunde'                   => ['App\\Handlers\\CrudActions',           'saveKunde'],
     'delete_kunde'                 => ['App\\Handlers\\CrudActions',           'deleteKunde'],
     'export_kunde'                 => ['App\\Handlers\\CrudActions',           'exportKunde'],

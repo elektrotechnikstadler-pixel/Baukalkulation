@@ -1,7 +1,7 @@
 // ============================================================
 // Baukalkulation – Service Worker (PWA Offline Support)
 // ============================================================
-const CACHE_VERSION = 'bk-es-v280';
+const CACHE_VERSION = 'bk-es-v281';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -19,7 +19,7 @@ const PRECACHE_URLS = [
   './uebersicht-summen.js?v=3',
   './kalkulation-summen.js?v=2',
   './datei-anzeige.js?v=2',
-  './script.min.js?v=272',
+  './script.min.js?v=273',
   './dist/core.js?v=100',
   './manifest.json',
   './icons/icon-512.png',
@@ -62,13 +62,40 @@ async function cleanForCache(response) {
   // Bytes, der Blob ist aber entpackt → Vergleich nur bei unkomprimierten Antworten.
   const enc = (response.headers.get('Content-Encoding') || '').toLowerCase();
   const komprimiert = enc !== '' && enc !== 'identity';
-  const complete = !cl || komprimiert || blob.size === Number(cl);
+  const complete = (!cl || komprimiert || blob.size === Number(cl)) && await inhaltVollstaendig(response, blob);
   const clean = new Response(blob, {
     status: response.status,
     statusText: response.statusText,
     headers: response.headers
   });
   return { clean, complete };
+}
+
+// Bei gzip-Antworten lässt sich die Länge nicht prüfen. Über instabile Verbindungen (Tunnel,
+// Mobilfunk) kommen JS/CSS gelegentlich abgeschnitten an – Cache-first würde den Fehler
+// („SyntaxError: missing ) …“ mitten in der Datei) dauerhaft festschreiben. Deshalb
+// klassische Skripte vor dem Cachen parsen und CSS auf ein sauberes Dateiende prüfen.
+async function inhaltVollstaendig(response, blob) {
+  const typ = (response.headers.get('Content-Type') || '').toLowerCase();
+  let pfad = '';
+  try { pfad = new URL(response.url).pathname; } catch (e) { /* synthetische Antwort */ }
+  const istJs = typ.includes('javascript') || /\.m?js$/.test(pfad);
+  const istCss = typ.includes('text/css') || /\.css$/.test(pfad);
+  if (!istJs && !istCss) return true;
+  let text;
+  try { text = await blob.text(); } catch (e) { return false; }
+  if (istCss) {
+    const t = text.trim();
+    return t === '' || /(\}|\*\/)$/.test(t);
+  }
+  try {
+    new Function(text);
+    return true;
+  } catch (e) {
+    if (!(e && e.name === 'SyntaxError')) return true; // EvalError (CSP ohne unsafe-eval) → nicht prüfbar
+    // ES-Module (import/export, top-level await) lassen sich mit new Function nicht parsen
+    return /(^|[;}\s])(import\s*[{*"'(]|import\s+[\w$]+\s+from\b|export\s*(\{|\*|default\b|const\b|let\b|var\b|function\b|class\b|async\b))/.test(text);
+  }
 }
 
 // ── Install: Pre-cache App-Shell ─────────────────────────────

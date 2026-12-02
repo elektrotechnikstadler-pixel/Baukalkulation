@@ -16,12 +16,76 @@ function _showErrBanner(text) {
   line.textContent = text;
   d.appendChild(line);
 }
+// Abgeschnitten geladenes Skript (instabile Verbindung/Tunnel, veralteter Cache) meldet einen
+// SyntaxError mitten in der Datei. Nur wenn die geladene Datei sich wirklich nicht parsen lässt
+// (Laufzeitfehler wie JSON.parse/querySelector heißen ebenfalls SyntaxError), einmal je Datei
+// und Sitzung: Cache-Eintrag löschen und neu laden (Module neu einbinden, sonst Seite neu laden).
+// Ein SyntaxError beim Parsen führt keinen Code der Datei aus – erneutes Einbinden ist gefahrlos.
+function _bkSkriptNeuLaden(msg, src, detail) {
+  try {
+    var m = String(msg);
+    if (!/SyntaxError/i.test(m) || /JSON|Failed to execute|regular expression|selector/i.test(m) || !src) return false;
+    var u = new URL(src, location.href);
+    if (u.origin !== location.origin || !/\.js$/.test(u.pathname)) return false;
+    var key = 'bkSkriptNeu:' + u.pathname + u.search;
+    if (sessionStorage.getItem(key)) return false;
+    var el = Array.prototype.find.call(document.scripts, function(s) { return s.src === u.href; });
+    var parsebar = function(text) {
+      try { new Function(text); return true; } catch (e) {
+        if (!(e && e.name === 'SyntaxError')) return true;
+        return /(^|[;}\s])(import\s*[{*"'(]|import\s+[\w$]+\s+from\b|export\s*(\{|\*|default\b|const\b|let\b|var\b|function\b|class\b|async\b))/.test(text);
+      }
+    };
+    var pruefen = (window.caches ? caches.match(u.href) : Promise.resolve(null)).then(function(r) {
+      if (r) return r.text().then(function(t) { return !parsebar(t); });
+      // Kein Cache-Eintrag (SW hat die defekte Kopie abgewiesen): Größe der ausgeführten Kopie
+      // (Resource Timing) mit einer frischen Kopie vergleichen; unbekannt → einmal neu laden
+      return fetch(u.href).then(function(f) { return f.text(); }).then(function(t) {
+        var e = (performance.getEntriesByName(u.href) || []).slice(-1)[0];
+        var groesse = e && e.decodedBodySize;
+        return !groesse || groesse !== new TextEncoder().encode(t).length || !parsebar(t);
+      });
+    });
+    pruefen.catch(function() { return false; }).then(function(defekt) {
+      if (!defekt) { _showErrBanner(detail); return; }
+      sessionStorage.setItem(key, '1');
+      console.warn('[BK] Skript unvollständig geladen, lade neu:', u.pathname);
+      var loeschen = window.caches
+        ? caches.keys().then(function(keys) { return Promise.all(keys.map(function(k) { return caches.open(k).then(function(c) { return c.delete(u.href); }); })); })
+        : Promise.resolve();
+      return loeschen.then(function() { return fetch(u.href, { cache: 'reload' }); }).catch(function() {}).then(function() {
+        if (el && /\/modules\//.test(u.pathname)) {
+          var neu = document.createElement('script');
+          neu.src = u.href;
+          el.replaceWith(neu);
+        } else {
+          location.reload();
+        }
+      });
+    });
+    return true;
+  } catch (e) { return false; }
+}
 window.onerror = function(msg, src, line, col, err) {
   console.error('JS Error:', msg, src, line, col, err);
   var detail = msg + ' [' + (src || '?').replace(/.*\//, '') + ':' + line + ']';
   if (err && err.stack) detail += '\n' + err.stack;
+  if (_bkSkriptNeuLaden(msg, src, detail)) return true;
   _showErrBanner(detail);
 };
+
+// Kundenliste: voll mit canReadKunden, sonst nur Namen der Kunden sichtbarer Baustellen
+// (load_kunden_namen) – damit auch normale User nach Kunde gruppieren und suchen können.
+async function bkKundenLaden() {
+  const r = await fetch('api.php?action=load_kunden');
+  const j = await r.json().catch(() => ({}));
+  if (j.ok) return j.kunden || [];
+  if (r.status !== 403) throw new Error(j.error || ('HTTP ' + r.status));
+  const rn = await fetch('api.php?action=load_kunden_namen');
+  const jn = await rn.json().catch(() => ({}));
+  // _nurNamen: reduzierter Datensatz – nie im Kundenformular bearbeiten (würde Kontaktdaten leeren)
+  return jn.ok ? (jn.kunden || []).map(k => ({ ...k, _nurNamen: true })) : [];
+}
 
 // ============================================================
 // DEBOUNCE UTILITY
@@ -515,11 +579,9 @@ async function init() {
   updateOfflineBadge();
   _initIdleLogout();
 
-  // Kundenstamm vorladen (immer, für Baustelle-Zuordnung
+  // Kundenstamm vorladen (immer, für Baustelle-Zuordnung, Gruppierung und Kundensuche)
   try {
-    const kr = await fetch('api.php?action=load_kunden');
-    const kj = await kr.json();
-    if (kj.ok) kundenData = kj.kunden || [];
+    kundenData = await bkKundenLaden();
   } catch (e) { console.warn('Kunden vorladen fehlgeschlagen:', e); }
 
   renderSidebar();
@@ -15536,6 +15598,7 @@ async function runGlobalSearch() {
 
   if (searchKunden && typeof kundenData !== 'undefined') {
     kundenData.forEach(k => {
+      if (k._nurNamen) return;
       const hay = [k.firma, k.vorname, k.nachname, k.ort, k.email, k.telefon, k.mobil, k.strasse, k.plz].filter(Boolean).join(' ').toLowerCase();
       if (tokens.every(t => hay.includes(t))) {
         const displayName = k.firma || [k.vorname, k.nachname].filter(Boolean).join(' ') || '(ohne Name)';
@@ -16022,10 +16085,21 @@ async function openStundenerfassungModal() {
 }
 
 function filterSeDesktopBaustellen() {
-  const q = (document.getElementById('seDesktopBaustelleSearch').value || '').toLowerCase();
+  const q = (document.getElementById('seDesktopBaustelleSearch').value || '').toLowerCase().trim();
   const dd = document.getElementById('seDesktopBaustelleDropdown');
+  // Suche tokenweise über Name, Projekt-Nr. und Kunde (wie Mobil/Light); Kunde als zweite Zeile
+  const kName = {};
+  (typeof kundenData !== 'undefined' ? kundenData : []).forEach(k => {
+    if (k) kName[String(k.id)] = String(k.firma || '').trim() || [k.vorname, k.nachname].filter(Boolean).join(' ').trim();
+  });
+  const kundeVon = b => (b.kundeId !== null && b.kundeId !== undefined) ? (kName[String(b.kundeId)] || '') : '';
+  const tokens = q.split(/\s+/).filter(Boolean);
   const list = (appData.baustellen || [])
-    .filter(b => !q || b.name.toLowerCase().includes(q));
+    .filter(b => {
+      if (!tokens.length) return true;
+      const hay = [b.name, b.projektNr, kundeVon(b)].filter(Boolean).join(' ').toLowerCase();
+      return tokens.every(t => hay.includes(t));
+    });
   dd.innerHTML = '';
   const noneEl = document.createElement('div');
   noneEl.style.cssText = 'padding:6px 10px;color:var(--grey-400);font-size:.85rem;cursor:pointer';
@@ -16035,7 +16109,9 @@ function filterSeDesktopBaustellen() {
   list.forEach(b => {
     const el = document.createElement('div');
     el.style.cssText = 'padding:6px 10px;cursor:pointer;font-size:.85rem';
-    el.textContent = b.name;
+    const kn = kundeVon(b);
+    el.innerHTML = esc((b.projektNr ? b.projektNr + ' – ' : '') + b.name)
+      + (kn ? `<div style="font-size:.78em;color:var(--grey-500,#6c757d);line-height:1.2">${esc(kn)}</div>` : '');
     el.onmouseenter = () => el.style.background = 'var(--grey-100)';
     el.onmouseleave = () => el.style.background = '';
     el.onclick = () => { document.getElementById('seDesktopBaustelle').value = b.id; document.getElementById('seDesktopBaustelleSearch').value = b.name; dd.style.display = 'none'; };
@@ -23239,10 +23315,7 @@ function showKundenstamm() {
 
 async function loadKundenData() {
   try {
-    const r = await fetch('api.php?action=load_kunden');
-    const j = await r.json();
-    if (j.ok) kundenData = j.kunden || [];
-    else kundenData = [];
+    kundenData = await bkKundenLaden();
   } catch (e) { console.warn('Kunden laden fehlgeschlagen:', e); kundenData = []; }
   renderKundenListe();
 }
@@ -23257,9 +23330,9 @@ function renderKundenListe() {
   const addBtn = document.getElementById('btnAddKunde');
   if (addBtn) addBtn.style.display = canWrite ? '' : 'none';
 
-  let filtered = kundenData;
+  let filtered = kundenData.filter(k => !k._nurNamen);
   if (q) {
-    filtered = kundenData.filter(k =>
+    filtered = filtered.filter(k =>
       [k.kundennummer, k.firma, k.vorname, k.nachname, k.ort, k.email, k.telefon, k.mobil]
         .filter(Boolean).join(' ').toLowerCase().includes(q)
     );
@@ -23843,6 +23916,7 @@ async function moveDashboardItem(id, dir) {
 function openKundeForm(id) {
   const canWrite = canDo('canWriteKunden');
   const kunde = id ? kundenData.find(k => k.id === id) : null;
+  if (kunde && kunde._nurNamen) { showNotification('Keine Berechtigung, Kundendaten anzusehen.', 'error'); return; }
   const readOnly = !canWrite;
   const ro = readOnly ? 'readonly' : '';
   const dis = readOnly ? 'disabled' : '';

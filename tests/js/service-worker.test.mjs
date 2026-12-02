@@ -35,3 +35,25 @@ test('Precache umgeht den HTTP-Cache und Seiten werden network-first geladen', (
   assert.match(swQuelle, /fetch\(url, \{[^}]*cache: 'reload'/);
   assert.match(swQuelle, /mode === 'navigate'/);
 });
+
+const gzipJs = (text, ct = 'application/javascript') =>
+  new Response(text, { headers: { 'Content-Type': ct, 'Content-Encoding': 'gzip', 'Content-Length': '10' } });
+
+test('cleanForCache: abgeschnittenes JavaScript (gzip) wird nicht gecacht', async () => {
+  const { cleanForCache } = ladeSw();
+  const voll = 'function a() {\n  const imported = 1;\n  return foo(imported, { x: 1 });\n}\n';
+  assert.equal((await cleanForCache(gzipJs(voll))).complete, true);
+  assert.equal((await cleanForCache(gzipJs(voll.slice(0, 40)))).complete, false);
+});
+
+test('cleanForCache: ES-Modul gilt als vollständig', async () => {
+  const { cleanForCache } = ladeSw();
+  const modul = "import { x } from './x.js';\nexport const y = x + 1;\n";
+  assert.equal((await cleanForCache(gzipJs(modul))).complete, true);
+});
+
+test('cleanForCache: abgeschnittenes CSS wird nicht gecacht', async () => {
+  const { cleanForCache } = ladeSw();
+  assert.equal((await cleanForCache(gzipJs('a { color: red; }\n', 'text/css'))).complete, true);
+  assert.equal((await cleanForCache(gzipJs('a { color: red; }\nb { col', 'text/css'))).complete, false);
+});

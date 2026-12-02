@@ -37,6 +37,21 @@
 
 ---
 
+## v3.0.41 – Kundenansicht mobil, Kundensuche Stundenerfassung, Skript-Selbstheilung
+
+### Neu
+- **Mobil: Kunde mit Baustellen auch für normale Benutzer.** Benutzer ohne Recht „Kunden sehen“ erhielten keine
+  Kundendaten und sahen nur eine flache Baustellenliste. Neuer Endpunkt `load_kunden_namen` liefert nur Namen und
+  Kundennummer der Kunden, deren Baustellen der Benutzer sehen darf; alle Oberflächen nutzen ihn als Rückfall.
+- **Stundenerfassung: Suche nach Kunde** (Desktop, Mobil, Mobile-Light) – Baustellenname, Projekt-Nr. und Kunde
+  (Firma, Name, Kundennummer), Kunde als zweite Zeile in der Desktop-Auswahl.
+
+### Behoben
+- **JS-Fehler „missing ) after argument list“ / „missing } in compound statement“** (z. B. `aufmass.js`, `lager.js`):
+  unvollständig übertragene Skripte blieben seit v3.0.38 im Service-Worker-Cache hängen. Der Service Worker prüft
+  JavaScript und CSS jetzt vor dem Cachen auf Vollständigkeit; die Seite lädt ein defektes Skript einmalig am Cache
+  vorbei neu.
+
 ## v3.0.40 – VDE 0100: Gossen ETC „ortsfeste Anlagen“, Excel-Import
 
 ### Behoben
