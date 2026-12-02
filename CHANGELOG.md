@@ -37,7 +37,32 @@
 
 ---
 
-## v3.0.37 – Jahreswechsel-Assistent (in Vorbereitung)
+## v3.0.37 – Jahreswechsel-Assistent, VDE 0100 (in Vorbereitung)
+
+### VDE 0100 – Behoben
+- **Abgänge ohne RCD verschwanden:** Eine Datenumstellung aus v2.7.2 lief bei jedem Aufruf erneut und schob direkt am
+  Verteiler angelegte Stromkreise in eine Schein-RCD-Gruppe „Direktabgänge“. Sie läuft jetzt nur noch einmal (Marker in
+  `vde0100_meta`). Bereits verschobene Stromkreise lassen sich nicht automatisch von gewollten Gruppen unterscheiden –
+  ggf. von Hand unter „Abgänge ohne RCD“ neu anlegen.
+- **Fixierte Protokolle** ließen sich über Löschen von Gebäude/Verteiler/RCD/Stromkreis und das Ändern einzelner
+  Stromkreise noch verändern – jetzt gesperrt.
+- Löschen von Protokoll, Gebäude oder Verteiler entfernt auch die Abgänge ohne RCD (bisher blieben sie verwaist).
+- **Kopieren** übernimmt Abgänge ohne RCD und die Messgeräte-Angaben (Hersteller, Typ, Kalibrierung).
+- PDF zeigt Abgänge ohne RCD als eigene Gruppe; Vorlagen speichern und setzen sie mit ein.
+- Unbekanntes Gebäude/Verteiler/RCD beim Speichern liefert 404 statt eines verwaisten Datensatzes.
+
+### VDE 0100 – Neu
+- **KI-Erkennung auch aus PDF-Verteilerplänen** (mehrseitig, max. 10 MB) und mit **mehreren Verteilern** je Dokument
+  (Auswahl per Reiter/Haken). Gruppen ohne FI werden als „Abgänge ohne RCD“ erkannt.
+- **Austausch mit Prüfgeräte-Software (CSV):** Export von Aufbau und Messwerten (Spaltennamen Standard, Metrel ES Manager
+  oder Gossen Metrawatt ETC/IZYTRONIQ) und Import von Messwerten mit Vorschau. Native Formate (`.padfx`, `.etc`) werden
+  nicht unterstützt.
+
+### VDE 0100 – Abwärtskompatibilität
+- Nur ergänzte API-Felder/-Endpunkte: `verteiler_ki_scan` liefert weiter `verteiler` (erster Verteiler) und zusätzlich
+  `verteilerListe`; neu `messgeraet_export`, `messgeraet_import`. Neue Tabelle `vde0100_meta` (vom Modul angelegt).
+- Vorlagen mit Abgängen ohne RCD (`ohne_rcd`) legen in älteren Versionen eine normale RCD-Gruppe an.
+
 
 ### Behoben
 - **Gleitzeit-Übertrag nicht mehr doppelt:** Der Assistent zeigt einen bereits am 1. Januar des Ziel-Jahres gebuchten

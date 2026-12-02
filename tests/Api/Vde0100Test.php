@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Api;
+
+use Tests\Support\ApiResponse;
+
+/**
+ * VDE 0100 (v3.0.37): Abgänge ohne RCD, Fixiert-Schutz, Kopie, KI-Scan (PDF, mehrere
+ * Verteiler) und Messgeräte-CSV-Austausch (Metrel / Gossen Metrawatt).
+ */
+final class Vde0100Test extends ApiTestCase
+{
+    private function vdeFehler(int $status, ApiResponse $r): void
+    {
+        $this->assertSame($status, $r->status, $r->describe());
+    }
+
+    /** @return array{p:int, g:int, v:int, rcd:int, sRcd:int, sDirekt:int} */
+    private function anlage(): array
+    {
+        $this->setupAdmin();
+        $this->assertOk($this->api->post('save_settings', ['modul_vde0100' => true]));
+        $p = (int) $this->assertOk($this->api->module('vde0100', 'protokoll_save', [
+            'titel' => 'Testprotokoll', 'messgeraet_hersteller' => 'Metrel', 'messgeraet_typ' => 'MI 3155',
+            'messgeraet_kalibrierung' => '2026-01-15',
+        ]))['id'];
+        $g = (int) $this->assertOk($this->api->module('vde0100', 'gebaeude_save', ['protokollId' => $p, 'bezeichnung' => 'Haus']))['id'];
+        $v = (int) $this->assertOk($this->api->module('vde0100', 'verteiler_save', ['gebaeudeId' => $g, 'bezeichnung' => 'UV EG']))['id'];
+        $rcd = (int) $this->assertOk($this->api->module('vde0100', 'rcd_save', ['verteilerId' => $v, 'bezeichnung' => 'FI1', 'nennfehlerstrom' => 30]))['id'];
+        $sRcd = (int) $this->assertOk($this->api->module('vde0100', 'sicherung_save', ['rcdId' => $rcd, 'bezeichnung' => 'Küche', 'nennstrom' => 16]))['id'];
+        $sDirekt = (int) $this->assertOk($this->api->module('vde0100', 'sicherung_save', ['rcdId' => null, 'verteilerId' => $v, 'bezeichnung' => 'Herd']))['id'];
+        return compact('p', 'g', 'v', 'rcd', 'sRcd', 'sDirekt');
+    }
+
+    private function verteilerAus(int $protokollId): array
+    {
+        return $this->assertOk($this->api->module('vde0100', 'protokoll_get', ['id' => $protokollId]))['protokoll']['gebaeude'][0]['verteiler'][0];
+    }
+
+    public function testAbgangOhneRcdBleibtUeberWeitereRequestsErhalten(): void
+    {
+        $a = $this->anlage();
+        // Vor v3.0.37 lief die v2.7.2-Migration bei jedem Request und schob den Abgang in ein Schein-RCD.
+        $this->assertOk($this->api->module('vde0100', 'protokoll_list'));
+        $v = $this->verteilerAus($a['p']);
+
+        $this->assertCount(1, $v['rcd']);
+        $this->assertSame(['Herd'], array_column($v['sicherungenDirekt'], 'bezeichnung'));
+    }
+
+    public function testFixiertesProtokollSperrtLoeschenUndAendern(): void
+    {
+        $a = $this->anlage();
+        $this->assertOk($this->api->module('vde0100', 'protokoll_fixieren', ['id' => $a['p']]));
+
+        $this->vdeFehler(400, $this->api->module('vde0100', 'sicherung_delete', ['id' => $a['sDirekt']]));
+        $this->vdeFehler(400, $this->api->module('vde0100', 'sicherung_save', ['id' => $a['sRcd'], 'rcdId' => $a['rcd'], 'bezeichnung' => 'X']));
+        $this->vdeFehler(400, $this->api->module('vde0100', 'sicherung_save', ['verteilerId' => $a['v'], 'bezeichnung' => 'Neu']));
+        $this->vdeFehler(400, $this->api->module('vde0100', 'rcd_delete', ['id' => $a['rcd']]));
+        $this->vdeFehler(400, $this->api->module('vde0100', 'verteiler_delete', ['id' => $a['v']]));
+        $this->vdeFehler(400, $this->api->module('vde0100', 'gebaeude_delete', ['id' => $a['g']]));
+        $this->vdeFehler(400, $this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => "Stromkreis;Zs\nHerd;0,5"]));
+
+        $v = $this->verteilerAus($a['p']);
+        $this->assertSame('Küche', $v['rcd'][0]['sicherungen'][0]['bezeichnung']);
+        $this->assertCount(1, $v['sicherungenDirekt']);
+    }
+
+    public function testUnbekannteElternLiefern404(): void
+    {
+        $this->anlage();
+        $this->vdeFehler(404, $this->api->module('vde0100', 'verteiler_save', ['gebaeudeId' => 999999, 'bezeichnung' => 'X']));
+        $this->vdeFehler(404, $this->api->module('vde0100', 'sicherung_save', ['verteilerId' => 999999, 'bezeichnung' => 'X']));
+    }
+
+    public function testKopieUebernimmtDirektabgaengeUndMessgeraet(): void
+    {
+        $a = $this->anlage();
+        $neu = (int) $this->assertOk($this->api->module('vde0100', 'protokoll_kopieren', ['id' => $a['p']]))['newId'];
+        $p = $this->assertOk($this->api->module('vde0100', 'protokoll_get', ['id' => $neu]))['protokoll'];
+
+        $this->assertSame('Metrel', $p['messgeraet_hersteller']);
+        $this->assertSame('MI 3155', $p['messgeraet_typ']);
+        $this->assertSame(['Herd'], array_column($p['gebaeude'][0]['verteiler'][0]['sicherungenDirekt'], 'bezeichnung'));
+    }
+
+    public function testVerteilerLoeschenEntferntAuchDirektabgaenge(): void
+    {
+        $a = $this->anlage();
+        $this->assertOk($this->api->module('vde0100', 'verteiler_delete', ['id' => $a['v']]));
+        // Ein verwaister Direktabgang würde hier noch auffindbar sein und ein Update erlauben.
+        $this->vdeFehler(404, $this->api->module('vde0100', 'sicherung_save', ['verteilerId' => $a['v'], 'bezeichnung' => 'Herd']));
+        $this->assertSame([], $this->assertOk($this->api->module('vde0100', 'protokoll_get', ['id' => $a['p']]))['protokoll']['gebaeude'][0]['verteiler']);
+    }
+
+    public function testKiScanPdfMitMehrerenVerteilernUndImportOhneRcd(): void
+    {
+        $a = $this->anlage();
+        $this->assertOk($this->api->post('save_settings', ['gemini_api_key' => 'fake-vde']));
+
+        $this->vdeFehler(400, $this->api->module('vde0100', 'verteiler_ki_scan', ['mimeType' => 'text/plain', 'data' => base64_encode('x')]));
+        $j = $this->assertOk($this->api->module('vde0100', 'verteiler_ki_scan', ['mimeType' => 'application/pdf', 'data' => base64_encode('%PDF-1.4 test')]));
+
+        $this->assertSame(['HV Keller', 'UV OG'], array_column($j['verteilerListe'], 'bezeichnung'));
+        $this->assertSame('HV Keller', $j['verteiler']['bezeichnung'], 'Altes Feld für ältere Clients');
+        $gruppen = $j['verteilerListe'][0]['rcd_gruppen'];
+        $this->assertFalse($gruppen[0]['ohne_rcd']);
+        $this->assertTrue($gruppen[1]['ohne_rcd']);
+
+        $this->assertOk($this->api->module('vde0100', 'verteiler_ki_import', ['gebaeudeId' => $a['g'], 'daten' => $j['verteilerListe'][0]]));
+        $neu = $this->assertOk($this->api->module('vde0100', 'protokoll_get', ['id' => $a['p']]))['protokoll']['gebaeude'][0]['verteiler'][1];
+        $this->assertSame('HV Keller', $neu['bezeichnung']);
+        $this->assertSame(['FI 40A/30mA'], array_column($neu['rcd'], 'bezeichnung'));
+        $this->assertSame(['Herd'], array_column($neu['sicherungenDirekt'], 'bezeichnung'));
+    }
+
+    public function testMessgeraetExportUndImport(): void
+    {
+        $a = $this->anlage();
+
+        $exp = $this->assertOk($this->api->module('vde0100', 'messgeraet_export', ['id' => $a['p'], 'format' => 'metrel']));
+        $this->assertStringEndsWith('.csv', $exp['dateiname']);
+        $this->assertStringContainsString('UV EG', $exp['csv']);
+        $this->assertStringContainsString('Herd', $exp['csv']);
+
+        $csv = "Gebäude;Verteiler;RCD;Stromkreis;Riso (MΩ);Z (L-PE) (Ω);IΔ (mA);tA (ms);Bewertung\r\n"
+            . "Haus;UV EG;FI1;Küche;>999;0,42;21;18,5;i.O.\r\n"
+            . "Haus;UV EG;;Herd;250;0,61;;;n.i.O.\r\n"
+            . "Haus;UV OG;;Bad;1;1;;;ok\r\n";
+
+        $vorschau = $this->assertOk($this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => $csv, 'vorschau' => true]));
+        $this->assertSame(3, $vorschau['zeilen']);
+        $this->assertSame(2, $vorschau['zugeordnet']);
+        $this->assertSame(2, $vorschau['stromkreise']);
+        $this->assertSame(1, $vorschau['rcds']);
+        $this->assertSame('Verteiler nicht gefunden', $vorschau['nichtZugeordnet'][0]['grund']);
+        $this->assertNull($this->verteilerAus($a['p'])['rcd'][0]['sicherungen'][0]['messung_zs'], 'Vorschau schreibt nicht');
+
+        $this->assertOk($this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => $csv, 'vorschau' => false]));
+        $v = $this->verteilerAus($a['p']);
+        $kueche = $v['rcd'][0]['sicherungen'][0];
+        $this->assertEquals(999, $kueche['messung_iso']);
+        $this->assertSame(0.42, $kueche['messung_zs']);
+        $this->assertSame('ok', $kueche['pruefstatus']);
+        $this->assertEquals(21, $v['rcd'][0]['messung_rcd_id']);
+        $this->assertSame(18.5, $v['rcd'][0]['messung_rcd_tt']);
+        $this->assertSame(0.61, $v['sicherungenDirekt'][0]['messung_zs']);
+        $this->assertSame('fehler', $v['sicherungenDirekt'][0]['pruefstatus']);
+
+        $this->vdeFehler(400, $this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => "Stromkreis;Kommentar\nHerd;x"]));
+        $this->vdeFehler(404, $this->api->module('vde0100', 'messgeraet_import', ['protokollId' => 999999, 'csv' => $csv]));
+    }
+}

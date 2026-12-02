@@ -1,4 +1,4 @@
-// MODULE_VERSION: 93
+// MODULE_VERSION: 95
 // ============================================================
 // VDE 0100 Prüfprotokolle – Frontend (v0.1.0)
 // ============================================================
@@ -205,6 +205,7 @@
         ${isEdit && fixiert ? `<button class="btn-vde-secondary" onclick="window.vde0100Modul.kopierenAlsEntwurf(${p.id})">📋 Als Entwurf kopieren</button>` : ''}
         ${isEdit ? `<button class="btn-vde-secondary" onclick="window.vde0100Modul.exportPdf(${p.id})">📄 PDF</button>` : ''}
         ${isEdit ? `<button class="btn-vde-secondary" onclick="window.vde0100Modul.emailPdf(${p.id})">✉ E-Mail</button>` : ''}
+        ${isEdit ? `<button class="btn-vde-secondary" title="Struktur/Messwerte mit Metrel- oder Gossen-Metrawatt-Software austauschen (CSV)" onclick="window.vde0100Modul.openMessgeraetDialog(${p.id}, ${fixiert ? 'true' : 'false'})">🔌 Messgerät</button>` : ''}
       </div>
       <div class="vde-detail-container">
         <div class="vde-section">
@@ -1266,31 +1267,33 @@
     }
   }
 
-  // ── Verteiler KI-Erkennung (Foto → Verteilerbaum) ──────────
-  let _vdeKi = { tree: null, gebaeudeId: null, protokollId: null, file: null };
+  // ── Verteiler KI-Erkennung (Foto/PDF → Verteilerbaum) ──────
+  // v3.0.37: auch mehrseitige PDF-Verteilerpläne; die KI kann mehrere Verteiler liefern
+  // (liste), bearbeitet wird jeweils der aktive Eintrag (tree === liste[aktiv]).
+  let _vdeKi = { tree: null, liste: [], aktiv: 0, gebaeudeId: null, protokollId: null, file: null };
 
   function openVerteilerKiScan(gebaeudeId, protokollId) {
     document.getElementById('vdeKiScanModal')?.remove();
-    _vdeKi = { tree: null, gebaeudeId, protokollId, file: null };
+    _vdeKi = { tree: null, liste: [], aktiv: 0, gebaeudeId, protokollId, file: null };
     const html = `
       <div class="vde-template-modal" id="vdeKiScanModal">
         <div class="vde-template-box" style="max-width:420px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-            <strong style="font-size:1rem;">🤖 Verteiler per Foto erkennen</strong>
+            <strong style="font-size:1rem;">🤖 Verteiler per Foto / PDF erkennen</strong>
             <button class="btn-vde-icon" onclick="document.getElementById('vdeKiScanModal').remove()">✕</button>
           </div>
           <p style="font-size:.82rem;color:#666;margin:0 0 10px;">
-            Foto des Unterverteilers / Baustromverteilers hochladen. Die KI erkennt FI-Gruppen und Abgänge –
-            das Ergebnis kann anschließend geprüft und bearbeitet werden.
+            Foto des Unterverteilers / Baustromverteilers oder einen (mehrseitigen) Verteilerplan als PDF hochladen.
+            Die KI erkennt Verteiler, FI-Gruppen und Abgänge – das Ergebnis kann anschließend geprüft und bearbeitet werden.
           </p>
           <div id="vdeKiDropzone"
             style="border:2px dashed #ccc;border-radius:8px;padding:20px 14px;text-align:center;cursor:pointer;margin-bottom:10px;"
             onclick="document.getElementById('vdeKiFileInput').click()">
             <div style="font-size:1.8rem;margin-bottom:4px;">📷</div>
-            <div style="font-size:.85rem;color:#666;">Klicken und Foto auswählen</div>
+            <div style="font-size:.85rem;color:#666;">Klicken und Foto oder PDF auswählen (max. 10 MB)</div>
             <div id="vdeKiFileName" style="font-size:.78rem;color:#999;margin-top:4px;"></div>
           </div>
-          <input type="file" id="vdeKiFileInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none"
+          <input type="file" id="vdeKiFileInput" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf" style="display:none"
             onchange="window.vde0100Modul._kiFileChosen(this.files[0])">
           <div id="vdeKiStatus" style="display:none;text-align:center;padding:8px;color:#666;font-size:.85rem;"></div>
           <div id="vdeKiError" style="display:none;padding:8px 10px;background:#ffebee;border-radius:6px;color:#b71c1c;font-size:.82rem;margin-bottom:8px;"></div>
@@ -1311,6 +1314,10 @@
       if (err) { err.textContent = 'Datei zu groß (max. 10 MB).'; err.style.display = ''; }
       return;
     }
+    if (!_kiMimeType(file)) {
+      if (err) { err.textContent = 'Nur Fotos (JPG, PNG, WEBP, GIF) oder PDF.'; err.style.display = ''; }
+      return;
+    }
     _vdeKi.file = file;
     const nameEl = document.getElementById('vdeKiFileName');
     if (nameEl) nameEl.textContent = file.name + ' (' + (file.size / 1024).toFixed(0) + ' KB)';
@@ -1324,7 +1331,11 @@
     const status = document.getElementById('vdeKiStatus');
     const btn = document.getElementById('vdeKiAnalyzeBtn');
     if (err) err.style.display = 'none';
-    if (status) { status.style.display = ''; status.textContent = '🤖 KI analysiert das Foto …'; }
+    const istPdf = _kiMimeType(_vdeKi.file) === 'application/pdf';
+    if (status) {
+      status.style.display = '';
+      status.textContent = istPdf ? '🤖 KI analysiert den Verteilerplan … (mehrseitige PDFs bis ca. 2 Min.)' : '🤖 KI analysiert das Foto …';
+    }
     if (btn) btn.disabled = true;
     try {
       const base64 = await new Promise((resolve, reject) => {
@@ -1333,9 +1344,11 @@
         reader.onerror = reject;
         reader.readAsDataURL(_vdeKi.file);
       });
-      const j = await api('verteiler_ki_scan', { mimeType: _vdeKi.file.type, data: base64 });
+      const j = await api('verteiler_ki_scan', { mimeType: _kiMimeType(_vdeKi.file), data: base64 });
       document.getElementById('vdeKiScanModal')?.remove();
-      _vdeKi.tree = j.verteiler || { bezeichnung: '', nennstrom: null, rcd_gruppen: [] };
+      _vdeKi.liste = _kiListeAusAntwort(j);
+      _vdeKi.aktiv = 0;
+      _vdeKi.tree = _vdeKi.liste[0];
       if (j.hint) notify(j.hint);
       showVerteilerKiReview();
     } catch (e) {
@@ -1345,13 +1358,45 @@
     }
   }
 
+  // Manche Browser liefern für PDFs/Fotos einen leeren file.type → anhand der Endung bestimmen
+  function _kiMimeType(file) {
+    const erlaubt = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
+    if (file && erlaubt.includes(file.type)) return file.type;
+    const ext = String(file?.name || '').toLowerCase().split('.').pop();
+    return { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' }[ext] || '';
+  }
+
+  // Neue Server (verteilerListe) und alte (nur verteiler) unterstützen
+  function _kiListeAusAntwort(j) {
+    const leer = () => ({ bezeichnung: '', nennstrom: null, rcd_gruppen: [] });
+    let liste = Array.isArray(j?.verteilerListe) ? j.verteilerListe.filter(v => v && typeof v === 'object') : [];
+    if (!liste.length && j?.verteiler && typeof j.verteiler === 'object') liste = [j.verteiler];
+    if (!liste.length) liste = [leer()];
+    return liste.map((v, i) => Object.assign(leer(), v, {
+      bezeichnung: v.bezeichnung || (liste.length > 1 ? 'Verteiler ' + (i + 1) : ''),
+      rcd_gruppen: Array.isArray(v.rcd_gruppen) ? v.rcd_gruppen : [],
+      _import: true,
+    }));
+  }
+
+  function _kiWaehle(i) {
+    if (!_vdeKi.liste[i]) return;
+    _vdeKi.aktiv = i;
+    _vdeKi.tree = _vdeKi.liste[i];
+    _renderKiReviewBody();
+  }
+
+  function _kiSetImport(i, an) {
+    if (_vdeKi.liste[i]) _vdeKi.liste[i]._import = !!an;
+  }
+
   function showVerteilerKiReview() {
     document.getElementById('vdeKiReviewModal')?.remove();
     const html = `
       <div class="vde-template-modal" id="vdeKiReviewModal">
         <div class="vde-template-box" style="max-width:640px;max-height:85vh;overflow-y:auto;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-            <strong style="font-size:1rem;">🤖 Erkannter Verteiler – prüfen &amp; übernehmen</strong>
+            <strong style="font-size:1rem;">🤖 Erkannte Verteiler – prüfen &amp; übernehmen</strong>
             <button class="btn-vde-icon" onclick="document.getElementById('vdeKiReviewModal').remove()">✕</button>
           </div>
           <div id="vdeKiReviewBody"></div>
@@ -1372,6 +1417,17 @@
     const body = document.getElementById('vdeKiReviewBody');
     if (!body || !_vdeKi.tree) return;
     const t = _vdeKi.tree;
+    const tabsHtml = _vdeKi.liste.length > 1 ? `
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+        ${_vdeKi.liste.map((v, i) => `
+          <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:.8rem;
+            border:1px solid ${i === _vdeKi.aktiv ? '#1565c0' : '#ccc'};background:${i === _vdeKi.aktiv ? '#e3f2fd' : '#fff'};">
+            <input type="checkbox" title="Übernehmen"${v._import ? ' checked' : ''} onclick="event.stopPropagation()"
+              onchange="window.vde0100Modul._kiSetImport(${i}, this.checked)">
+            <span onclick="window.vde0100Modul._kiWaehle(${i})">${esc(v.bezeichnung || 'Verteiler ' + (i + 1))}</span>
+          </span>`).join('')}
+      </div>
+      <p style="font-size:.78rem;color:#666;margin:-6px 0 10px;">${_vdeKi.liste.length} Verteiler erkannt – angehakte werden übernommen. Zum Bearbeiten anklicken.</p>` : '';
     const gruppenHtml = (t.rcd_gruppen || []).map((rg, gi) => {
       const rows = (rg.sicherungen || []).map((s, si) => `
         <div style="display:grid;grid-template-columns:2fr 1fr 70px 70px 28px;gap:4px;margin-bottom:4px;align-items:center;">
@@ -1398,12 +1454,16 @@
               onchange="window.vde0100Modul._kiSetGruppe(${gi},'typ',this.value)">
             <button class="btn-vde-icon" title="Gruppe entfernen" onclick="window.vde0100Modul._kiRemoveGruppe(${gi})">🗑</button>
           </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;color:#555;margin:-4px 0 8px;">
+            <input type="checkbox"${rg.ohne_rcd ? ' checked' : ''} onchange="window.vde0100Modul._kiSetGruppe(${gi},'ohne_rcd',this.checked)">
+            Abgänge ohne RCD (direkt am Verteiler)
+          </label>
           ${rows || '<p style="font-size:.78rem;color:#aaa;margin:0 0 6px;">Keine Abgänge.</p>'}
           <button class="btn-vde-secondary" style="font-size:.75rem;padding:3px 8px;" onclick="window.vde0100Modul._kiAddAbgang(${gi})">+ Abgang</button>
         </div>`;
     }).join('');
 
-    body.innerHTML = `
+    body.innerHTML = `${tabsHtml}
       <div style="display:grid;grid-template-columns:2fr 100px;gap:6px;margin-bottom:12px;">
         <div>
           <label style="font-size:.8rem;font-weight:600;display:block;margin-bottom:3px;">Verteiler-Bezeichnung *</label>
@@ -1422,6 +1482,7 @@
   function _kiSetVerteiler(field, value) {
     if (!_vdeKi.tree) return;
     _vdeKi.tree[field] = field === 'nennstrom' ? (value === '' ? null : parseFloat(value)) : value;
+    if (field === 'bezeichnung' && _vdeKi.liste.length > 1) _renderKiReviewBody();
   }
 
   function _kiSetGruppe(gi, field, value) {
@@ -1465,16 +1526,147 @@
 
   async function _kiImport() {
     if (!_vdeKi.tree || !_vdeKi.gebaeudeId) return;
-    if (!(_vdeKi.tree.bezeichnung || '').trim()) { notify('Bitte eine Verteiler-Bezeichnung eingeben.'); return; }
+    const auswahl = _vdeKi.liste.length ? _vdeKi.liste.filter(v => v._import) : [_vdeKi.tree];
+    if (!auswahl.length) { notify('Bitte mindestens einen Verteiler zum Übernehmen anhaken.'); return; }
+    const ohneName = auswahl.findIndex(v => !(v.bezeichnung || '').trim());
+    if (ohneName >= 0) {
+      _kiWaehle(_vdeKi.liste.indexOf(auswahl[ohneName]));
+      notify('Bitte eine Verteiler-Bezeichnung eingeben.');
+      return;
+    }
+    let protokollId = _vdeKi.protokollId;
+    const fertig = [];
     try {
-      const j = await api('verteiler_ki_import', { gebaeudeId: Number(_vdeKi.gebaeudeId), daten: _vdeKi.tree });
-      document.getElementById('vdeKiReviewModal')?.remove();
-      notify('Verteiler übernommen.');
-      const protokollId = j.protokollId || _vdeKi.protokollId;
-      _vdeKi = { tree: null, gebaeudeId: null, protokollId: null, file: null };
-      await openProtokolle(protokollId, true);
+      for (const v of auswahl) {
+        const { _import, ...daten } = v;
+        const j = await api('verteiler_ki_import', { gebaeudeId: Number(_vdeKi.gebaeudeId), daten });
+        protokollId = j.protokollId || protokollId;
+        fertig.push(v);
+      }
     } catch (e) {
-      notify('Fehler: ' + e.message);
+      // Bereits übernommene aus der Liste nehmen, damit ein erneuter Klick sie nicht doppelt anlegt
+      _vdeKi.liste = _vdeKi.liste.filter(v => !fertig.includes(v));
+      if (_vdeKi.liste.length) _kiWaehle(0);
+      notify((fertig.length ? fertig.length + ' Verteiler übernommen, dann ' : '') + 'Fehler: ' + e.message);
+      if (fertig.length) await openProtokolle(protokollId, true);
+      return;
+    }
+    document.getElementById('vdeKiReviewModal')?.remove();
+    notify(fertig.length === 1 ? 'Verteiler übernommen.' : fertig.length + ' Verteiler übernommen.');
+    _vdeKi = { tree: null, liste: [], aktiv: 0, gebaeudeId: null, protokollId: null, file: null };
+    await openProtokolle(protokollId, true);
+  }
+
+  // ── Prüfgeräte-Austausch (Metrel / Gossen Metrawatt, CSV) – v3.0.37 ──
+  let _vdeMg = { protokollId: null, csv: '', dateiname: '' };
+
+  function openMessgeraetDialog(protokollId, fixiert) {
+    document.getElementById('vdeMgModal')?.remove();
+    _vdeMg = { protokollId, csv: '', dateiname: '' };
+    const html = `
+      <div class="vde-template-modal" id="vdeMgModal">
+        <div class="vde-template-box" style="max-width:520px;max-height:85vh;overflow-y:auto;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <strong style="font-size:1rem;">🔌 Austausch mit Prüfgeräte-Software</strong>
+            <button class="btn-vde-icon" onclick="document.getElementById('vdeMgModal').remove()">✕</button>
+          </div>
+          <div style="font-weight:600;font-size:.88rem;margin-bottom:4px;">⬇ Struktur &amp; Messwerte exportieren (CSV)</div>
+          <p style="font-size:.78rem;color:#666;margin:0 0 8px;">
+            Gebäude, Verteiler, RCDs und Stromkreise als CSV (Excel-kompatibel). In Metrel ES Manager
+            (Excel-Konverter) bzw. Gossen Metrawatt ETC / IZYTRONIQ als Struktur importieren und ins Prüfgerät übertragen.
+          </p>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:16px;">
+            <select id="vdeMgFormat" style="flex:1;padding:6px;">
+              <option value="standard">Standard (Baukalkulation)</option>
+              <option value="metrel">Metrel (ES Manager / Eurotest)</option>
+              <option value="gossen">Gossen Metrawatt (ETC / IZYTRONIQ / PROFITEST)</option>
+            </select>
+            <button class="btn-vde-primary" onclick="window.vde0100Modul._mgExport()">Exportieren</button>
+          </div>
+          ${fixiert ? '<p style="font-size:.8rem;color:#888;">Protokoll ist fixiert – Messwert-Import nicht möglich.</p>' : `
+          <div style="font-weight:600;font-size:.88rem;margin-bottom:4px;">⬆ Messwerte importieren (CSV)</div>
+          <p style="font-size:.78rem;color:#666;margin:0 0 8px;">
+            CSV-/Excel-Export (als CSV gespeichert) der Prüfsoftware wählen. Zuordnung über Verteiler + Stromkreis
+            (bzw. RCD) oder die Spalte „BK-ID“ aus dem Export. Übernommen werden Riso, Zs, Zi, Re/RPE, IΔ, tA,
+            Polarität und Status; leere Werte überschreiben nichts.
+          </p>
+          <input type="file" id="vdeMgDatei" accept=".csv,.txt,text/csv,text/plain" onchange="window.vde0100Modul._mgDateiGewaehlt(this.files[0])">
+          <div id="vdeMgErgebnis" style="margin-top:10px;font-size:.82rem;"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
+            <button class="btn-vde-primary" id="vdeMgImportBtn" disabled onclick="window.vde0100Modul._mgImport(false)">✅ Messwerte übernehmen</button>
+          </div>`}
+        </div>
+      </div>`;
+    document.body.insertAdjacentHTML('beforeend', html);
+  }
+
+  async function _mgExport() {
+    const format = document.getElementById('vdeMgFormat')?.value || 'standard';
+    try {
+      const j = await api('messgeraet_export', { id: _vdeMg.protokollId, format });
+      const blob = new Blob([j.csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = j.dateiname || 'VDE0100.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) { notify('Export-Fehler: ' + e.message); }
+  }
+
+  // UTF-8 bevorzugen, bei kaputten Umlauten (Excel speichert oft Windows-1252) neu einlesen
+  async function _mgLeseText(file) {
+    const buf = await file.arrayBuffer();
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch (e) {
+      return new TextDecoder('windows-1252').decode(buf);
+    }
+  }
+
+  async function _mgDateiGewaehlt(file) {
+    const out = document.getElementById('vdeMgErgebnis');
+    const btn = document.getElementById('vdeMgImportBtn');
+    if (btn) btn.disabled = true;
+    _vdeMg.csv = '';
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) { if (out) out.textContent = 'Datei zu groß (max. 3 MB).'; return; }
+    try {
+      _vdeMg.csv = await _mgLeseText(file);
+      _vdeMg.dateiname = file.name;
+      await _mgImport(true);
+    } catch (e) {
+      if (out) out.innerHTML = `<div style="color:#b71c1c;">Fehler: ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function _mgImport(vorschau) {
+    const out = document.getElementById('vdeMgErgebnis');
+    const btn = document.getElementById('vdeMgImportBtn');
+    if (!_vdeMg.csv) return;
+    try {
+      const j = await api('messgeraet_import', { protokollId: _vdeMg.protokollId, csv: _vdeMg.csv, vorschau });
+      if (!vorschau) {
+        document.getElementById('vdeMgModal')?.remove();
+        notify(`Messwerte übernommen: ${j.stromkreise} Stromkreis(e), ${j.rcds} RCD(s).`);
+        await openProtokolle(_vdeMg.protokollId, true);
+        return;
+      }
+      const liste = (j.nichtZugeordnet || []).map(n =>
+        `<li>Zeile ${n.zeile}: ${esc(n.text || '–')} – ${esc(n.grund)}</li>`).join('');
+      if (out) out.innerHTML = `
+        <div style="padding:8px 10px;background:#f5f5f5;border-radius:6px;">
+          <div><strong>${j.zugeordnet}</strong> von ${j.zeilen} Zeilen zugeordnet →
+            ${j.stromkreise} Stromkreis(e), ${j.rcds} RCD(s) mit Messwerten.</div>
+          <div style="color:#666;margin-top:4px;">Erkannte Spalten: ${esc((j.erkannteSpalten || []).join(', '))}</div>
+          ${(j.unbekannteSpalten || []).length ? `<div style="color:#888;">Ignoriert: ${esc(j.unbekannteSpalten.join(', '))}</div>` : ''}
+          ${liste ? `<details style="margin-top:6px;"><summary style="color:#e65100;cursor:pointer;">${j.nichtZugeordnet.length} Zeile(n) nicht zugeordnet</summary><ul style="margin:4px 0 0 16px;">${liste}</ul></details>` : ''}
+        </div>`;
+      if (btn) btn.disabled = !(j.stromkreise || j.rcds);
+    } catch (e) {
+      if (out) out.innerHTML = `<div style="color:#b71c1c;">Fehler: ${esc(e.message)}</div>`;
     }
   }
 
@@ -1510,6 +1702,8 @@
     openVerteilerKiScan, _kiFileChosen, _kiRun,
     _kiSetVerteiler, _kiSetGruppe, _kiSetAbgang,
     _kiAddGruppe, _kiRemoveGruppe, _kiAddAbgang, _kiRemoveAbgang, _kiImport,
+    _kiWaehle, _kiSetImport,
+    openMessgeraetDialog, _mgExport, _mgDateiGewaehlt, _mgImport,
     addRcd, editRcd, openRcdModal, _saveRcdModal, deleteRcd,
     addSicherung, addSicherungDirekt, saveSicherungField, saveRcdField, deleteSicherung,
     _sigClear, _sigSkip, _sigSave, _sigFullscreen,

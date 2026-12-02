@@ -119,8 +119,19 @@ final class Vde0100Database
             // Spalte existiert bereits – ignorieren
         }
 
-        // Datenmigration (v2.7.2): bestehende Sicherungen in RCD-Struktur überführen
-        $needsMigration = (int)$db->query(
+        // Datenmigration (v2.7.2): bestehende Sicherungen in RCD-Struktur überführen.
+        // Läuft nur EINMAL (Marker in vde0100_meta). Früher lief sie bei jedem Request
+        // und verschob bewusst angelegte „Abgänge ohne RCD“ (rcdId NULL) in eine neue
+        // RCD-Gruppe „Direktabgänge“ (v3.0.37).
+        $db->exec("CREATE TABLE IF NOT EXISTS vde0100_meta (
+            schluessel TEXT PRIMARY KEY,
+            wert       TEXT NOT NULL DEFAULT ''
+        )");
+        $markerStmt = $db->prepare("SELECT COUNT(*) FROM vde0100_meta WHERE schluessel = ?");
+        $markerStmt->execute(['rcd_migration_v272']);
+        $bereitsMigriert = (int)$markerStmt->fetchColumn() > 0;
+
+        $needsMigration = $bereitsMigriert ? 0 : (int)$db->query(
             "SELECT COUNT(*) FROM vde0100_sicherungen WHERE rcdId IS NULL"
         )->fetchColumn();
 
@@ -167,6 +178,12 @@ final class Vde0100Database
                 );
                 $upd->execute([$rcdId, $vid]);
             }
+        }
+        if (!$bereitsMigriert) {
+            try {
+                $db->prepare("INSERT INTO vde0100_meta (schluessel, wert) VALUES (?, ?)")
+                   ->execute(['rcd_migration_v272', date('Y-m-d H:i:s')]);
+            } catch (\PDOException $e) { /* paralleler Request hat den Marker bereits gesetzt */ }
         }
 
         // ── v2.8.0: neue Messfelder je Abgang (Zi, Polarität) ────────

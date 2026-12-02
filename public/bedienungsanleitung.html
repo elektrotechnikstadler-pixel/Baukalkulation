@@ -527,6 +527,34 @@
           länger als 24 Stunden bestehen.</li>
       </ul>
       <p>Module lassen sich in den Einstellungen aktivieren; sie erscheinen dann in der Seitenleiste.</p>
+
+      <h3 id="vde0100">VDE 0100 – Prüfprotokolle</h3>
+      <p>Ein Protokoll gliedert sich in Gebäude → Verteiler → RCD (FI) → Stromkreise. Stromkreise ohne vorgeschalteten
+        FI legen Sie unter <em>Abgänge ohne RCD</em> direkt am Verteiler an; sie erscheinen im PDF als eigene Gruppe.
+        Ein <strong>fixiertes</strong> Protokoll ist schreibgeschützt: Gebäude, Verteiler, RCDs und Stromkreise lassen sich
+        dann weder ändern noch löschen. „Kopieren“ übernimmt den vollständigen Aufbau samt Abgängen ohne RCD und den Angaben
+        zum Messgerät.</p>
+      <p><strong>Verteiler per KI erkennen:</strong> Beim Verteiler-Anlegen ein Foto <em>oder</em> einen Verteilerplan als
+        PDF (auch mehrseitig, max. 10&nbsp;MB) wählen. Voraussetzung ist ein Gemini-API-Schlüssel unter Einstellungen → KI.
+        Enthält das Dokument mehrere Verteiler, erscheint je Verteiler ein Reiter; per Haken wählen Sie, welche übernommen
+        werden. Erkennung und Werte vor dem Übernehmen prüfen – Gruppen ohne FI sind mit „Abgänge ohne RCD“ markiert.
+        Gescannte, schlecht lesbare Pläne liefern weniger zuverlässige Ergebnisse.</p>
+      <p><strong>Austausch mit Prüfgeräten (Knopf „🔌 Messgerät“ im Protokoll):</strong></p>
+      <ul>
+        <li><em>Exportieren</em> schreibt den Aufbau (Gebäude, Verteiler, RCD, Stromkreis, In, Querschnitt) und vorhandene
+          Messwerte als CSV (Excel-kompatibel, Semikolon, Dezimalkomma). Format „Metrel“ bzw. „Gossen Metrawatt“ wählt die
+          dort üblichen Spaltennamen. Die Datei importieren Sie in <em>Metrel ES Manager</em> (Excel-Konverter) bzw.
+          <em>Gossen Metrawatt ETC / IZYTRONIQ</em> als Struktur und übertragen sie von dort ins Prüfgerät.</li>
+        <li><em>Importieren</em> liest einen CSV-Export der Prüfsoftware (Excel-Dateien vorher „Speichern unter → CSV“).
+          Zuordnung über Verteiler + Stromkreis (bei Gleichnamigen zusätzlich Gebäude bzw. RCD) oder über die Spalte
+          „BK-ID“ aus dem Export. Übernommen werden Riso, Zs (Z L-PE), Zi (Z L-N), Re/RPE, IΔ und tA (beim RCD), Polarität
+          und Bewertung (i.O./n.i.O.). Zuerst erscheint eine Vorschau mit nicht zugeordneten Zeilen; erst „Messwerte
+          übernehmen“ speichert. Leere Felder überschreiben nichts, „&gt;999“ wird als 999 übernommen.</li>
+      </ul>
+      <div class="warn">Die herstellereigenen Dateiformate (Metrel <code>.padfx</code>/<code>.atfx</code>, Gossen
+        <code>.etc</code>/IZYTRONIQ-Datenbank) werden nicht direkt gelesen oder geschrieben – der Austausch läuft immer
+        über CSV aus bzw. in die Hersteller-Software. Die Spaltenerkennung ist tolerant; heißt eine Spalte anders, wird
+        sie in der Vorschau unter „Ignoriert“ angezeigt und kann in Excel umbenannt werden (z.&nbsp;B. in „Zs“).</div>
     </section>
 
     <section id="einstellungen">

@@ -12,7 +12,7 @@
         "diagnose_fehlbuchungen", "get_zeiterfassung_historie",
         "repair_bookings_bulk", "get_sollstunden", "set_sollstunden_tag",
         "set_soll_tage_woche", "get_sollstunden_extended", "get_gleitzeitkonto_buchungen",
-        "save_gleitzeitkonto_buchung", "load_wochenpruefung", "save_wochenpruefung",
+        "load_wochenpruefung", "save_wochenpruefung",
         "load_tagespruefung", "save_tagespruefung",
         "load_wochenplanung",
         "export_wochenplan_ical", "archive_all_schnellnotizen", "delete_schnellnotiz",
@@ -41,12 +41,8 @@
             "foto_ai_available"
         ],
         "vde0100": [
-            "ping", "protokoll_list", "protokoll_get", "protokoll_delete",
-            "protokoll_fixieren", "protokoll_kopieren", "protokoll_save_pruefdatum",
-            "protokoll_pdf", "gebaeude_save", "gebaeude_delete", "verteiler_save",
-            "verteiler_delete", "verteiler_ki_scan", "verteiler_ki_import", "rcd_save",
-            "rcd_delete", "sicherung_save", "sicherung_delete", "template_list", "template_save",
-            "template_delete", "template_insert"
+            "ping", "protokoll_delete", "protokoll_save_pruefdatum", "protokoll_pdf",
+            "template_list", "template_save", "template_delete", "template_insert"
         ]
     },
     "din1090": [

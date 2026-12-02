@@ -11,6 +11,7 @@
 //   verteiler_ki_scan, verteiler_ki_import
 //   rcd_save, rcd_delete
 //   sicherung_save, sicherung_delete
+//   messgeraet_export, messgeraet_import (CSV-Austausch Metrel / Gossen Metrawatt, v3.0.37)
 // ============================================================
 
 namespace App\Modules\Vde0100;
@@ -22,6 +23,7 @@ use Dompdf\Dompdf;
 use Dompdf\Options;
 
 require_once __DIR__ . '/../Vde0100Database.php';
+require_once __DIR__ . '/MessgeraetCsv.php';
 
 class Module extends AbstractModule
 {
@@ -69,6 +71,10 @@ class Module extends AbstractModule
             // ── Sicherungen ───────────────────────────────────
             case 'sicherung_save':   $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->sicherungSave();   break;
             case 'sicherung_delete': $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->sicherungDelete(); break;
+
+            // ── Prüfgeräte-Austausch (CSV) ────────────────────
+            case 'messgeraet_export': $this->requirePerm('canReadVde0100');  $this->messgeraetExport(); break;
+            case 'messgeraet_import': $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->messgeraetImport(); break;
             // ── Gruppen-Vorlagen ──────────────────────────────────
             case 'template_list':   $this->requirePerm('canReadVde0100');  $this->templateList();   break;
             case 'template_save':   $this->requirePerm('canWriteVde0100'); Auth::requirePost(); $this->templateSave();   break;
@@ -93,6 +99,36 @@ class Module extends AbstractModule
         $row->execute([$id]);
         $r = $row->fetch(\PDO::FETCH_ASSOC);
         return $r && $r['status'] === 'fixiert';
+    }
+
+    /** Protokoll-ID eines Baum-Elements (null = Element existiert nicht). */
+    private function protokollIdVon(string $ebene, int $id): ?int
+    {
+        $sql = match ($ebene) {
+            'gebaeude'  => "SELECT protokollId FROM vde0100_gebaeude WHERE id = ?",
+            'verteiler' => "SELECT g.protokollId FROM vde0100_verteiler v
+                            INNER JOIN vde0100_gebaeude g ON g.id = v.gebaeudeId WHERE v.id = ?",
+            'rcd'       => "SELECT g.protokollId FROM vde0100_rcd r
+                            INNER JOIN vde0100_verteiler v ON v.id = r.verteilerId
+                            INNER JOIN vde0100_gebaeude g ON g.id = v.gebaeudeId WHERE r.id = ?",
+            'sicherung' => "SELECT g.protokollId FROM vde0100_sicherungen s
+                            INNER JOIN vde0100_verteiler v ON v.id = s.verteilerId
+                            INNER JOIN vde0100_gebaeude g ON g.id = v.gebaeudeId WHERE s.id = ?",
+            default     => throw new \InvalidArgumentException($ebene),
+        };
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([$id]);
+        $pid = $stmt->fetchColumn();
+        return $pid === false || $pid === null ? null : (int)$pid;
+    }
+
+    /** Bricht mit 400 ab, wenn das Element zu einem fixierten Protokoll gehört. */
+    private function pruefeNichtFixiert(string $ebene, int $id): void
+    {
+        $pid = $this->protokollIdVon($ebene, $id);
+        if ($pid !== null && $this->isFixiert($pid)) {
+            \jsonOut(['error' => 'Protokoll ist fixiert.'], 400);
+        }
     }
 
     private function h(string $v): string
@@ -303,11 +339,11 @@ class Module extends AbstractModule
         if ($this->isFixiert($id)) \jsonOut(['error' => 'Fixiertes Protokoll kann nicht gelöscht werden.'], 400);
 
         // Cascade: sicherungen -> rcd -> verteiler -> gebaeude -> protokoll
+        // Über verteilerId, damit auch Abgänge ohne RCD (rcdId NULL) gelöscht werden.
         $this->db->prepare(
-            "DELETE FROM vde0100_sicherungen WHERE rcdId IN (
-               SELECT r.id FROM vde0100_rcd r
-               INNER JOIN vde0100_verteiler v ON v.id = r.verteilerId
-               INNER JOIN vde0100_gebaeude g  ON g.id = v.gebaeudeId
+            "DELETE FROM vde0100_sicherungen WHERE verteilerId IN (
+               SELECT v.id FROM vde0100_verteiler v
+               INNER JOIN vde0100_gebaeude g ON g.id = v.gebaeudeId
                WHERE g.protokollId = ?
              )"
         )->execute([$id]);
@@ -351,8 +387,9 @@ class Module extends AbstractModule
               bemerkung, norm, projektnummer, pruef_datum,
               sichtpruefung_status, sichtpruefung_bem,
               funktionspruefung_status, funktionspruefung_bem,
-              anlagenanschrift, kundenanschrift, netzbetreiber)
-             VALUES (?,?,?,'entwurf',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+              anlagenanschrift, kundenanschrift, netzbetreiber,
+              messgeraet_hersteller, messgeraet_typ, messgeraet_kalibrierung)
+             VALUES (?,?,?,'entwurf',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
         );
         $ins->execute([
             $neuTitel, $src['kundeId'], $src['baustelleId'],
@@ -363,8 +400,31 @@ class Module extends AbstractModule
             $src['sichtpruefung_status'], $src['sichtpruefung_bem'],
             $src['funktionspruefung_status'], $src['funktionspruefung_bem'],
             $src['anlagenanschrift'] ?? '', $src['kundenanschrift'] ?? '', $src['netzbetreiber'] ?? '',
+            $src['messgeraet_hersteller'] ?? '', $src['messgeraet_typ'] ?? '', $src['messgeraet_kalibrierung'] ?? '',
         ]);
         $newProtokollId = (int)$this->db->lastInsertId();
+
+        $insS = $this->db->prepare(
+            "INSERT INTO vde0100_sicherungen
+             (rcdId, verteilerId, bezeichnung, typ, nennstrom, leiterquerschnitt,
+              messung_iso, messung_zs, messung_rcd_id, messung_rcd_tt,
+              messung_rb, messung_re, messung_zi, messung_polaritaet,
+              pruefstatus, sortPos, bemerkung)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        );
+        $kopiereSicherungen = function (string $where, array $params, ?int $newRcdId, int $newVtId) use ($insS): void {
+            $sRows = $this->db->prepare("SELECT * FROM vde0100_sicherungen WHERE $where ORDER BY sortPos, id");
+            $sRows->execute($params);
+            foreach ($sRows->fetchAll(\PDO::FETCH_ASSOC) as $s) {
+                $insS->execute([
+                    $newRcdId, $newVtId,
+                    $s['bezeichnung'], $s['typ'], $s['nennstrom'], $s['leiterquerschnitt'],
+                    $s['messung_iso'], $s['messung_zs'], $s['messung_rcd_id'], $s['messung_rcd_tt'],
+                    $s['messung_rb'], $s['messung_re'], $s['messung_zi'], $s['messung_polaritaet'],
+                    $s['pruefstatus'], $s['sortPos'], $s['bemerkung'],
+                ]);
+            }
+        };
 
         // Gebäude kopieren
         $gebRows = $this->db->prepare(
@@ -413,28 +473,11 @@ class Module extends AbstractModule
                     ]);
                     $newRcdId = (int)$this->db->lastInsertId();
 
-                    // Sicherungen kopieren
-                    $sRows = $this->db->prepare(
-                        "SELECT * FROM vde0100_sicherungen WHERE rcdId = ? ORDER BY sortPos, id"
-                    );
-                    $sRows->execute([$r['id']]);
-                    foreach ($sRows->fetchAll(\PDO::FETCH_ASSOC) as $s) {
-                        $this->db->prepare(
-                            "INSERT INTO vde0100_sicherungen
-                             (rcdId, verteilerId, bezeichnung, typ, nennstrom, leiterquerschnitt,
-                              messung_iso, messung_zs, messung_rcd_id, messung_rcd_tt,
-                              messung_rb, messung_re, messung_zi, messung_polaritaet,
-                              pruefstatus, sortPos, bemerkung)
-                             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
-                        )->execute([
-                            $newRcdId, $newVtId,
-                            $s['bezeichnung'], $s['typ'], $s['nennstrom'], $s['leiterquerschnitt'],
-                            $s['messung_iso'], $s['messung_zs'], $s['messung_rcd_id'], $s['messung_rcd_tt'],
-                            $s['messung_rb'], $s['messung_re'], $s['messung_zi'], $s['messung_polaritaet'],
-                            $s['pruefstatus'], $s['sortPos'], $s['bemerkung'],
-                        ]);
-                    }
+                    $kopiereSicherungen('rcdId = ?', [$r['id']], $newRcdId, $newVtId);
                 }
+
+                // Abgänge ohne RCD (rcdId NULL) kopieren
+                $kopiereSicherungen('verteilerId = ? AND rcdId IS NULL', [$v['id']], null, $newVtId);
             }
         }
 
@@ -523,12 +566,11 @@ class Module extends AbstractModule
         $protokollId = (int)($this->body['protokollId'] ?? 0);
         if ($id <= 0) \jsonOut(['error' => 'Fehlende ID.'], 400);
         if ($protokollId > 0 && $this->isFixiert($protokollId)) \jsonOut(['error' => 'Protokoll ist fixiert.'], 400);
+        $this->pruefeNichtFixiert('gebaeude', $id);
 
         $this->db->prepare(
-            "DELETE FROM vde0100_sicherungen WHERE rcdId IN (
-               SELECT r.id FROM vde0100_rcd r
-               INNER JOIN vde0100_verteiler v ON v.id = r.verteilerId
-               WHERE v.gebaeudeId = ?
+            "DELETE FROM vde0100_sicherungen WHERE verteilerId IN (
+               SELECT id FROM vde0100_verteiler WHERE gebaeudeId = ?
              )"
         )->execute([$id]);
         $this->db->prepare(
@@ -563,7 +605,8 @@ class Module extends AbstractModule
         $gRow = $this->db->prepare("SELECT protokollId FROM vde0100_gebaeude WHERE id=?");
         $gRow->execute([$gebaeudeId]);
         $g = $gRow->fetch(\PDO::FETCH_ASSOC);
-        if ($g && $this->isFixiert((int)$g['protokollId'])) \jsonOut(['error' => 'Protokoll ist fixiert.'], 400);
+        if (!$g) \jsonOut(['error' => 'Gebäude nicht gefunden.'], 404);
+        if ($this->isFixiert((int)$g['protokollId'])) \jsonOut(['error' => 'Protokoll ist fixiert.'], 400);
 
         if ($id > 0) {
             $stmt = $this->db->prepare(
@@ -592,9 +635,8 @@ class Module extends AbstractModule
     {
         $id = (int)($this->body['id'] ?? 0);
         if ($id <= 0) \jsonOut(['error' => 'Fehlende ID.'], 400);
-        $this->db->prepare(
-            "DELETE FROM vde0100_sicherungen WHERE rcdId IN (SELECT id FROM vde0100_rcd WHERE verteilerId = ?)"
-        )->execute([$id]);
+        $this->pruefeNichtFixiert('verteiler', $id);
+        $this->db->prepare("DELETE FROM vde0100_sicherungen WHERE verteilerId = ?")->execute([$id]);
         $this->db->prepare("DELETE FROM vde0100_rcd WHERE verteilerId = ?")->execute([$id]);
         $this->db->prepare("DELETE FROM vde0100_verteiler WHERE id = ?")->execute([$id]);
         \jsonOut(['ok' => true]);
@@ -612,35 +654,41 @@ class Module extends AbstractModule
 
         $mimeType = trim((string)($this->body['mimeType'] ?? ''));
         $data     = (string)($this->body['data'] ?? '');
-        $allowed  = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        // v3.0.37: auch (mehrseitige) PDF-Verteilerpläne – Gemini verarbeitet PDFs nativ.
+        $allowed  = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
         if (!in_array($mimeType, $allowed, true)) {
-            \jsonOut(['error' => 'Nur Fotos erlaubt (JPG, PNG, WEBP, GIF).'], 400);
+            \jsonOut(['error' => 'Nur Fotos oder PDF erlaubt (JPG, PNG, WEBP, GIF, PDF).'], 400);
         }
-        if ($data === '') \jsonOut(['error' => 'Keine Bilddaten übermittelt.'], 400);
-        if (strlen($data) > 14_000_000) \jsonOut(['error' => 'Bild zu groß (max. 10 MB).'], 400);
+        if ($data === '') \jsonOut(['error' => 'Keine Datei übermittelt.'], 400);
+        if (strlen($data) > 14_000_000) \jsonOut(['error' => 'Datei zu groß (max. 10 MB).'], 400);
         // Nur Base64-Zeichen erlaubt (OWASP Input Validation)
         if (!preg_match('/^[A-Za-z0-9+\/=]+$/', $data)) {
-            \jsonOut(['error' => 'Ungültige Bilddaten (kein gültiges Base64).'], 400);
+            \jsonOut(['error' => 'Ungültige Dateidaten (kein gültiges Base64).'], 400);
         }
 
-        $prompt = 'Analysiere dieses Foto eines elektrischen Verteilers / Unterverteilers / Baustromverteilers'
-            . ' und extrahiere seinen Aufbau. Antworte ausschließlich mit einem JSON-Objekt (kein Markdown,'
-            . ' kein zusätzlicher Text) mit folgender Struktur:'
-            . ' { "bezeichnung": String, "nennstrom": Zahl|null, "rcd_gruppen": [ { "bezeichnung": String,'
-            . ' "nennstrom": Zahl|null, "nennfehlerstrom": Zahl|null, "typ": String, "sicherungen": [ { "bezeichnung": String,'
-            . ' "typ": String, "nennstrom": Zahl|null, "leiterquerschnitt": String } ] } ] }.'
-            . ' "bezeichnung" des Verteilers: Typenschild-Angabe oder eine sinnvolle Kurzbeschreibung (z.B. "Baustromverteiler"),'
-            . ' leerer String wenn nichts erkennbar.'
+        $verteilerSchema = '{ "bezeichnung": String, "nennstrom": Zahl|null, "rcd_gruppen": [ { "bezeichnung": String,'
+            . ' "ohne_rcd": Boolean, "nennstrom": Zahl|null, "nennfehlerstrom": Zahl|null, "typ": String, "sicherungen": [ { "bezeichnung": String,'
+            . ' "typ": String, "nennstrom": Zahl|null, "leiterquerschnitt": String } ] } ] }';
+        $prompt = 'Analysiere dieses Dokument. Es ist entweder ein Foto eines elektrischen Verteilers / Unterverteilers /'
+            . ' Baustromverteilers oder ein (ggf. mehrseitiger) Verteilerplan bzw. Stromlaufplan/Übersichtsschaltplan als PDF.'
+            . ' Extrahiere den Aufbau ALLER enthaltenen Verteiler. Antworte ausschließlich mit einem JSON-Objekt (kein Markdown,'
+            . ' kein zusätzlicher Text) mit folgender Struktur: { "verteiler": [ ' . $verteilerSchema . ' ] }.'
+            . ' Lege für jeden eigenständigen Verteiler (z.B. Hauptverteilung, UV EG, UV OG) genau einen Eintrag in "verteiler" an.'
+            . ' Erstreckt sich ein Verteiler über mehrere Seiten, fasse ihn zu EINEM Eintrag zusammen.'
+            . ' "bezeichnung" des Verteilers: Beschriftung/Planbezeichnung, Typenschild-Angabe oder eine sinnvolle Kurzbeschreibung'
+            . ' (z.B. "Baustromverteiler"), leerer String wenn nichts erkennbar.'
             . ' "nennstrom" des Verteilers ist die Haupteinspeisung/-sicherung in Ampere, null wenn nicht erkennbar.'
-            . ' "rcd_gruppen": eine Gruppe je sichtbarem FI/RCD-Schutzschalter im Verteiler.'
-            . ' "bezeichnung" der Gruppe z.B. "FI 40A/30mA Typ A". "nennstrom" (A) und "nennfehlerstrom" (mA) des FI,'
-            . ' "typ" ist der FI-Typ (z.B. "A", "B", "AC", "F"), leerer String wenn nicht erkennbar.'
-            . ' Abgänge OHNE erkennbaren vorgeschalteten FI fasse in einer zusätzlichen Gruppe'
-            . ' "bezeichnung":"Abgänge ohne RCD" zusammen (nennstrom/nennfehlerstrom dann null, typ leer).'
-            . ' "sicherungen" sind die einzelnen Leitungsschutzschalter unterhalb eines FI:'
-            . ' "bezeichnung" (Beschriftung/Verwendungszweck, sonst z.B. "B16"), "typ" (z.B. "LS", "NH", "Sonstige"),'
-            . ' "nennstrom" in Ampere (z.B. 16 für B16), "leiterquerschnitt" in mm² als String, leerer String wenn nicht erkennbar.'
-            . ' Wenn kein Verteiler erkennbar ist, gib { "bezeichnung": "", "nennstrom": null, "rcd_gruppen": [] } zurück.';
+            . ' "rcd_gruppen": eine Gruppe je FI/RCD-Schutzschalter (auch FI/LS-Kombination) im Verteiler.'
+            . ' "bezeichnung" der Gruppe z.B. "FI 40A/30mA Typ A" oder die Betriebsmittelkennzeichnung (z.B. "-F1").'
+            . ' "nennstrom" (A) und "nennfehlerstrom" (mA) des FI,'
+            . ' "typ" ist der FI-Typ (z.B. "A", "B", "AC", "F"), leerer String wenn nicht erkennbar. "ohne_rcd" ist dann false.'
+            . ' Abgänge OHNE vorgeschalteten FI fasse in einer zusätzlichen Gruppe'
+            . ' "bezeichnung":"Abgänge ohne RCD", "ohne_rcd": true zusammen (nennstrom/nennfehlerstrom dann null, typ leer).'
+            . ' "sicherungen" sind die einzelnen Leitungsschutzschalter/Stromkreise unterhalb eines FI:'
+            . ' "bezeichnung" (Beschriftung/Verwendungszweck bzw. Stromkreisbezeichnung, sonst z.B. "B16"), "typ" (z.B. "LS", "NH", "Sonstige"),'
+            . ' "nennstrom" in Ampere (z.B. 16 für B16), "leiterquerschnitt" in mm² als String (z.B. "2,5" aus "NYM-J 3x2,5"),'
+            . ' leerer String wenn nicht erkennbar.'
+            . ' Wenn kein Verteiler erkennbar ist, gib { "verteiler": [] } zurück.';
 
         $payload = [
             'contents' => [[
@@ -652,7 +700,8 @@ class Module extends AbstractModule
             'generationConfig' => [
                 'response_mime_type' => 'application/json',
                 'temperature'        => 0.1,
-                'maxOutputTokens'    => 8192,
+                // Mehrseitige Pläne mit mehreren Verteilern erzeugen deutlich längere Antworten.
+                'maxOutputTokens'    => 32768,
             ],
         ];
 
@@ -660,7 +709,7 @@ class Module extends AbstractModule
                        . rawurlencode($model) . ':generateContent?key=' . rawurlencode($apiKey);
         $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        $responseBody = $this->callGemini($url, $jsonPayload);
+        $responseBody = $this->callGemini($url, $jsonPayload, $apiKey);
         if ($responseBody === false) {
             \jsonOut(['error' => 'Gemini API nicht erreichbar. Bitte Internetverbindung prüfen.'], 502);
         }
@@ -678,31 +727,58 @@ class Module extends AbstractModule
             if (isset($part['text']) && !($part['thought'] ?? false)) { $text = $part['text']; break; }
         }
 
-        $verteiler = $this->parseVerteilerKiResponse($text);
-        if ($verteiler === null) {
+        $liste = $this->parseVerteilerKiResponse($text);
+        if ($liste === null) {
             \jsonOut(['error' => 'Antwort der KI konnte nicht ausgewertet werden.'], 502);
         }
-        if (empty($verteiler['rcd_gruppen']) && $verteiler['bezeichnung'] === '') {
-            \jsonOut([
-                'ok'        => true,
-                'verteiler' => $verteiler,
-                'hint'      => 'Kein Verteiler auf dem Foto erkannt. Bitte prüfen oder manuell ergänzen.',
-            ]);
+        $leer = ['bezeichnung' => '', 'nennstrom' => null, 'rcd_gruppen' => []];
+        // `verteiler` (erster Eintrag) bleibt für ältere Clients erhalten (E-088),
+        // `verteilerListe` enthält alle erkannten Verteiler (mehrseitige PDF-Pläne).
+        $antwort = ['ok' => true, 'verteiler' => $liste[0] ?? $leer, 'verteilerListe' => $liste];
+        if ($liste === []) {
+            $antwort['hint'] = 'Kein Verteiler im Dokument erkannt. Bitte prüfen oder manuell ergänzen.';
         }
-
-        \jsonOut(['ok' => true, 'verteiler' => $verteiler]);
+        \jsonOut($antwort);
     }
 
-    /** Parst die Gemini-Antwort in ein normalisiertes Verteiler-Array (oder null bei Parse-Fehler). */
+    /**
+     * Parst die Gemini-Antwort in eine Liste normalisierter Verteiler (oder null bei Parse-Fehler).
+     * Akzeptiert das neue Format `{ "verteiler": [ … ] }` und das alte Einzelobjekt.
+     *
+     * @return ?list<array{bezeichnung:string, nennstrom:?float, rcd_gruppen:list<array<string,mixed>>}>
+     */
     private function parseVerteilerKiResponse(string $text): ?array
     {
         $text = trim($text);
         // Markdown-Fences entfernen, falls KI sie trotzdem liefert
-        $text = preg_replace('/^```(?:json)?\s*/i', '', $text);
-        $text = preg_replace('/\s*```$/', '', $text);
+        $text = (string)preg_replace('/^```(?:json)?\s*/i', '', $text);
+        $text = (string)preg_replace('/\s*```$/', '', $text);
         $decoded = json_decode(trim($text), true);
         if (!is_array($decoded)) return null;
 
+        if (isset($decoded['verteiler']) && is_array($decoded['verteiler'])) {
+            $roh = $decoded['verteiler'];
+        } elseif (array_is_list($decoded)) {
+            $roh = $decoded;
+        } else {
+            $roh = [$decoded];
+        }
+
+        $liste = [];
+        foreach ($roh as $v) {
+            if (!is_array($v)) continue;
+            $n = $this->normalisiereKiVerteiler($v);
+            if ($n['bezeichnung'] === '' && $n['rcd_gruppen'] === []) continue;
+            $liste[] = $n;
+        }
+        return $liste;
+    }
+
+    /** @return array{bezeichnung:string, nennstrom:?float, rcd_gruppen:list<array<string,mixed>>} */
+    private function normalisiereKiVerteiler(array $decoded): array
+    {
+        $zahl = static fn($w): ?float => is_scalar($w) && is_numeric(str_replace(',', '.', (string)$w))
+            ? (float)str_replace(',', '.', (string)$w) : null;
         $gruppen = [];
         foreach ((array)($decoded['rcd_gruppen'] ?? []) as $rg) {
             if (!is_array($rg)) continue;
@@ -710,38 +786,53 @@ class Module extends AbstractModule
             foreach ((array)($rg['sicherungen'] ?? []) as $s) {
                 if (!is_array($s)) continue;
                 $sicherungen[] = [
-                    'bezeichnung'       => (string)($s['bezeichnung'] ?? ''),
-                    'typ'               => (string)($s['typ'] ?? ''),
-                    'nennstrom'         => isset($s['nennstrom']) && $s['nennstrom'] !== '' ? (float)$s['nennstrom'] : null,
-                    'leiterquerschnitt' => (string)($s['leiterquerschnitt'] ?? ''),
+                    'bezeichnung'       => mb_substr((string)($s['bezeichnung'] ?? ''), 0, 200),
+                    'typ'               => mb_substr((string)($s['typ'] ?? ''), 0, 40),
+                    'nennstrom'         => $zahl($s['nennstrom'] ?? null),
+                    'leiterquerschnitt' => mb_substr((string)($s['leiterquerschnitt'] ?? ''), 0, 20),
                 ];
             }
+            $bez = mb_substr((string)($rg['bezeichnung'] ?? 'RCD'), 0, 200);
+            $nf  = $zahl($rg['nennfehlerstrom'] ?? null);
+            $ohneRcd = !empty($rg['ohne_rcd'])
+                || ($nf === null && preg_match('/ohne\s*(rcd|fi)|direktabg/i', $bez) === 1);
             $gruppen[] = [
-                'bezeichnung'     => (string)($rg['bezeichnung'] ?? 'RCD'),
-                'nennstrom'       => isset($rg['nennstrom']) && $rg['nennstrom'] !== '' ? (float)$rg['nennstrom'] : null,
-                'nennfehlerstrom' => isset($rg['nennfehlerstrom']) && $rg['nennfehlerstrom'] !== '' ? (float)$rg['nennfehlerstrom'] : null,
-                'typ'             => (string)($rg['typ'] ?? ''),
+                'bezeichnung'     => $bez,
+                'ohne_rcd'        => $ohneRcd,
+                'nennstrom'       => $ohneRcd ? null : $zahl($rg['nennstrom'] ?? null),
+                'nennfehlerstrom' => $ohneRcd ? null : $nf,
+                'typ'             => $ohneRcd ? '' : mb_substr((string)($rg['typ'] ?? ''), 0, 20),
                 'sicherungen'     => $sicherungen,
             ];
         }
 
         return [
-            'bezeichnung' => (string)($decoded['bezeichnung'] ?? ''),
-            'nennstrom'   => isset($decoded['nennstrom']) && $decoded['nennstrom'] !== '' ? (float)$decoded['nennstrom'] : null,
+            'bezeichnung' => mb_substr((string)($decoded['bezeichnung'] ?? ''), 0, 200),
+            'nennstrom'   => $zahl($decoded['nennstrom'] ?? null),
             'rcd_gruppen' => $gruppen,
         ];
     }
 
     /** HTTP-Call an Gemini (curl mit file_get_contents-Fallback). */
-    private function callGemini(string $url, string $payload): string|false
+    private function callGemini(string $url, string $payload, #[\SensitiveParameter] string $apiKey = ''): string|false
     {
+        // Tests: aufgezeichnete Antwort statt Google (E-037) – <dir>/<key>/POST_vde0100_verteiler.json
+        $fake = getenv('BK_GEMINI_FAKE_DIR');
+        if (is_string($fake) && $fake !== '') {
+            $ordner = preg_replace('/[^A-Za-z0-9-]/', '', $apiKey) ?? '';
+            $datei  = rtrim($fake, '/\\') . '/' . $ordner . '/POST_vde0100_verteiler.json';
+            if ($ordner === '' || $ordner === 'fake-offline' || !is_file($datei)) {
+                return false;
+            }
+            return (string)file_get_contents($datei);
+        }
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
             curl_setopt_array($ch, [
                 CURLOPT_POST           => true,
                 CURLOPT_POSTFIELDS     => $payload,
                 CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT        => 45,
+                CURLOPT_TIMEOUT        => 120,
                 CURLOPT_CONNECTTIMEOUT => 10,
                 CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
             ]);
@@ -754,7 +845,7 @@ class Module extends AbstractModule
             'method'        => 'POST',
             'header'        => "Content-Type: application/json\r\n",
             'content'       => $payload,
-            'timeout'       => 45,
+            'timeout'       => 120,
             'ignore_errors' => true,
         ]]);
         $r = @file_get_contents($url, false, $ctx);
@@ -800,13 +891,12 @@ class Module extends AbstractModule
         $vRow = $this->db->prepare("SELECT gebaeudeId FROM vde0100_verteiler WHERE id=?");
         $vRow->execute([$verteilerId]);
         $vData = $vRow->fetch(\PDO::FETCH_ASSOC);
-        if ($vData) {
-            $gRow = $this->db->prepare("SELECT protokollId FROM vde0100_gebaeude WHERE id=?");
-            $gRow->execute([$vData['gebaeudeId']]);
-            $gData = $gRow->fetch(\PDO::FETCH_ASSOC);
-            if ($gData && $this->isFixiert((int)$gData['protokollId'])) {
-                \jsonOut(['error' => 'Protokoll ist fixiert.'], 400);
-            }
+        if (!$vData) \jsonOut(['error' => 'Verteiler nicht gefunden.'], 404);
+        $gRow = $this->db->prepare("SELECT protokollId FROM vde0100_gebaeude WHERE id=?");
+        $gRow->execute([$vData['gebaeudeId']]);
+        $gData = $gRow->fetch(\PDO::FETCH_ASSOC);
+        if ($gData && $this->isFixiert((int)$gData['protokollId'])) {
+            \jsonOut(['error' => 'Protokoll ist fixiert.'], 400);
         }
 
         $messRcdId = isset($b['messung_rcd_id']) && $b['messung_rcd_id'] !== '' ? (float)$b['messung_rcd_id'] : null;
@@ -839,6 +929,7 @@ class Module extends AbstractModule
     {
         $id = (int)($this->body['id'] ?? 0);
         if ($id <= 0) \jsonOut(['error' => 'Fehlende ID.'], 400);
+        $this->pruefeNichtFixiert('rcd', $id);
         $this->db->prepare("DELETE FROM vde0100_sicherungen WHERE rcdId = ?")->execute([$id]);
         $this->db->prepare("DELETE FROM vde0100_rcd WHERE id = ?")->execute([$id]);
         \jsonOut(['ok' => true]);
@@ -882,10 +973,18 @@ class Module extends AbstractModule
             $rRow->execute([$rcdIdRaw]);
             $rData = $rRow->fetch(\PDO::FETCH_ASSOC);
             $verteilerId = $rData ? (int)$rData['verteilerId'] : 0;
+            if ($verteilerId <= 0) \jsonOut(['error' => 'RCD nicht gefunden.'], 404);
         } else {
             $verteilerId = isset($b['verteilerId']) && $b['verteilerId'] !== '' ? (int)$b['verteilerId'] : 0;
             if ($verteilerId <= 0) \jsonOut(['error' => 'verteilerId fehlt.'], 400);
         }
+        if ($id > 0) {
+            $this->pruefeNichtFixiert('sicherung', $id);
+        }
+        if ($this->protokollIdVon('verteiler', $verteilerId) === null) {
+            \jsonOut(['error' => 'Verteiler nicht gefunden.'], 404);
+        }
+        $this->pruefeNichtFixiert('verteiler', $verteilerId);
 
         if ($id > 0) {
             $stmt = $this->db->prepare(
@@ -920,6 +1019,7 @@ class Module extends AbstractModule
     {
         $id = (int)($this->body['id'] ?? 0);
         if ($id <= 0) \jsonOut(['error' => 'Fehlende ID.'], 400);
+        $this->pruefeNichtFixiert('sicherung', $id);
         $this->db->prepare("DELETE FROM vde0100_sicherungen WHERE id = ?")->execute([$id]);
         \jsonOut(['ok' => true]);
     }
@@ -1103,6 +1203,29 @@ class Module extends AbstractModule
                 ];
             }
 
+            // Abgänge ohne RCD als eigene Gruppe mit Flag ohne_rcd (v3.0.37)
+            $dStmt = $this->db->prepare(
+                "SELECT bezeichnung, typ, nennstrom, leiterquerschnitt
+                 FROM vde0100_sicherungen WHERE verteilerId = ? AND rcdId IS NULL ORDER BY sortPos, id"
+            );
+            $dStmt->execute([$verteilerId]);
+            $direkt = $dStmt->fetchAll(\PDO::FETCH_ASSOC);
+            if ($direkt) {
+                $rcdGruppen[] = [
+                    'bezeichnung'     => 'Abgänge ohne RCD',
+                    'ohne_rcd'        => true,
+                    'nennstrom'       => null,
+                    'nennfehlerstrom' => null,
+                    'typ'             => '',
+                    'sicherungen'     => array_map(fn($s) => [
+                        'bezeichnung'       => $s['bezeichnung'],
+                        'typ'               => $s['typ'],
+                        'nennstrom'         => $s['nennstrom'] !== null ? (float)$s['nennstrom'] : null,
+                        'leiterquerschnitt' => $s['leiterquerschnitt'],
+                    ], $direkt),
+                ];
+            }
+
             $daten = [
                 'bezeichnung' => $v['bezeichnung'],
                 'nennstrom'   => $v['nennstrom'] !== null ? (float)$v['nennstrom'] : null,
@@ -1196,6 +1319,12 @@ class Module extends AbstractModule
         }
 
         foreach ($rcdGruppen as $ri => $rg) {
+            if (!is_array($rg)) continue;
+            if (!empty($rg['ohne_rcd'])) {
+                // Abgänge direkt am Verteiler (rcdId NULL), v3.0.37
+                $this->insertSicherungen(null, $verteilerId, (array)($rg['sicherungen'] ?? []));
+                continue;
+            }
             $rStmt = $this->db->prepare(
                 "INSERT INTO vde0100_rcd
                  (verteilerId, bezeichnung, nennstrom, nennfehlerstrom, typ, sortPos)
@@ -1211,25 +1340,264 @@ class Module extends AbstractModule
             ]);
             $rcdId = (int)$this->db->lastInsertId();
 
-            foreach (($rg['sicherungen'] ?? []) as $si => $s) {
-                $sStmt = $this->db->prepare(
-                    "INSERT INTO vde0100_sicherungen
-                     (rcdId, verteilerId, bezeichnung, typ, nennstrom, leiterquerschnitt, sortPos)
-                     VALUES (?,?,?,?,?,?,?)"
-                );
-                $sStmt->execute([
-                    $rcdId,
-                    $verteilerId,
-                    $s['bezeichnung']       ?? 'Abgang ' . ($si + 1),
-                    $s['typ']               ?? 'LS',
-                    $s['nennstrom']         ?? null,
-                    $s['leiterquerschnitt'] ?? '',
-                    $si,
-                ]);
-            }
+            $this->insertSicherungen($rcdId, $verteilerId, (array)($rg['sicherungen'] ?? []));
         }
 
         return $verteilerId;
+    }
+
+    /** @param array<int, mixed> $sicherungen */
+    private function insertSicherungen(?int $rcdId, int $verteilerId, array $sicherungen): void
+    {
+        $sStmt = $this->db->prepare(
+            "INSERT INTO vde0100_sicherungen
+             (rcdId, verteilerId, bezeichnung, typ, nennstrom, leiterquerschnitt, sortPos)
+             VALUES (?,?,?,?,?,?,?)"
+        );
+        foreach (array_values($sicherungen) as $si => $s) {
+            if (!is_array($s)) continue;
+            $sStmt->execute([
+                $rcdId,
+                $verteilerId,
+                ($s['bezeichnung'] ?? '') !== '' ? $s['bezeichnung'] : 'Abgang ' . ($si + 1),
+                $s['typ']               ?? 'LS',
+                $s['nennstrom']         ?? null,
+                $s['leiterquerschnitt'] ?? '',
+                $si,
+            ]);
+        }
+    }
+
+    /**
+     * Vollständiger Baum eines Protokolls: Gebäude → Verteiler → rcd[] (→ sicherungen[]) + sicherungenDirekt[].
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function ladeBaum(int $protokollId): array
+    {
+        $gebStmt = $this->db->prepare("SELECT * FROM vde0100_gebaeude WHERE protokollId = ? ORDER BY sortPos, id");
+        $gebStmt->execute([$protokollId]);
+        $gebRows = $gebStmt->fetchAll(\PDO::FETCH_ASSOC);
+        foreach ($gebRows as &$g) {
+            $vStmt = $this->db->prepare("SELECT * FROM vde0100_verteiler WHERE gebaeudeId = ? ORDER BY sortPos, id");
+            $vStmt->execute([$g['id']]);
+            $verteiler = $vStmt->fetchAll(\PDO::FETCH_ASSOC);
+            foreach ($verteiler as &$v) {
+                $rStmt = $this->db->prepare("SELECT * FROM vde0100_rcd WHERE verteilerId = ? ORDER BY sortPos, id");
+                $rStmt->execute([$v['id']]);
+                $rcds = $rStmt->fetchAll(\PDO::FETCH_ASSOC);
+                foreach ($rcds as &$r) {
+                    $sStmt = $this->db->prepare("SELECT * FROM vde0100_sicherungen WHERE rcdId = ? ORDER BY sortPos, id");
+                    $sStmt->execute([$r['id']]);
+                    $r['sicherungen'] = $sStmt->fetchAll(\PDO::FETCH_ASSOC);
+                }
+                unset($r);
+                $v['rcd'] = $rcds;
+                $dStmt = $this->db->prepare("SELECT * FROM vde0100_sicherungen WHERE verteilerId = ? AND rcdId IS NULL ORDER BY sortPos, id");
+                $dStmt->execute([$v['id']]);
+                $v['sicherungenDirekt'] = $dStmt->fetchAll(\PDO::FETCH_ASSOC);
+            }
+            unset($v);
+            $g['verteiler'] = $verteiler;
+        }
+        unset($g);
+        return $gebRows;
+    }
+
+    // ── Prüfgeräte-Austausch (CSV, Metrel / Gossen Metrawatt) ─────────
+
+    private function messgeraetExport(): void
+    {
+        $id     = (int)($this->body['id'] ?? $_GET['id'] ?? 0);
+        $format = (string)($this->body['format'] ?? $_GET['format'] ?? 'standard');
+        if ($id <= 0) \jsonOut(['error' => 'Fehlende ID.'], 400);
+        if (!in_array($format, MessgeraetCsv::FORMATE, true)) $format = 'standard';
+
+        $stmt = $this->db->prepare("SELECT titel FROM vde0100_protokolle WHERE id = ?");
+        $stmt->execute([$id]);
+        $titel = $stmt->fetchColumn();
+        if ($titel === false) \jsonOut(['error' => 'Protokoll nicht gefunden.'], 404);
+
+        $csv  = MessgeraetCsv::export($this->ladeBaum($id), $format);
+        $name = preg_replace('/[^A-Za-z0-9_-]+/', '_', (string)$titel) ?: 'Protokoll';
+        \jsonOut([
+            'ok'        => true,
+            'format'    => $format,
+            'dateiname' => 'VDE0100_' . trim(substr($name, 0, 60), '_') . '_' . $format . '.csv',
+            'csv'       => $csv,
+        ]);
+    }
+
+    private function messgeraetImport(): void
+    {
+        $protokollId = (int)($this->body['protokollId'] ?? 0);
+        $csv         = (string)($this->body['csv'] ?? '');
+        $vorschau    = !empty($this->body['vorschau']);
+        if ($protokollId <= 0) \jsonOut(['error' => 'protokollId fehlt.'], 400);
+        if (trim($csv) === '') \jsonOut(['error' => 'Keine CSV-Daten übermittelt.'], 400);
+        if (strlen($csv) > 3_000_000) \jsonOut(['error' => 'Datei zu groß (max. 3 MB).'], 400);
+
+        $stmt = $this->db->prepare("SELECT status FROM vde0100_protokolle WHERE id = ?");
+        $stmt->execute([$protokollId]);
+        $status = $stmt->fetchColumn();
+        if ($status === false) \jsonOut(['error' => 'Protokoll nicht gefunden.'], 404);
+        if ($status === 'fixiert') \jsonOut(['error' => 'Protokoll ist fixiert.'], 400);
+
+        $parsed = MessgeraetCsv::parse($csv);
+        $messSpalten = ['riso', 'zs', 'zi', 're', 'rcd_id', 'rcd_tt', 'polaritaet', 'status'];
+        if (array_intersect($messSpalten, $parsed['spalten']) === []) {
+            \jsonOut(['error' => 'Keine Messwert-Spalten erkannt (z.B. Riso, Zs/Z(L-PE), Zi/Z(L-N), RE/RPE, IΔ, tA, Status). '
+                . 'Erkannte Spalten: ' . (implode(', ', $parsed['spalten']) ?: 'keine')], 400);
+        }
+        if (!array_intersect(['stromkreis', 'rcd', 'bkid'], $parsed['spalten'])) {
+            \jsonOut(['error' => 'Keine Spalte für Stromkreis/RCD gefunden – Zuordnung nicht möglich.'], 400);
+        }
+
+        // Indizes über den Baum
+        $verteiler = [];
+        $sicherungById = [];
+        foreach ($this->ladeBaum($protokollId) as $g) {
+            foreach ($g['verteiler'] as $v) {
+                $eintrag = [
+                    'id' => (int)$v['id'], 'bez' => MessgeraetCsv::norm((string)$v['bezeichnung']),
+                    'geb' => MessgeraetCsv::norm((string)$g['bezeichnung']), 'rcds' => [], 'sicherungen' => [],
+                ];
+                foreach ($v['rcd'] as $r) {
+                    $eintrag['rcds'][] = ['id' => (int)$r['id'], 'bez' => MessgeraetCsv::norm((string)$r['bezeichnung'])];
+                    foreach ($r['sicherungen'] as $sx) {
+                        $eintrag['sicherungen'][] = ['id' => (int)$sx['id'], 'rcdId' => (int)$r['id'],
+                            'bez' => MessgeraetCsv::norm((string)$sx['bezeichnung']), 'rcdBez' => MessgeraetCsv::norm((string)$r['bezeichnung'])];
+                    }
+                }
+                foreach ($v['sicherungenDirekt'] as $sx) {
+                    $eintrag['sicherungen'][] = ['id' => (int)$sx['id'], 'rcdId' => null,
+                        'bez' => MessgeraetCsv::norm((string)$sx['bezeichnung']), 'rcdBez' => ''];
+                }
+                foreach ($eintrag['sicherungen'] as $sx) {
+                    $sicherungById[$sx['id']] = $sx;
+                }
+                $verteiler[] = $eintrag;
+            }
+        }
+
+        $sAenderungen = [];   // sicherungId → [feld => wert]
+        $rAenderungen = [];   // rcdId → [feld => wert]
+        $nichtZugeordnet = [];
+        $zugeordnet = 0;
+        foreach ($parsed['zeilen'] as $nr => $z) {
+            $skBez  = MessgeraetCsv::norm($z['stromkreis'] ?? '');
+            $rcdBez = MessgeraetCsv::norm($z['rcd'] ?? '');
+            $ziel   = null;
+            $grund  = '';
+
+            $bkid = (int)($z['bkid'] ?? 0);
+            if ($bkid > 0 && isset($sicherungById[$bkid])) {
+                $ziel = ['s', $sicherungById[$bkid]];
+            } else {
+                $vBez = MessgeraetCsv::norm($z['verteiler'] ?? '');
+                $gBez = MessgeraetCsv::norm($z['gebaeude'] ?? '');
+                $kand = $vBez === '' ? $verteiler : array_values(array_filter($verteiler, fn($v) => $v['bez'] === $vBez));
+                if (count($kand) > 1 && $gBez !== '') {
+                    $kand = array_values(array_filter($kand, fn($v) => $v['geb'] === $gBez));
+                }
+                if ($vBez === '' && count($kand) > 1) {
+                    // ohne Verteiler-Spalte: Stromkreis muss protokollweit eindeutig sein
+                    $treffer = [];
+                    foreach ($kand as $v) {
+                        foreach ($v['sicherungen'] as $sx) {
+                            if ($skBez !== '' && $sx['bez'] === $skBez) $treffer[] = $sx;
+                        }
+                    }
+                    if (count($treffer) === 1) $ziel = ['s', $treffer[0]];
+                    else $grund = $treffer ? 'Stromkreis mehrdeutig – Spalte „Verteiler“ ergänzen' : 'Stromkreis nicht gefunden';
+                } elseif (count($kand) !== 1) {
+                    $grund = $kand ? 'Verteiler mehrdeutig – Spalte „Gebäude“ ergänzen' : 'Verteiler nicht gefunden';
+                } elseif ($skBez !== '') {
+                    $treffer = array_values(array_filter($kand[0]['sicherungen'], fn($sx) => $sx['bez'] === $skBez));
+                    if (count($treffer) > 1 && $rcdBez !== '') {
+                        $treffer = array_values(array_filter($treffer, fn($sx) => $sx['rcdBez'] === $rcdBez));
+                    }
+                    if (count($treffer) === 1) $ziel = ['s', $treffer[0]];
+                    else $grund = $treffer ? 'Stromkreis mehrdeutig' : 'Stromkreis nicht gefunden';
+                } elseif ($rcdBez !== '') {
+                    $treffer = array_values(array_filter($kand[0]['rcds'], fn($r) => $r['bez'] === $rcdBez));
+                    if (count($treffer) === 1) $ziel = ['r', $treffer[0]];
+                    else $grund = $treffer ? 'RCD mehrdeutig' : 'RCD nicht gefunden';
+                } else {
+                    $grund = 'Weder Stromkreis noch RCD angegeben';
+                }
+            }
+
+            if ($ziel === null) {
+                if (count($nichtZugeordnet) < 100) {
+                    $nichtZugeordnet[] = [
+                        'zeile' => $nr + 2,
+                        'text'  => implode(' / ', array_filter([$z['verteiler'] ?? '', $z['rcd'] ?? '', $z['stromkreis'] ?? ''])),
+                        'grund' => $grund,
+                    ];
+                }
+                continue;
+            }
+
+            $zugeordnet++;
+            $rcdWerte = [];
+            foreach (['rcd_id' => 'messung_rcd_id', 'rcd_tt' => 'messung_rcd_tt'] as $k => $feld) {
+                $w = MessgeraetCsv::messwert($z[$k] ?? '');
+                if ($w !== null) $rcdWerte[$feld] = $w;
+            }
+            if ($ziel[0] === 'r') {
+                if ($rcdWerte) $rAenderungen[$ziel[1]['id']] = ($rAenderungen[$ziel[1]['id']] ?? []) + $rcdWerte;
+                continue;
+            }
+            $sx = $ziel[1];
+            $werte = [];
+            foreach (MessgeraetCsv::MESSFELDER as $k => $feld) {
+                $w = MessgeraetCsv::messwert($z[$k] ?? '');
+                if ($w !== null) $werte[$feld] = $w;
+            }
+            $pol = MessgeraetCsv::bewertung($z['polaritaet'] ?? '');
+            if ($pol === 'ok' || $pol === 'fehler') $werte['messung_polaritaet'] = $pol;
+            $st = MessgeraetCsv::bewertung($z['status'] ?? '');
+            if ($st !== '') $werte['pruefstatus'] = $st;
+            if ($werte) $sAenderungen[$sx['id']] = array_merge($sAenderungen[$sx['id']] ?? [], $werte);
+            // FI-Messung einer Stromkreiszeile gehört zum vorgeschalteten RCD (nicht überschreiben, wenn RCD-Zeile vorhanden)
+            if ($rcdWerte && $sx['rcdId'] !== null) {
+                $rAenderungen[$sx['rcdId']] = ($rAenderungen[$sx['rcdId']] ?? []) + $rcdWerte;
+            }
+        }
+
+        if (!$vorschau && ($sAenderungen || $rAenderungen)) {
+            $this->db->beginTransaction();
+            try {
+                foreach ($sAenderungen as $sid => $werte) {
+                    $set = implode(', ', array_map(fn($f) => "$f = ?", array_keys($werte)));
+                    $this->db->prepare("UPDATE vde0100_sicherungen SET $set WHERE id = ?")
+                        ->execute([...array_values($werte), $sid]);
+                }
+                foreach ($rAenderungen as $rid => $werte) {
+                    $set = implode(', ', array_map(fn($f) => "$f = ?", array_keys($werte)));
+                    $this->db->prepare("UPDATE vde0100_rcd SET $set WHERE id = ?")
+                        ->execute([...array_values($werte), $rid]);
+                }
+                $this->db->commit();
+            } catch (\Throwable $e) {
+                $this->db->rollBack();
+                error_log('[VDE0100] Messwert-Import fehlgeschlagen: ' . $e->getMessage());
+                \jsonOut(['error' => 'Import fehlgeschlagen.'], 500);
+            }
+        }
+
+        \jsonOut([
+            'ok'                => true,
+            'vorschau'          => $vorschau,
+            'zeilen'            => count($parsed['zeilen']),
+            'zugeordnet'        => $zugeordnet,
+            'stromkreise'       => count($sAenderungen),
+            'rcds'              => count($rAenderungen),
+            'nichtZugeordnet'   => $nichtZugeordnet,
+            'erkannteSpalten'   => $parsed['spalten'],
+            'unbekannteSpalten' => $parsed['unbekannt'],
+        ]);
     }
 
     // ── PDF-Erzeugung ─────────────────────────────────────────
@@ -1266,29 +1634,7 @@ class Module extends AbstractModule
             $baustelle = $bStmt->fetch(\PDO::FETCH_ASSOC) ?: null;
         }
 
-        $gebStmt = $this->db->prepare("SELECT * FROM vde0100_gebaeude WHERE protokollId = ? ORDER BY sortPos, id");
-        $gebStmt->execute([$id]);
-        $gebRows = $gebStmt->fetchAll(\PDO::FETCH_ASSOC);
-        foreach ($gebRows as &$g) {
-            $vStmt = $this->db->prepare("SELECT * FROM vde0100_verteiler WHERE gebaeudeId = ? ORDER BY sortPos, id");
-            $vStmt->execute([$g['id']]);
-            $verteiler = $vStmt->fetchAll(\PDO::FETCH_ASSOC);
-            foreach ($verteiler as &$v) {
-                $rStmt = $this->db->prepare("SELECT * FROM vde0100_rcd WHERE verteilerId = ? ORDER BY sortPos, id");
-                $rStmt->execute([$v['id']]);
-                $rcds = $rStmt->fetchAll(\PDO::FETCH_ASSOC);
-                foreach ($rcds as &$r) {
-                    $sStmt = $this->db->prepare("SELECT * FROM vde0100_sicherungen WHERE rcdId = ? ORDER BY sortPos, id");
-                    $sStmt->execute([$r['id']]);
-                    $r['sicherungen'] = $sStmt->fetchAll(\PDO::FETCH_ASSOC);
-                }
-                unset($r);
-                $v['rcd'] = $rcds;
-            }
-            unset($v);
-            $g['verteiler'] = $verteiler;
-        }
-        unset($g);
+        $gebRows = $this->ladeBaum($id);
 
         $settings = Auth::loadSettings($this->db);
         $html     = $this->buildPdfHtml($p, $gebRows, $kunde, $baustelle, $settings);
@@ -1491,10 +1837,17 @@ class Module extends AbstractModule
                 if ($v['bemerkung']) {
                     $tabellen .= '<p style="font-size:7.5pt;color:#666;padding:2px 6px 4px;">&#8618; ' . $h($v['bemerkung']) . '</p>';
                 }
-                if (empty($v['rcd'])) {
+                $gruppen = $v['rcd'] ?? [];
+                if (!empty($v['sicherungenDirekt'])) {
+                    $gruppen[] = [
+                        'bezeichnung' => 'Abgänge ohne RCD', 'nennstrom' => null, 'nennfehlerstrom' => null,
+                        'typ' => '', 'sicherungen' => $v['sicherungenDirekt'],
+                    ];
+                }
+                if (empty($gruppen)) {
                     $tabellen .= '<p style="font-size:7.5pt;color:#aaa;padding:4px 6px;">– Keine Abg&auml;nge –</p>';
                 } else {
-                    foreach ($v['rcd'] as $r) {
+                    foreach ($gruppen as $r) {
                         $rcdInfo = '';
                         if ($r['nennstrom'] !== null)       $rcdInfo .= $r['nennstrom'] . ' A';
                         if ($r['nennfehlerstrom'] !== null) $rcdInfo .= ($rcdInfo ? ' / ' : '') . $r['nennfehlerstrom'] . ' mA';

@@ -371,7 +371,7 @@ final class PostPflichtTest extends ApiTestCase
             'protokoll_save_pruefdatum', 'gebaeude_save', 'gebaeude_delete', 'verteiler_save',
             'verteiler_delete', 'verteiler_ki_scan', 'verteiler_ki_import', 'rcd_save',
             'rcd_delete', 'sicherung_save', 'sicherung_delete', 'template_save',
-            'template_delete', 'template_insert',
+            'template_delete', 'template_insert', 'messgeraet_import',
         ],
     ];
 

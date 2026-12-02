@@ -1,7 +1,7 @@
 {
   "name": "vde0100",
   "title": "VDE 0100 Prüfprotokolle",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "icon": "⚡",
   "tier": "professional",
   "module_file": "backend/Module.php",
