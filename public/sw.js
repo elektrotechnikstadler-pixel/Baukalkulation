@@ -1,7 +1,7 @@
 // ============================================================
 // Baukalkulation – Service Worker (PWA Offline Support)
 // ============================================================
-const CACHE_VERSION = 'bk-es-v274';
+const CACHE_VERSION = 'bk-es-v275';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const PRECACHE_URLS = [
   './style.css?v=150',
   './sollzeit.js?v=233',
   './verwaltung-nav.js?v=5',
+  './ueber.js?v=1',
   './rechnungen-modus.js?v=1',
   './modules/lexoffice/lexoffice.js?v=9',
   './modules/lexoffice/lexoffice.css?v=4',

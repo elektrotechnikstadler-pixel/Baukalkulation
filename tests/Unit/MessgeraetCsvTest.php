@@ -23,6 +23,14 @@ final class MessgeraetCsvTest extends TestCase
         $this->assertSame('0,42', $p['zeilen'][0]['zs']);
     }
 
+    public function testNackteIdSpalteIstKeinAusloesestrom(): void
+    {
+        $p = MessgeraetCsv::parse("ID;Stromkreis;Zs;Ia (mA)\n1;Licht;0,5;21");
+        $this->assertSame(['stromkreis', 'zs', 'rcd_id'], $p['spalten']);
+        $this->assertSame(['ID'], $p['unbekannt']);
+        $this->assertSame('21', $p['zeilen'][0]['rcd_id']);
+    }
+
     public function testParseWindows1252(): void
     {
         $p = MessgeraetCsv::parse(mb_convert_encoding("Gebäude;Stromkreis;Zs\nHaus;Küche;1", 'Windows-1252', 'UTF-8'));

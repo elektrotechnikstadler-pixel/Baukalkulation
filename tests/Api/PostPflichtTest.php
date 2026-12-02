@@ -114,7 +114,7 @@ final class PostPflichtTest extends ApiTestCase
     /** Rein lesende Aktionen (nie zustandsändernd) – GET bleibt uneingeschränkt erlaubt. */
     private const LESEND = [
         'check', 'list_users', 'list_users_basic', 'get_user_profile', 'load', 'backups',
-        'system_jobs_status', 'job_auftrag_status', 'system_hinweise', 'list_archive',
+        'system_jobs_status', 'job_auftrag_status', 'system_hinweise', 'ueber', 'list_archive',
         'search_archive', 'view_archive', 'load_auswertung_archives', 'load_zeiterfassung',
         'load_all_zeiterfassung', 'reconcile_bookings', 'diagnose_fehlbuchungen',
         'get_zeiterfassung_historie', 'get_sollstunden', 'get_sollstunden_extended',

@@ -280,6 +280,7 @@ $routes = [
     'job_anfordern'                => ['App\\Handlers\\SystemJobActions',      'auftragAnfordern'],
     'job_auftrag_status'           => ['App\\Handlers\\SystemJobActions',      'auftragStatus'],
     'system_hinweise'              => ['App\\Handlers\\SystemJobActions',      'hinweise'],
+    'ueber'                        => ['App\\Handlers\\UeberActions',          'ueber'],
     'ueberwachung_testmail'        => ['App\\Handlers\\SystemJobActions',      'testmail'],
     'nas_verbindung_testen'        => ['App\\Handlers\\SystemJobActions',      'nasVerbindungTesten'],
     'secret_key_anzeigen'          => ['App\\Handlers\\SystemJobActions',      'secretKeyAnzeigen'],

@@ -1482,6 +1482,7 @@ class Module extends AbstractModule
 
         $sAenderungen = [];   // sicherungId → [feld => wert]
         $rAenderungen = [];   // rcdId → [feld => wert]
+        $rExplizit = [];      // rcdId → [feld => wert] aus eigenen RCD-Zeilen
         $nichtZugeordnet = [];
         $zugeordnet = 0;
         foreach ($parsed['zeilen'] as $nr => $z) {
@@ -1546,7 +1547,7 @@ class Module extends AbstractModule
                 if ($w !== null) $rcdWerte[$feld] = $w;
             }
             if ($ziel[0] === 'r') {
-                if ($rcdWerte) $rAenderungen[$ziel[1]['id']] = ($rAenderungen[$ziel[1]['id']] ?? []) + $rcdWerte;
+                if ($rcdWerte) $rExplizit[$ziel[1]['id']] = $rcdWerte + ($rExplizit[$ziel[1]['id']] ?? []);
                 continue;
             }
             $sx = $ziel[1];
@@ -1564,6 +1565,10 @@ class Module extends AbstractModule
             if ($rcdWerte && $sx['rcdId'] !== null) {
                 $rAenderungen[$sx['rcdId']] = ($rAenderungen[$sx['rcdId']] ?? []) + $rcdWerte;
             }
+        }
+        // Eigene RCD-Zeilen haben Vorrang vor FI-Werten aus Stromkreiszeilen – unabhängig von der Zeilenfolge
+        foreach ($rExplizit as $rid => $werte) {
+            $rAenderungen[$rid] = $werte + ($rAenderungen[$rid] ?? []);
         }
 
         if (!$vorschau && ($sAenderungen || $rAenderungen)) {

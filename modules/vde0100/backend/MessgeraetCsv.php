@@ -234,7 +234,13 @@ final class MessgeraetCsv
         if ($n === '') return null;
         foreach (self::ALIASE as $key => $liste) {
             if (isset($schonBelegt[$key])) continue;
-            if (in_array($n, $liste, true)) return $key;
+            if (!in_array($n, $liste, true)) continue;
+            // „ID“/„Ia“ allein ist meist eine Datensatz-Nummer – nur mit Δ oder mA als Auslösestrom werten
+            if ($key === 'rcd_id' && in_array($n, ['id', 'ia'], true)
+                && !preg_match('/[Δ∆δ]|delta|\bmA\b/iu', $name)) {
+                return null;
+            }
+            return $key;
         }
         return null;
     }

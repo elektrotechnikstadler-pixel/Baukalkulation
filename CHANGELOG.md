@@ -57,6 +57,16 @@
 - **Austausch mit Prüfgeräte-Software (CSV):** Export von Aufbau und Messwerten (Spaltennamen Standard, Metrel ES Manager
   oder Gossen Metrawatt ETC/IZYTRONIQ) und Import von Messwerten mit Vorschau. Native Formate (`.padfx`, `.etc`) werden
   nicht unterstützt.
+- Messwert-Import (Review): Eine Spalte nur „ID“/„Ia“ gilt nicht mehr als Auslösestrom IΔ (nur mit Δ, „delta“ oder
+  „mA“ im Kopf); eine eigene RCD-Zeile hat für die RCD-Werte Vorrang vor Werten aus Stromkreiszeilen, unabhängig von
+  der Reihenfolge in der Datei.
+
+### Neu – „Über“ (Version, Copyright, Lizenzen)
+- Neben „📖 Bedienungsanleitung“ in der Fußzeile der Hauptseite öffnet **„ℹ️ Über“** einen Dialog mit Version,
+  Copyright, Lizenz der App und allen mitgelieferten Open-Source-Komponenten (Name, Version, Lizenz, Link). Die
+  PHP-Pakete werden zur Laufzeit aus `vendor/composer/installed.json` erzeugt (ohne Entwicklungspakete), die
+  Browser-Bibliotheken aus `public/lib` sind fest hinterlegt (Versionen per Test gegen die Dateien geprüft).
+- Neuer Lese-Endpunkt `ueber` (GET, angemeldet) – rein additiv.
 
 ### VDE 0100 – Abwärtskompatibilität
 - Nur ergänzte API-Felder/-Endpunkte: `verteiler_ki_scan` liefert weiter `verteiler` (erster Verteiler) und zusätzlich

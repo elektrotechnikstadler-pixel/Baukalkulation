@@ -149,6 +149,13 @@ final class Vde0100Test extends ApiTestCase
         $this->assertSame(0.61, $v['sicherungenDirekt'][0]['messung_zs']);
         $this->assertSame('fehler', $v['sicherungenDirekt'][0]['pruefstatus']);
 
+        // RCD-Zeile nach der Stromkreiszeile: der eigene RCD-Messwert gewinnt
+        $spaet = "Verteiler;RCD;Stromkreis;IΔ (mA);tA (ms)\r\nUV EG;FI1;Küche;15;10\r\nUV EG;FI1;;24;30\r\n";
+        $this->assertOk($this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => $spaet]));
+        $rcd = $this->verteilerAus($a['p'])['rcd'][0];
+        $this->assertEquals(24, $rcd['messung_rcd_id']);
+        $this->assertEquals(30, $rcd['messung_rcd_tt']);
+
         $this->vdeFehler(400, $this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => "Stromkreis;Kommentar\nHerd;x"]));
         $this->vdeFehler(404, $this->api->module('vde0100', 'messgeraet_import', ['protokollId' => 999999, 'csv' => $csv]));
     }
