@@ -1413,12 +1413,25 @@ class Module extends AbstractModule
         if ($id <= 0) \jsonOut(['error' => 'Fehlende ID.'], 400);
         if (!in_array($format, MessgeraetCsv::FORMATE, true)) $format = 'standard';
 
-        $stmt = $this->db->prepare("SELECT titel FROM vde0100_protokolle WHERE id = ?");
+        $stmt = $this->db->prepare(
+            "SELECT p.titel, p.projektnummer, p.kundeId, k.firma AS k_firma, k.vorname AS k_vorname, k.nachname AS k_nachname
+             FROM vde0100_protokolle p LEFT JOIN kunden k ON k.id = p.kundeId WHERE p.id = ?"
+        );
         $stmt->execute([$id]);
-        $titel = $stmt->fetchColumn();
-        if ($titel === false) \jsonOut(['error' => 'Protokoll nicht gefunden.'], 404);
+        $p = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if ($p === false) \jsonOut(['error' => 'Protokoll nicht gefunden.'], 404);
+        $titel = (string)$p['titel'];
 
-        $csv  = MessgeraetCsv::export($this->ladeBaum($id), $format);
+        // Gossen Metrawatt ETC: feste 18-Spalten-Strukturdatei (Kunde … Prüfobjekt)
+        $csv = $format === 'gossen'
+            ? MessgeraetCsv::exportEtc([
+                'protokollId'   => $id,
+                'titel'         => $titel,
+                'projektnummer' => (string)($p['projektnummer'] ?? ''),
+                'kundeId'       => $p['kundeId'] !== null ? (int)$p['kundeId'] : null,
+                'kunde'         => trim(((string)($p['k_firma'] ?? '')) ?: ((string)($p['k_vorname'] ?? '') . ' ' . (string)($p['k_nachname'] ?? ''))),
+            ], $this->ladeBaum($id))
+            : MessgeraetCsv::export($this->ladeBaum($id), $format);
         $name = preg_replace('/[^A-Za-z0-9_-]+/', '_', (string)$titel) ?: 'Protokoll';
         \jsonOut([
             'ok'        => true,
@@ -1456,6 +1469,7 @@ class Module extends AbstractModule
         // Indizes über den Baum
         $verteiler = [];
         $sicherungById = [];
+        $rcdById = [];
         foreach ($this->ladeBaum($protokollId) as $g) {
             foreach ($g['verteiler'] as $v) {
                 $eintrag = [
@@ -1464,6 +1478,7 @@ class Module extends AbstractModule
                 ];
                 foreach ($v['rcd'] as $r) {
                     $eintrag['rcds'][] = ['id' => (int)$r['id'], 'bez' => MessgeraetCsv::norm((string)$r['bezeichnung'])];
+                    $rcdById[(int)$r['id']] = ['id' => (int)$r['id']];
                     foreach ($r['sicherungen'] as $sx) {
                         $eintrag['sicherungen'][] = ['id' => (int)$sx['id'], 'rcdId' => (int)$r['id'],
                             'bez' => MessgeraetCsv::norm((string)$sx['bezeichnung']), 'rcdBez' => MessgeraetCsv::norm((string)$r['bezeichnung'])];
@@ -1491,9 +1506,14 @@ class Module extends AbstractModule
             $ziel   = null;
             $grund  = '';
 
-            $bkid = (int)($z['bkid'] ?? 0);
+            // BK-ID: „123“ bzw. „BK-123“ (Stromkreis) oder „BK-R12“ (RCD, ETC-Prüfobjekt-ID)
+            $bkidRoh = strtoupper(trim($z['bkid'] ?? ''));
+            $bkid = preg_match('/^(?:BK-?)?(\d+)$/', $bkidRoh, $m) ? (int)$m[1] : 0;
+            $bkRcd = preg_match('/^BK-?R(\d+)$/', $bkidRoh, $m) ? (int)$m[1] : 0;
             if ($bkid > 0 && isset($sicherungById[$bkid])) {
                 $ziel = ['s', $sicherungById[$bkid]];
+            } elseif ($bkRcd > 0 && isset($rcdById[$bkRcd])) {
+                $ziel = ['r', $rcdById[$bkRcd]];
             } else {
                 $vBez = MessgeraetCsv::norm($z['verteiler'] ?? '');
                 $gBez = MessgeraetCsv::norm($z['gebaeude'] ?? '');

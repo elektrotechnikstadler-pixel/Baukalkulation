@@ -54,13 +54,15 @@ final class MessgeraetCsv
      * Reihenfolge ist egal; der erste Treffer je Spalte gewinnt.
      */
     private const ALIASE = [
-        'bkid'       => ['bkid', 'baukalkulationid'],
-        'gebaeude'   => ['gebaeude', 'gebude', 'building', 'objekt', 'object', 'liegenschaft', 'anlage'],
+        'bkid'       => ['bkid', 'baukalkulationid', 'pruefobjektid'],
+        'gebaeude'   => ['gebaeude', 'gebude', 'building', 'objekt', 'object', 'liegenschaft', 'anlage',
+                         'gebaeudebezeichnung'],
         'verteiler'  => ['verteiler', 'unterverteiler', 'verteilung', 'verteilerbezeichnung', 'distributionboard',
-                         'board', 'db', 'uv', 'schaltschrank'],
-        'rcd'        => ['rcd', 'fi', 'firc', 'firccb', 'fircd', 'rcdgruppe', 'figruppe', 'fischalter', 'rccb'],
+                         'board', 'db', 'uv', 'schaltschrank', 'ebenebezeichnung'],
+        'rcd'        => ['rcd', 'fi', 'firc', 'firccb', 'fircd', 'rcdgruppe', 'figruppe', 'fischalter', 'rccb',
+                         'raumbezeichnung'],
         'stromkreis' => ['stromkreis', 'stromkreisbezeichnung', 'stromkreisnr', 'abgang', 'circuit', 'circuitname',
-                         'sicherung', 'bezeichnung', 'name', 'messstelle', 'betriebsmittel'],
+                         'sicherung', 'bezeichnung', 'name', 'messstelle', 'betriebsmittel', 'pruefobjektbezeichnung'],
         'typ'        => ['typ', 'schutzorgan', 'sicherungstyp', 'protectiontype', 'type', 'charakteristik'],
         'nennstrom'  => ['in', 'nennstrom', 'inenn', 'ratedcurrent'],
         'querschnitt'=> ['querschnitt', 'leiterquerschnitt', 'crosssection', 'mm2', 'mm'],
@@ -81,7 +83,81 @@ final class MessgeraetCsv
         'riso' => 'messung_iso', 'zs' => 'messung_zs', 'zi' => 'messung_zi', 're' => 'messung_re',
     ];
 
+    /** Feste Spaltenfolge der Strukturdatei für Gossen Metrawatt ETC (Import „Struktur“, 18 Spalten). */
+    public const ETC_KOPF = [
+        'Kunde ID', 'Kunde Bezeichnung', 'Liegenschaft ID', 'Liegenschaft Bezeichnung',
+        'Gebäude ID', 'Gebäude Bezeichnung', 'Ebene ID', 'Ebene Bezeichnung', 'Raum ID', 'Raum Bezeichnung',
+        'Prüfobjekt ID', 'Prüfobjekt Bezeichnung', 'Prüfobjekt Typ', 'Prüfobjekt Hersteller',
+        'Prüfobjekt Seriennummer', 'Prüfobjekt Kostenstelle', 'Prüfobjekt Abteilung', 'Prüfobjekt Bemerkung',
+    ];
+
     // ── Export ────────────────────────────────────────────────
+
+    /**
+     * Strukturdatei für Gossen Metrawatt ETC: Kunde → Liegenschaft (Protokoll) → Gebäude →
+     * Ebene (Verteiler) → Raum (RCD bzw. „ohne RCD“) → Prüfobjekt (RCD / Stromkreis).
+     * Prüfobjekt-ID „BK-R<id>“ (RCD) bzw. „BK-<id>“ (Stromkreis) – damit ordnet der Import
+     * zurückgelieferte Messwerte eindeutig zu.
+     *
+     * @param array{protokollId: int, titel: string, projektnummer?: string, kundeId?: int|null, kunde?: string} $kopf
+     * @param list<array<string, mixed>> $gebaeude Baum wie protokoll_get
+     */
+    public static function exportEtc(array $kopf, array $gebaeude): string
+    {
+        $pid = (int)$kopf['protokollId'];
+        $kundeId = !empty($kopf['kundeId']) ? 'K' . (int)$kopf['kundeId'] : 'P' . $pid;
+        $kunde = trim((string)($kopf['kunde'] ?? '')) ?: trim((string)$kopf['titel']);
+        $liegenschaft = trim(implode(' ', array_filter([(string)($kopf['projektnummer'] ?? ''), (string)$kopf['titel']])));
+        $kostenstelle = (string)($kopf['projektnummer'] ?? '');
+
+        $zeilen = [self::ETC_KOPF];
+        foreach ($gebaeude as $g) {
+            $geb = ['G' . (int)($g['id'] ?? 0), (string)($g['bezeichnung'] ?? '')];
+            foreach ((array)($g['verteiler'] ?? []) as $v) {
+                $ebene = ['V' . (int)($v['id'] ?? 0), (string)($v['bezeichnung'] ?? '')];
+                $basis = [$kundeId, $kunde, 'P' . $pid, $liegenschaft, ...$geb, ...$ebene];
+                foreach ((array)($v['rcd'] ?? []) as $r) {
+                    $rid = (int)($r['id'] ?? 0);
+                    $raum = ['R' . $rid, (string)($r['bezeichnung'] ?? '')];
+                    $daten = array_filter([
+                        self::zahl($r['nennstrom'] ?? null) !== '' ? self::zahl($r['nennstrom']) . ' A' : '',
+                        self::zahl($r['nennfehlerstrom'] ?? null) !== '' ? self::zahl($r['nennfehlerstrom']) . ' mA' : '',
+                        trim((string)($r['typ'] ?? '')) !== '' ? 'Typ ' . trim((string)$r['typ']) : '',
+                    ]);
+                    $zeilen[] = [...$basis, ...$raum, 'BK-R' . $rid, (string)($r['bezeichnung'] ?? ''), 'RCD', '', '',
+                        $kostenstelle, '', trim(implode(', ', $daten) . ' ' . (string)($r['bemerkung'] ?? ''))];
+                    foreach ((array)($r['sicherungen'] ?? []) as $sk) {
+                        $zeilen[] = [...$basis, ...$raum, ...self::etcStromkreis($sk, $kostenstelle)];
+                    }
+                }
+                $direkt = (array)($v['sicherungenDirekt'] ?? []);
+                if ($direkt) {
+                    $raum = ['V' . (int)($v['id'] ?? 0) . '-0', 'ohne RCD'];
+                    foreach ($direkt as $sk) {
+                        $zeilen[] = [...$basis, ...$raum, ...self::etcStromkreis($sk, $kostenstelle)];
+                    }
+                }
+            }
+        }
+
+        $out = "\u{FEFF}";
+        foreach ($zeilen as $z) {
+            $out .= implode(';', array_map([self::class, 'feld'], $z)) . "\r\n";
+        }
+        return $out;
+    }
+
+    /** @return list<string> Spalten 11–18 für einen Stromkreis */
+    private static function etcStromkreis(array $s, string $kostenstelle): array
+    {
+        $typ = trim(implode(' ', array_filter([(string)($s['typ'] ?? ''), self::zahl($s['nennstrom'] ?? null)])));
+        $bem = array_filter([
+            trim((string)($s['leiterquerschnitt'] ?? '')) !== '' ? 'Querschnitt ' . trim((string)$s['leiterquerschnitt']) . ' mm²' : '',
+            trim((string)($s['bemerkung'] ?? '')),
+        ]);
+        return ['BK-' . (int)($s['id'] ?? 0), (string)($s['bezeichnung'] ?? ''), $typ !== '' ? 'Stromkreis ' . $typ : 'Stromkreis',
+            '', '', $kostenstelle, '', implode(', ', $bem)];
+    }
 
     /**
      * @param list<array<string, mixed>> $gebaeude Baum wie protokoll_get (verteiler → rcd → sicherungen, sicherungenDirekt)

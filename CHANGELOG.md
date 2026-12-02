@@ -37,9 +37,23 @@
 
 ---
 
-## v3.0.38 – Materialtabelle: Marge in % (in Vorbereitung)
+## v3.0.38 – VDE 0100 öffnet zuverlässig, Updates greifen sofort, Materialtabelle: Marge in % (in Vorbereitung)
+
+### VDE 0100 – Geändert
+- **Gossen Metrawatt ETC:** Der Export „Gossen Metrawatt“ erzeugt jetzt die feste 18-Spalten-Strukturdatei des
+  ETC-Imports (Kunde, Liegenschaft = Protokoll, Gebäude, Ebene = Verteiler, Raum = RCD, Prüfobjekt = RCD/Stromkreis).
+  Prüfobjekt-IDs `BK-R<id>`/`BK-<id>`; der Messwert-Import erkennt die Spalte „Prüfobjekt ID“ und ordnet darüber zu.
+  API unverändert (`format=gossen`), Standard- und Metrel-Export bleiben gleich.
 
 ### Behoben
+- **VDE 0100 ließ sich in der Desktop-Ansicht nicht öffnen:** Der Menüpunkt wurde erst nach einer erfolgreichen
+  Vorab-Prüfung der Moduldatei mit einer Klick-Aktion belegt – schlug diese fehl (Netz, Service Worker), blieb der
+  Button sichtbar, reagierte aber nicht. Der Button ist jetzt immer verdrahtet und lädt das Modul bei Bedarf nach.
+- **Nach einem Update lief weiter die alte Oberfläche:** Der Service Worker übernahm beim Installieren die alte
+  `index.html` aus dem Browser-Cache und lieferte Seiten „Cache zuerst“ aus. Seiten werden jetzt zuerst vom Server
+  geladen (Cache nur noch offline), der Vorab-Cache umgeht den Browser-Cache.
+- **Offline-Cache unvollständig:** Komprimiert ausgelieferte Dateien (gzip, z. B. `index.html`, `style.css`) galten
+  wegen der komprimierten `Content-Length` als abgeschnitten und wurden nie zwischengespeichert.
 - **Aufschlag (€) und Marge (€) zeigten dieselben Werte** (ohne Rabatt ist beides VK − EK). Die Spalte heißt jetzt
   **Marge (%)** und zeigt den Ertrag in % vom Verkaufspreis nach Rabatt ((VK − EK) ÷ VK); die Summenzeile gewichtet
   über alle Positionen. „Aufschlag (€)“ bleibt unverändert. Reine Anzeigeänderung, keine Daten-/API-Änderung.

@@ -159,4 +159,37 @@ final class Vde0100Test extends ApiTestCase
         $this->vdeFehler(400, $this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => "Stromkreis;Kommentar\nHerd;x"]));
         $this->vdeFehler(404, $this->api->module('vde0100', 'messgeraet_import', ['protokollId' => 999999, 'csv' => $csv]));
     }
+
+    public function testGossenEtcStrukturexportMit18SpaltenUndRueckimportUeberPruefobjektId(): void
+    {
+        $a = $this->anlage();
+
+        $exp = $this->assertOk($this->api->module('vde0100', 'messgeraet_export', ['id' => $a['p'], 'format' => 'gossen']));
+        $zeilen = array_map(
+            static fn(string $z): array => str_getcsv($z, ';', '"', ''),
+            array_values(array_filter(explode("\r\n", ltrim($exp['csv'], "\u{FEFF}")))),
+        );
+        $this->assertSame('Kunde ID', $zeilen[0][0]);
+        $this->assertSame('Prüfobjekt Bemerkung', $zeilen[0][17]);
+        foreach ($zeilen as $z) {
+            $this->assertCount(18, $z);
+        }
+        // RCD, Stromkreis am RCD, Direktabgang
+        $this->assertCount(4, $zeilen);
+        [$rcd, $kueche, $herd] = array_slice($zeilen, 1);
+        $this->assertSame(['P' . $a['p'], 'Testprotokoll', 'G' . $a['g'], 'Haus', 'V' . $a['v'], 'UV EG'], array_slice($rcd, 2, 6));
+        $this->assertSame(['FI1', 'BK-R' . $a['rcd'], 'FI1', 'RCD'], array_slice($rcd, 9, 4));
+        $this->assertSame(['BK-' . $a['sRcd'], 'Küche', 'Stromkreis 16'], array_slice($kueche, 10, 3));
+        $this->assertSame(['ohne RCD', 'BK-' . $a['sDirekt'], 'Herd'], array_slice($herd, 9, 3));
+
+        // Rückimport: Messwerte allein über die Prüfobjekt-ID
+        $csv = "Prüfobjekt ID;Prüfobjekt Bezeichnung;Zs (Ω);IΔ (mA)\r\n"
+            . 'BK-' . $a['sDirekt'] . ";egal;0,77;\r\n"
+            . 'BK-R' . $a['rcd'] . ";egal;;19\r\n";
+        $erg = $this->assertOk($this->api->module('vde0100', 'messgeraet_import', ['protokollId' => $a['p'], 'csv' => $csv]));
+        $this->assertSame(2, $erg['zugeordnet']);
+        $v = $this->verteilerAus($a['p']);
+        $this->assertSame(0.77, $v['sicherungenDirekt'][0]['messung_zs']);
+        $this->assertEquals(19, $v['rcd'][0]['messung_rcd_id']);
+    }
 }

@@ -1,7 +1,7 @@
 // ============================================================
 // Baukalkulation – Service Worker (PWA Offline Support)
 // ============================================================
-const CACHE_VERSION = 'bk-es-v276';
+const CACHE_VERSION = 'bk-es-v278';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -19,7 +19,7 @@ const PRECACHE_URLS = [
   './uebersicht-summen.js?v=3',
   './kalkulation-summen.js?v=2',
   './datei-anzeige.js?v=2',
-  './script.min.js?v=268',
+  './script.min.js?v=270',
   './dist/core.js?v=100',
   './manifest.json',
   './icons/icon-512.png',
@@ -58,7 +58,11 @@ async function cleanRedirect(response) {
 async function cleanForCache(response) {
   const blob = await response.clone().blob();
   const cl = response.headers.get('Content-Length');
-  const complete = !cl || blob.size === Number(cl);
+  // Bei Content-Encoding (gzip/br) bezieht sich Content-Length auf die komprimierten
+  // Bytes, der Blob ist aber entpackt → Vergleich nur bei unkomprimierten Antworten.
+  const enc = (response.headers.get('Content-Encoding') || '').toLowerCase();
+  const komprimiert = enc !== '' && enc !== 'identity';
+  const complete = !cl || komprimiert || blob.size === Number(cl);
   const clean = new Response(blob, {
     status: response.status,
     statusText: response.statusText,
@@ -77,7 +81,9 @@ self.addEventListener('install', event => {
       // fetch+cleanRedirect statt cache.add(), damit weitergeleitete Antworten
       // (z.B. './') nicht mit redirected=true gespeichert werden (Safari-Fix).
       Promise.all(PRECACHE_URLS.map(url =>
-        fetch(url, { redirect: 'follow' })
+        // cache: 'reload' umgeht den HTTP-Cache des Browsers – sonst landet nach
+        // einem Update die alte index.html im neuen Cache (veraltetes Frontend).
+        fetch(url, { redirect: 'follow', cache: 'reload' })
           .then(resp => { if (resp && resp.ok) return cleanForCache(resp).then(({ clean, complete }) => { if (complete) return cache.put(url, clean); }); })
           .catch(err => console.warn('[SW] Precache übersprungen:', url, err))
       ))
@@ -156,6 +162,30 @@ self.addEventListener('fetch', event => {
             headers: { 'Content-Type': 'application/json' }
           });
         })
+    );
+    return;
+  }
+
+  // Seiten (Navigation/HTML): Network first, damit Updates sofort greifen;
+  // Cache nur als Offline-Fallback.
+  const istSeite = event.request.mode === 'navigate'
+    || (event.request.method === 'GET' && /\.html$/.test(url.pathname));
+  if (istSeite && url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' })
+        .then(response => {
+          if (!response.ok) return response;
+          return cleanForCache(response).then(({ clean, complete }) => {
+            if (complete) {
+              const rc = clean.clone();
+              caches.open(CACHE_VERSION).then(cache => cache.put(event.request, rc));
+            }
+            return clean;
+          });
+        })
+        .catch(() => caches.match(event.request, { ignoreSearch: true })
+          .then(cached => cached || caches.match('./index.html'))
+          .then(cached => cached || Response.error()))
     );
     return;
   }

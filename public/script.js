@@ -13104,7 +13104,7 @@ function applyModuleSettings() {
   const _btnVde = document.getElementById('btnVde0100');
   if (_btnVde) _btnVde.style.display = _showVde ? '' : 'none';
   if (_showVde) {
-    loadOptionalModule('modules/vde0100/vde0100.js?v=95', 'modules/vde0100/vde0100.css?v=95', '⚡ VDE 0100', 'btnVde0100', 'showVde0100', 'vde0100View');
+    loadOptionalModule('modules/vde0100/vde0100.js?v=96', 'modules/vde0100/vde0100.css?v=96', '⚡ VDE 0100', 'btnVde0100', 'showVde0100', 'vde0100View');
   }
 }
 
@@ -13112,6 +13112,10 @@ function loadOptionalModule(jsPath, cssPath, label, btnId, onClickFn, viewId) {
   // Prüft ob die JS-Datei existiert und lädt sie + CSS + Sidebar-Button dynamisch
   // Guard basiert auf Script-Tag (nicht Button-ID), damit pre-definierte Buttons im HTML funktionieren
   const scriptBase = jsPath.split('?')[0];
+  // Statischen Button sofort verdrahten – unabhängig von HEAD-Prüfung/Ladezustand,
+  // sonst bleibt er sichtbar, reagiert aber nicht (z.B. wenn das Script schon geladen ist).
+  const staticBtn = btnId && onClickFn ? document.getElementById(btnId) : null;
+  if (staticBtn) staticBtn.onclick = () => { if (typeof window[onClickFn] === 'function') window[onClickFn](); };
   if (document.querySelector('script[src*="' + scriptBase + '"]')) return; // JS bereits geladen
   fetch(jsPath, { method: 'HEAD' }).then(r => {
     if (!r.ok) return; // Modul nicht vorhanden → ignorieren
@@ -23301,8 +23305,33 @@ function renderKundenListe() {
 let dashboardData = [];
 
 // VDE 0100 – globaler Wrapper, damit loadOptionalModule per onClickFn aufrufen kann
+// Lädt das Modul bei Bedarf nach, falls es (z.B. wegen fehlgeschlagener HEAD-Prüfung
+// oder veralteter Seite aus dem Service-Worker-Cache) noch nicht geladen ist.
 function showVde0100() {
-  window.vde0100Modul?.showVde0100View();
+  if (typeof window.vde0100Modul?.showVde0100View === 'function') {
+    window.vde0100Modul.showVde0100View();
+    return;
+  }
+  const src = 'modules/vde0100/vde0100.js?v=96';
+  const css = 'modules/vde0100/vde0100.css?v=96';
+  if (!document.querySelector('link[href*="modules/vde0100/vde0100.css"]')) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = css;
+    document.head.appendChild(link);
+  }
+  const fail = () => { if (typeof showToast === 'function') showToast('⚠️ Modul VDE 0100 konnte nicht geladen werden. Bitte Seite neu laden (Strg+F5).'); };
+  const done = () => {
+    if (typeof window.vde0100Modul?.showVde0100View === 'function') window.vde0100Modul.showVde0100View();
+    else fail();
+  };
+  const vorhanden = document.querySelector('script[src*="modules/vde0100/vde0100.js"]');
+  if (vorhanden) { setTimeout(done, 400); return; }
+  const script = document.createElement('script');
+  script.src = src;
+  script.onload = done;
+  script.onerror = fail;
+  document.body.appendChild(script);
 }
 
 async function showDashboard() {

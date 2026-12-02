@@ -101,6 +101,7 @@
       <ul>
         <li>Die installierte <strong>Version</strong> sehen Sie jederzeit unten links in der Fußzeile (z.&nbsp;B. <code>v3.0.12</code>).</li>
         <li>Die App funktioniert auch als <strong>PWA</strong> (installierbar) und arbeitet bei kurzen Verbindungsabbrüchen offline weiter.</li>
+        <li>Nach einem <strong>Update</strong> lädt die App die neue Oberfläche beim nächsten Aufruf automatisch vom Server – ein manuelles Leeren des Browser-Caches ist nicht nötig.</li>
       </ul>
     </section>
 
@@ -543,12 +544,17 @@
       <p><strong>Austausch mit Prüfgeräten (Knopf „🔌 Messgerät“ im Protokoll):</strong></p>
       <ul>
         <li><em>Exportieren</em> schreibt den Aufbau (Gebäude, Verteiler, RCD, Stromkreis, In, Querschnitt) und vorhandene
-          Messwerte als CSV (Excel-kompatibel, Semikolon, Dezimalkomma). Format „Metrel“ bzw. „Gossen Metrawatt“ wählt die
-          dort üblichen Spaltennamen. Die Datei importieren Sie in <em>Metrel ES Manager</em> (Excel-Konverter) bzw.
-          <em>Gossen Metrawatt ETC / IZYTRONIQ</em> als Struktur und übertragen sie von dort ins Prüfgerät.</li>
+          Messwerte als CSV (Excel-kompatibel, Semikolon, Dezimalkomma). Format „Metrel“ wählt die
+          dort üblichen Spaltennamen; die Datei importieren Sie in <em>Metrel ES Manager</em> (Excel-Konverter).</li>
+        <li>Format <em>„Gossen Metrawatt ETC“</em> erzeugt genau die 18 Spalten des ETC-Strukturimports
+          (Kunde ID/Bezeichnung, Liegenschaft, Gebäude, Ebene, Raum, Prüfobjekt ID/Bezeichnung/Typ/Hersteller/Seriennummer/
+          Kostenstelle/Abteilung/Bemerkung). Zuordnung: Kunde = Auftraggeber, Liegenschaft = Protokoll, Ebene = Verteiler,
+          Raum = RCD (Direktabgänge: „ohne RCD“), Prüfobjekt = RCD bzw. Stromkreis mit ID „BK-R…“ / „BK-…“,
+          Kostenstelle = Projektnummer, Querschnitt steht in der Bemerkung. In ETC beim Import
+          „Datei enthält Spaltenüberschriften“ angehakt lassen.</li>
         <li><em>Importieren</em> liest einen CSV-Export der Prüfsoftware (Excel-Dateien vorher „Speichern unter → CSV“).
           Zuordnung über Verteiler + Stromkreis (bei Gleichnamigen zusätzlich Gebäude bzw. RCD) oder über die Spalte
-          „BK-ID“ aus dem Export. Übernommen werden Riso, Zs (Z L-PE), Zi (Z L-N), Re/RPE, IΔ und tA (beim RCD), Polarität
+          „BK-ID“ bzw. „Prüfobjekt ID“ (BK-…) aus dem Export. Übernommen werden Riso, Zs (Z L-PE), Zi (Z L-N), Re/RPE, IΔ und tA (beim RCD), Polarität
           und Bewertung (i.O./n.i.O.). Zuerst erscheint eine Vorschau mit nicht zugeordneten Zeilen; erst „Messwerte
           übernehmen“ speichert. Leere Felder überschreiben nichts, „&gt;999“ wird als 999 übernommen.</li>
       </ul>
