@@ -37,7 +37,7 @@
 
 ---
 
-## v3.0.38 – VDE 0100 öffnet zuverlässig, Updates greifen sofort, Materialtabelle: Marge in % (in Vorbereitung)
+## v3.0.38 – VDE 0100 öffnet zuverlässig, Updates greifen sofort, Materialtabelle: Marge in %
 
 ### VDE 0100 – Geändert
 - **Gossen Metrawatt ETC:** Der Export „Gossen Metrawatt“ erzeugt jetzt die feste 18-Spalten-Strukturdatei des
