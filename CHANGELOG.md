@@ -39,6 +39,16 @@
 
 ## In Vorbereitung
 
+### Mobil: „Erfassung“
+- Der Knopf „Schnell“ heißt jetzt **Erfassung** (auch der Titel des Erfassungsfensters).
+- Baustellenauswahl in der Erfassung sucht wie die Stundenerfassung nach Name, Projekt-Nr. **und Kunde** und zeigt den
+  Kunden unter der Baustelle an.
+- Material- und Bestellpositionen einfacher: Vorschläge beim Tippen (eigener Katalog, Datanorm, bei leerem Feld „Oft
+  verbaut“) übernehmen Bezeichnung, Einheit und Preis; Menge per −/+; Einheitenliste; Preise optional eingeklappt;
+  Positionen nummeriert mit ✕ zum Entfernen.
+- Fix: Material aus der Erfassung nutzte einen eigenen ID-Zähler (`nextMaterialId`) – spätere Positionen aus Katalog
+  oder Projektansicht konnten dadurch doppelte IDs bekommen.
+
 ### VDE 0100: nicht zugeordnete Messwerte anlegen
 - Messgeräte-Import: Zeilen, die keinem Stromkreis/RCD im Protokoll zugeordnet werden können (im Messgerät
   nachträglich angelegt), erscheinen in der Vorschau mit einem Strukturvorschlag. Auf Wunsch legt der Import

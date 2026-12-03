@@ -723,6 +723,23 @@
       border-color: var(--blue);
     }
 
+    /* Erfassung: Material-/Bestellpositionen */
+    .se-row { border:1px solid var(--grey-200); border-radius:10px; padding:10px; margin-bottom:10px; }
+    .se-row-kopf { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+    .se-row-nr { font-size:.75rem; font-weight:700; color:var(--grey-500); text-transform:uppercase; letter-spacing:.03em; }
+    .se-row-del { background:none; border:none; color:var(--danger,#ef4444); font-size:1rem; cursor:pointer; padding:2px 6px; min-width:32px; min-height:32px; }
+    .se-row:only-child .se-row-del { visibility:hidden; }
+    .se-vorschlaege { border:1px solid var(--grey-200); border-radius:8px; margin-top:4px; max-height:220px; overflow-y:auto; background:var(--surface,#fff); }
+    .se-vorschlaege:empty { display:none; }
+    .se-vs-kopf { padding:6px 10px 2px; font-size:.7rem; font-weight:700; color:var(--grey-500); }
+    .se-vs-item { padding:9px 10px; border-top:1px solid var(--grey-100); cursor:pointer; font-size:.88rem; line-height:1.3; }
+    .se-vs-item:active { background:var(--grey-100); }
+    .se-vs-sub { font-size:.75rem; color:var(--grey-500); }
+    .se-stepper { display:flex; align-items:center; border:1.5px solid var(--grey-200); border-radius:10px; overflow:hidden; flex:0 0 auto; }
+    .se-stepper button { width:44px; height:44px; border:none; background:var(--grey-100); font-size:1.3rem; font-weight:700; color:var(--primary); cursor:pointer; font-family:inherit; }
+    .se-stepper input { width:64px; border:none !important; border-radius:0 !important; text-align:center; padding:0 !important; height:44px; min-height:0; }
+    .se-preis summary { font-size:.8rem; color:var(--grey-500); cursor:pointer; padding:6px 0 2px; }
+
     /* Preise verstecken wenn body.hide-prices gesetzt */
     body.hide-prices .price-sensitive { display: none !important; }
 
@@ -1161,7 +1178,7 @@
     </div>
     <div class="action-bar" id="mainActionBar">
       <button class="action-bar-btn" style="background:var(--blue);color:#fff" onclick="showStundenerfassungFromList()" title="Stundenerfassung"><span class="ico" style="color:#fff"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span> Stunden</button>
-      <button class="action-bar-btn" style="background:var(--yellow);color:#fff" onclick="showSchnellnotizenMobile()" title="Schnellerfassung"><span class="ico" style="color:#fff"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 10 10-12h-9l1-10z"/></svg></span> Schnell</button>
+      <button class="action-bar-btn" style="background:var(--yellow);color:#fff" onclick="showSchnellnotizenMobile()" title="Erfassung"><span class="ico" style="color:#fff"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 10 10-12h-9l1-10z"/></svg></span> Erfassung</button>
       <button class="action-bar-btn" id="btnAufmassMobile" style="background:#5D4037;color:#fff;display:none" onclick="showAufmassMobile()" title="Aufmaß"><span class="ico" style="color:#fff"><svg viewBox="0 0 24 24"><path d="M3 8h18"/><path d="M3 16h18"/><path d="M7 4v4"/><path d="M11 4v4"/><path d="M15 4v4"/><path d="M19 4v4"/><path d="M7 16v4"/><path d="M11 16v4"/><path d="M15 16v4"/><path d="M19 16v4"/></svg></span> Aufmaß</button>
       <button class="action-bar-btn" id="btnLagerMobile" style="background:#795548;color:#fff;display:none" onclick="showLagerMobile()" title="Lager"><span class="ico" style="color:#fff"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg></span> Lager</button>
       <button class="action-bar-btn" id="btnVde0100Mobile" style="background:var(--primary,#00B4D8);color:#fff;display:none" onclick="showVde0100Mobile()" title="VDE 0100"><span class="ico" style="color:#fff"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 10 10-12h-9l1-10z"/></svg></span> VDE</button>
@@ -1782,7 +1799,7 @@
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div class="sheet-header">
-      <span class="sheet-title" id="schnellerfassungTitle">Schnellerfassung</span>
+      <span class="sheet-title" id="schnellerfassungTitle">Erfassung</span>
       <button class="sheet-close" onclick="closeSheet('schnellnotizSheet')">✕</button>
     </div>
     <div style="padding:0 16px 8px;display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch">
@@ -1794,7 +1811,7 @@
     <!-- Baustelle Selector (außerhalb sheet-body als Modal-Öffner, kein Dropdown-Clipping) -->
     <div class="card" style="margin:12px 16px 0">
       <div class="form-group" style="margin-bottom:0">
-        <label class="form-label">Baustelle</label>
+        <label class="form-label">Baustelle / Kunde</label>
         <button type="button" id="snBaustelleBtn" onclick="openSnBaustellePicker()"
           style="display:block;width:100%;text-align:left;background:var(--surface);border:1.5px solid var(--grey-200);border-radius:var(--radius,10px);padding:10px 14px;font-size:.95rem;font-family:inherit;cursor:pointer;min-height:44px">
           <span id="snBaustelleBtnText" style="color:var(--grey-400)">Baustelle wählen…</span>
@@ -1813,6 +1830,7 @@
 
       <!-- TAB: Material -->
       <div id="seFormMaterial" class="card hidden" style="margin:8px 16px">
+        <datalist id="seEinheitenListe"><option value="Stk."><option value="m"><option value="m²"><option value="m³"><option value="kg"><option value="l"><option value="Pkg."><option value="Rolle"><option value="Satz"><option value="psch."></datalist>
         <div id="seMatPositionen"></div>
         <button type="button" onclick="addSeMatRow()" style="width:100%;margin-top:4px;padding:8px;background:none;border:1px dashed var(--grey-300);border-radius:8px;color:var(--primary);font-size:.85rem;cursor:pointer;">+ Position hinzufügen</button>
       </div>
@@ -7390,7 +7408,7 @@ function openSnBaustellePicker() {
       </div>
       <div style="padding:10px 16px;border-bottom:1px solid var(--grey-100)">
         <input type="text" id="snBsPickerSearch" class="form-input"
-          placeholder="🔍 Name oder Projekt-Nr. suchen…"
+          placeholder="🔍 Name, Projekt-Nr. oder Kunde…"
           oninput="_renderSnBsPickerList(this.value)" autocomplete="off"
           style="width:100%;box-sizing:border-box">
       </div>
@@ -7409,26 +7427,39 @@ function _renderSnBsPickerList(q) {
   if (!list) return;
   const tokens = (q || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
   const kundeHay = {};
+  const kundeName = {};
   if (typeof kundenData !== 'undefined') {
-    kundenData.forEach(k => { kundeHay[k.id] = [k.firma, k.vorname, k.nachname, k.kundennummer].filter(Boolean).join(' ').toLowerCase(); });
+    kundenData.forEach(k => {
+      kundeHay[String(k.id)] = [k.firma, k.vorname, k.nachname, k.kundennummer].filter(Boolean).join(' ').toLowerCase();
+      kundeName[String(k.id)] = String(k.firma || '').trim() || [k.vorname, k.nachname].filter(Boolean).join(' ').trim();
+    });
   }
   const filtered = getVisibleBaustellen().filter(b => {
     if (!tokens.length) return true;
-    const hay = ((b.name || '') + ' ' + (b.projektNr || '') + ' ' + (b.kundeId && kundeHay[b.kundeId] ? kundeHay[b.kundeId] : '')).toLowerCase();
+    const kh = (b.kundeId != null && kundeHay[String(b.kundeId)]) ? kundeHay[String(b.kundeId)] : '';
+    const hay = ((b.name || '') + ' ' + (b.projektNr || '') + ' ' + kh).toLowerCase();
     return tokens.every(t => hay.includes(t));
   });
-  const rowStyle = 'padding:13px 20px;cursor:pointer;border-bottom:1px solid var(--grey-100,#f3f4f6);font-size:.92rem;line-height:1.4';
-  let html = `<div onclick="_selectSnBsItem('','')" style="${rowStyle};color:var(--grey-400)">– Ohne Zuordnung –</div>`;
-  if (filtered.length === 0) {
-    html += `<div style="padding:24px;text-align:center;color:var(--grey-400);font-size:.9rem">Keine Baustellen gefunden.</div>`;
-  } else {
-    html += filtered.map(b => {
-      const pnr = b.projektNr ? `<span style="color:var(--primary,#00B4D8);font-size:.78rem;font-weight:600">${b.projektNr} – </span>` : '';
-      const safeName = (b.name || '').replace(/'/g, "\\'");
-      return `<div onclick="_selectSnBsItem(${b.id}, '${safeName}')" style="${rowStyle}">${pnr}<strong>${b.name || ''}</strong></div>`;
-    }).join('');
+  const rowStyle = 'padding:12px 20px;cursor:pointer;border-bottom:1px solid var(--grey-100,#f3f4f6);font-size:.92rem;line-height:1.4';
+  list.innerHTML = '';
+  const zeile = (html, onclick, extra = '') => {
+    const el = document.createElement('div');
+    el.style.cssText = rowStyle + extra;
+    el.innerHTML = html;
+    el.onclick = onclick;
+    list.appendChild(el);
+  };
+  zeile('– Ohne Zuordnung –', () => _selectSnBsItem('', ''), ';color:var(--grey-400)');
+  filtered.forEach(b => {
+    const kName = b.kundeId != null ? (kundeName[String(b.kundeId)] || '') : '';
+    const pnr = b.projektNr ? `<span style="color:var(--primary,#00B4D8);font-size:.78rem;font-weight:600">${esc(b.projektNr)} – </span>` : '';
+    zeile(`${pnr}<strong>${esc(b.name || '')}</strong>`
+      + (kName ? `<div style="font-size:.78rem;color:var(--grey-500);margin-top:2px">${esc(kName)}</div>` : ''),
+      () => _selectSnBsItem(b.id, b.name));
+  });
+  if (!filtered.length) {
+    zeile('Keine Baustellen gefunden.', null, ';text-align:center;color:var(--grey-400);cursor:default');
   }
-  list.innerHTML = html;
 }
 
 function _selectSnBsItem(id, name) {
@@ -7436,121 +7467,177 @@ function _selectSnBsItem(id, name) {
   document.getElementById('snBaustellePickerModal')?.remove();
 }
 
-// ── Schnellerfassung Multi-Positions-Zeilen ──────────────────
-function _seMatRowHtml(idx, isFirst) {
-  const delBtn = isFirst
-    ? `<div style="height:28px"></div>`
-    : `<button type="button" onclick="removeSeRow(this,'seMatPositionen')" style="width:100%;padding:5px;background:none;border:1px solid var(--danger,#ef4444);border-radius:6px;color:var(--danger,#ef4444);font-size:.8rem;cursor:pointer;margin-top:2px;">✕ Zeile entfernen</button>`;
-  return `<div class="se-mat-row" style="border-bottom:1px solid var(--grey-100);padding-bottom:10px;margin-bottom:10px">
-    <div class="form-group" style="margin-bottom:6px">
-      <label class="form-label">Bezeichnung</label>
-      <input class="form-input se-mat-bez" type="text" placeholder="z.B. Kabel NYM-J 3×1,5">
+// ── Erfassung: Material-/Bestellpositionen ───────────────────
+// Bezeichnung mit Vorschlägen (eigener Katalog, „Oft verbaut“, Datanorm), Mengen-Stepper,
+// Einheitenliste; Preise optional eingeklappt.
+function _seRowHtml(art) {
+  const m = art === 'mat';
+  const k = m ? 'se-mat' : 'se-best';
+  const preis = m ? `
+    <details class="se-preis price-sensitive">
+      <summary>💶 Preis (optional – aus Katalog vorbelegt)</summary>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <div class="form-group" style="flex:1;margin-bottom:0">
+          <label class="form-label">EK-Preis (€)</label>
+          <input class="form-input se-mat-ek" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00">
+        </div>
+        <div class="form-group" style="flex:1;margin-bottom:0">
+          <label class="form-label">Aufschlag (%)</label>
+          <input class="form-input se-mat-auf" type="number" inputmode="decimal" min="0" step="0.1" placeholder="0">
+        </div>
+      </div>
+    </details>` : '';
+  return `<div class="se-row ${k}-row">
+    <div class="se-row-kopf">
+      <span class="se-row-nr">Position</span>
+      <button type="button" class="se-row-del" onclick="removeSeRow(this)" title="Position entfernen" aria-label="Position entfernen">✕</button>
     </div>
-    <div style="display:flex;gap:8px;margin-bottom:6px">
-      <div class="form-group" style="flex:1;margin-bottom:0">
-        <label class="form-label">Anzahl</label>
-        <input class="form-input se-mat-anz" type="number" min="0" step="0.01" placeholder="1">
+    <input class="form-input ${k}-bez" type="text" placeholder="🔍 Material suchen oder frei eingeben…" autocomplete="off"
+      oninput="_seMatSuche(this)" onfocus="_seMatSuche(this)" onblur="_seMatSucheSchliessen(this)">
+    <div class="se-vorschlaege"></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+      <div class="se-stepper">
+        <button type="button" onclick="_seMenge(this,-1)" aria-label="weniger">−</button>
+        <input class="form-input ${m ? 'se-mat-anz' : 'se-best-menge'}" type="number" inputmode="decimal" min="0" step="any" value="1" aria-label="Menge">
+        <button type="button" onclick="_seMenge(this,1)" aria-label="mehr">+</button>
       </div>
-      <div class="form-group" style="flex:1;margin-bottom:0">
-        <label class="form-label">Einheit</label>
-        <input class="form-input se-mat-einh" type="text" placeholder="Stk." value="Stk.">
-      </div>
-    </div>
-    <div style="display:flex;gap:8px;margin-bottom:6px" class="price-sensitive">
-      <div class="form-group" style="flex:1;margin-bottom:0">
-        <label class="form-label">EK-Preis (€)</label>
-        <input class="form-input se-mat-ek" type="number" min="0" step="0.01" placeholder="0,00">
-      </div>
-      <div class="form-group" style="flex:1;margin-bottom:0">
-        <label class="form-label">Aufschlag (%)</label>
-        <input class="form-input se-mat-auf" type="number" min="0" step="0.1" placeholder="0">
-      </div>
-    </div>
-    ${delBtn}
+      <input class="form-input ${k}-einh" type="text" list="seEinheitenListe" value="Stk." aria-label="Einheit" style="flex:1;min-width:0">
+    </div>${preis}
   </div>`;
 }
 
-function _seBestRowHtml(idx, isFirst) {
-  const delBtn = isFirst
-    ? `<div style="height:28px"></div>`
-    : `<button type="button" onclick="removeSeRow(this,'seBestPositionen')" style="width:100%;padding:5px;background:none;border:1px solid var(--danger,#ef4444);border-radius:6px;color:var(--danger,#ef4444);font-size:.8rem;cursor:pointer;margin-top:2px;">✕ Zeile entfernen</button>`;
-  return `<div class="se-best-row" style="border-bottom:1px solid var(--grey-100);padding-bottom:10px;margin-bottom:10px">
-    <div class="form-group" style="margin-bottom:6px">
-      <label class="form-label">Bezeichnung</label>
-      <input class="form-input se-best-bez" type="text" placeholder="z.B. Kabel NYM-J 3×1,5">
-    </div>
-    <div style="display:flex;gap:8px;margin-bottom:6px">
-      <div class="form-group" style="flex:1;margin-bottom:0">
-        <label class="form-label">Menge</label>
-        <input class="form-input se-best-menge" type="number" min="0" step="1" placeholder="1">
-      </div>
-      <div class="form-group" style="flex:1;margin-bottom:0">
-        <label class="form-label">Einheit</label>
-        <input class="form-input se-best-einh" type="text" placeholder="Stk." value="Stk.">
-      </div>
-    </div>
-    ${delBtn}
-  </div>`;
+function _seNummerieren(c) {
+  c.querySelectorAll('.se-row-nr').forEach((el, i) => { el.textContent = 'Position ' + (i + 1); });
+}
+
+function _seAddRow(containerId, art, fokus) {
+  const c = document.getElementById(containerId);
+  if (!c) return;
+  const div = document.createElement('div');
+  div.innerHTML = _seRowHtml(art);
+  c.appendChild(div.firstElementChild);
+  _seNummerieren(c);
+  if (fokus) c.lastElementChild.querySelector('input')?.focus();
 }
 
 function _seResetMatRows() {
   const c = document.getElementById('seMatPositionen');
-  if (c) { c.innerHTML = _seMatRowHtml(0, true); }
+  if (c) { c.innerHTML = ''; _seAddRow('seMatPositionen', 'mat'); }
 }
 
 function _seResetBestRows() {
   const c = document.getElementById('seBestPositionen');
-  if (c) { c.innerHTML = _seBestRowHtml(0, true); }
+  if (c) { c.innerHTML = ''; _seAddRow('seBestPositionen', 'best'); }
 }
 
-function addSeMatRow() {
-  const c = document.getElementById('seMatPositionen');
-  if (!c) return;
-  const rows = c.querySelectorAll('.se-mat-row');
-  // Ersten Delete-Button einblenden wenn bisher 1 Zeile
-  if (rows.length === 1) {
-    const firstDel = rows[0].querySelector('button');
-    if (firstDel && firstDel.textContent.includes('entfernen')) {
-      firstDel.parentElement.innerHTML = `<button type="button" onclick="removeSeRow(this,'seMatPositionen')" style="width:100%;padding:5px;background:none;border:1px solid var(--danger,#ef4444);border-radius:6px;color:var(--danger,#ef4444);font-size:.8rem;cursor:pointer;margin-top:2px;">✕ Zeile entfernen</button>`;
-    } else {
-      // isFirst placeholder → ersetzen
-      const placeholder = rows[0].querySelector('div[style*="height:28px"]');
-      if (placeholder) placeholder.outerHTML = `<button type="button" onclick="removeSeRow(this,'seMatPositionen')" style="width:100%;padding:5px;background:none;border:1px solid var(--danger,#ef4444);border-radius:6px;color:var(--danger,#ef4444);font-size:.8rem;cursor:pointer;margin-top:2px;">✕ Zeile entfernen</button>`;
-    }
-  }
-  const div = document.createElement('div');
-  div.innerHTML = _seMatRowHtml(rows.length, false);
-  c.appendChild(div.firstElementChild);
-}
+function addSeMatRow() { _seAddRow('seMatPositionen', 'mat', true); }
+function addSeBestRow() { _seAddRow('seBestPositionen', 'best', true); }
 
-function addSeBestRow() {
-  const c = document.getElementById('seBestPositionen');
-  if (!c) return;
-  const rows = c.querySelectorAll('.se-best-row');
-  if (rows.length === 1) {
-    const placeholder = rows[0].querySelector('div[style*="height:28px"]');
-    if (placeholder) placeholder.outerHTML = `<button type="button" onclick="removeSeRow(this,'seBestPositionen')" style="width:100%;padding:5px;background:none;border:1px solid var(--danger,#ef4444);border-radius:6px;color:var(--danger,#ef4444);font-size:.8rem;cursor:pointer;margin-top:2px;">✕ Zeile entfernen</button>`;
-  }
-  const div = document.createElement('div');
-  div.innerHTML = _seBestRowHtml(rows.length, false);
-  c.appendChild(div.firstElementChild);
-}
-
-function removeSeRow(btn, containerId) {
-  const row = btn.closest('.se-mat-row, .se-best-row');
-  if (!row) return;
-  const c = document.getElementById(containerId);
-  if (!c) return;
-  const cls = containerId === 'seMatPositionen' ? 'se-mat-row' : 'se-best-row';
-  const rows = c.querySelectorAll('.' + cls);
-  if (rows.length <= 1) return; // mindestens 1 Zeile behalten
+function removeSeRow(btn) {
+  const row = btn.closest('.se-row');
+  const c = row?.parentElement;
+  if (!c || c.children.length <= 1) return; // mindestens 1 Zeile behalten
   row.remove();
-  // Wenn nur noch 1 Zeile → Delete-Btn durch Spacer ersetzen
-  const remaining = c.querySelectorAll('.' + cls);
-  if (remaining.length === 1) {
-    const delBtn = remaining[0].querySelector('button');
-    if (delBtn) delBtn.outerHTML = `<div style="height:28px"></div>`;
+  _seNummerieren(c);
+}
+
+function _seMenge(btn, delta) {
+  const inp = btn.parentElement.querySelector('input');
+  const v = parseFloat(String(inp.value).replace(',', '.')) || 0;
+  inp.value = String(Math.max(0, Math.round((v + delta) * 100) / 100));
+}
+
+// Datanorm-Treffer als Position (Artikelnummer, Metallzuschlag bei Kabeln)
+function _dnPosition(r) {
+  let ek = r.ek, bezSuffix = '', mz = false;
+  try {
+    const d = _currentMetallzuschlag;
+    if (d && d.delNotierung > 0 && isCableItem(r.bezeichnung)) {
+      const c = calcMetallzuschlag(r.bezeichnung, r.einheit, d.delNotierung);
+      if (c && c.zuschlag > 0) {
+        ek = Math.round((ek + c.zuschlag) * 10000) / 10000;
+        bezSuffix = ' [MZ+' + fmt(c.zuschlag) + ']';
+        mz = true;
+      }
+    }
+  } catch (e) { console.warn('MZ mobile:', e); }
+  return { bezeichnung: r.bezeichnung + ' [' + r.artNr + ']' + bezSuffix, einheit: r.einheit, ek, aufschlag: 0, mz };
+}
+
+let _seSucheTimer = null;
+let _seSucheNr = 0;
+async function _seMatSuche(inp) {
+  const q = inp.value.trim();
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const gruppen = [];
+  if (!terms.length) {
+    if (_mTopUsedCache === null) {
+      try {
+        const j = await (await fetch('api.php?action=material_top_used&limit=15')).json();
+        _mTopUsedCache = (j.ok && j.items) ? j.items : [];
+      } catch (e) { _mTopUsedCache = []; }
+      if (inp.value.trim() || document.activeElement !== inp) return;
+    }
+    gruppen.push(['⭐ Oft verbaut', _mTopUsedCache.slice(0, 8).map(it =>
+      ({ bezeichnung: it.bezeichnung, einheit: it.einheit, ek: it.ek || 0, aufschlag: 0, sub: it.count + '× verbaut' }))]);
+  } else {
+    gruppen.push(['📁 Eigener Katalog', (appData.materialKatalog || [])
+      .filter(k => terms.every(t => ((k.bezeichnung || '') + ' ' + (k.einheit || '')).toLowerCase().includes(t)))
+      .slice(0, 8).map(k => ({ bezeichnung: k.bezeichnung, einheit: k.einheit, ek: k.ek || 0, aufschlag: k.aufschlag || 0 }))]);
   }
+  _seVorschlaegeZeigen(inp, gruppen);
+  clearTimeout(_seSucheTimer);
+  if (q.length < 3) return;
+  const nr = ++_seSucheNr;
+  _seSucheTimer = setTimeout(async () => {
+    let treffer = [];
+    try {
+      fetchMetallzuschlag().catch(() => {});
+      const d = await (await fetch('api.php?action=datanorm_search&q=' + encodeURIComponent(q))).json();
+      treffer = (d.results || []).slice(0, 10);
+    } catch (e) { return; }
+    if (nr !== _seSucheNr || inp.value.trim() !== q || document.activeElement !== inp) return;
+    _seVorschlaegeZeigen(inp, [...gruppen, ['📦 Datanorm / Großhandel', treffer.map(r => ({ ..._dnPosition(r), sub: r.artNr }))]]);
+  }, 350);
+}
+
+function _seVorschlaegeZeigen(inp, gruppen) {
+  const box = inp.nextElementSibling;
+  box.innerHTML = '';
+  const preise = canDo('canSeePrices');
+  gruppen.filter(([, items]) => items.length).forEach(([titel, items]) => {
+    const kopf = document.createElement('div');
+    kopf.className = 'se-vs-kopf';
+    kopf.textContent = titel;
+    box.appendChild(kopf);
+    items.forEach(it => {
+      const el = document.createElement('div');
+      el.className = 'se-vs-item';
+      const sub = [it.sub, it.einheit, preise && it.ek ? 'EK ' + fmt(it.ek) : ''].filter(Boolean).join(' · ');
+      el.innerHTML = esc(it.bezeichnung) + (sub ? `<div class="se-vs-sub">${esc(sub)}</div>` : '');
+      // pointerdown statt click: sonst schließt das blur des Eingabefelds die Liste vor dem Antippen
+      el.addEventListener('pointerdown', ev => { ev.preventDefault(); _seVorschlagUebernehmen(inp, it); });
+      box.appendChild(el);
+    });
+  });
+}
+
+function _seVorschlagUebernehmen(inp, it) {
+  const row = inp.closest('.se-row');
+  inp.value = it.bezeichnung;
+  const einh = row.querySelector('.se-mat-einh, .se-best-einh');
+  if (einh && it.einheit) einh.value = it.einheit;
+  const ek = row.querySelector('.se-mat-ek');
+  if (ek) ek.value = it.ek ? String(it.ek) : '';
+  const auf = row.querySelector('.se-mat-auf');
+  if (auf) auf.value = it.aufschlag ? String(it.aufschlag) : '';
+  inp.nextElementSibling.innerHTML = '';
+  ++_seSucheNr;
+  inp.blur();
+}
+
+function _seMatSucheSchliessen(inp) {
+  setTimeout(() => { if (document.activeElement !== inp) inp.nextElementSibling.innerHTML = ''; }, 150);
 }
 
 async function saveSchnellerfassung() {
@@ -7575,7 +7662,7 @@ async function saveSchnellerfassung() {
       if (!bez) continue;
       entries.push({
         bezeichnung: bez,
-        anzahl:      parseFloat(row.querySelector('.se-mat-anz')?.value)  || 1,
+        anzahl:      parseFloat(String(row.querySelector('.se-mat-anz')?.value).replace(',', '.')) || 1,
         einheit:     row.querySelector('.se-mat-einh')?.value?.trim()     || 'Stk.',
         ek:          parseFloat(row.querySelector('.se-mat-ek')?.value)   || 0,
         aufschlag:   parseFloat(row.querySelector('.se-mat-auf')?.value)  || 0,
@@ -7583,10 +7670,11 @@ async function saveSchnellerfassung() {
     }
     if (entries.length === 0) { showToast('Bitte mindestens eine Bezeichnung eingeben.'); return; }
     if (!b.material) b.material = [];
-    if (!b.nextMaterialId) b.nextMaterialId = Math.max(1, ...b.material.map(m=>(m.id||0)+1));
+    // nextMatId wie Katalog/Projektansicht (vorher eigener Zähler nextMaterialId → doppelte IDs möglich)
+    b.nextMatId = Math.max(b.nextMatId || 1, ...b.material.map(m => (m.id || 0) + 1));
     const today = new Date().toISOString().split('T')[0];
     entries.forEach(e => {
-      b.material.push({ id: b.nextMaterialId++, bezeichnung: e.bezeichnung, anzahl: e.anzahl, einheit: e.einheit, ek: e.ek, aufschlag: e.aufschlag, kategorieId: 0, erstelltVon: currentKuerzel, datum: today });
+      b.material.push({ id: b.nextMatId++, bezeichnung: e.bezeichnung, anzahl: e.anzahl, einheit: e.einheit, ek: e.ek, aufschlag: e.aufschlag, kategorieId: 0, erstelltVon: currentKuerzel, datum: today });
     });
     saveData();
     closeSheet('schnellnotizSheet');
