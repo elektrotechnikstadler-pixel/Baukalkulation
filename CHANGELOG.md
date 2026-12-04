@@ -37,7 +37,7 @@
 
 ---
 
-## In Vorbereitung
+## v3.0.43 – Deckende Dialoge, Wissen-Filter, Rechnungs-ID, zusätzliche Tests
 
 ### Behoben
 - **Dialoge nicht mehr durchsichtig:** „Dokument/Notiz/Link anlegen“ in der Wissenssammlung und der Speicherkonflikt-Dialog
@@ -47,6 +47,11 @@
   Filter, Zustand wird gemerkt).
 - **Rechnungen/Angebote:** Zwei Belege, die in derselben Sekunde angelegt wurden, konnten selten mit einem Serverfehler
   abbrechen (doppelte interne ID); die ID wird jetzt bei Kollision neu vergeben.
+
+### Tests
+- Mobile Materialerfassung: Komma-Mengen („2,5“), eindeutige Material-IDs (`nextMatId`) und leere Eingaben werden
+  automatisch geprüft (`tests/js/mobil-materialerfassung.test.mjs`).
+- Rechnungen: Test für die ID-Kollision in derselben Sekunde (`RechnungenTest`).
 
 ## v3.0.42 – Wissenssammlung (Grundlagen, Freigabe, mobil), Seitenleiste anpassbar, Mobil-Erfassung, VDE-Import
 
