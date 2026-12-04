@@ -106,7 +106,7 @@ final class WissenTest extends ApiTestCase
         foreach (['Zählerschrank', 'Hausmeister', '<b>kein HTML</b>', 'Haus Meier'] as $soll) {
             $this->assertStringContainsString($soll, $text);
         }
-        $this->assertStringStartsWith('attachment', (string) $this->api->get('module', ['module' => 'wissen', 'sub' => 'pdf', 'id' => $notiz, 'download' => 1])->header('content-disposition'));
+        $this->assertStringStartsWith('attachment', (string) $this->api->module('wissen', 'pdf', ['id' => $notiz, 'download' => 1])->header('content-disposition'));
         $this->assertStatus(400, $this->api->get('module', ['module' => 'wissen', 'sub' => 'pdf', 'id' => $datei]));
         $basisId = $this->liste(['typ' => 'basis'])['eintraege'][0]['id'];
         $this->assertStringStartsWith('%PDF', $this->api->get('module', ['module' => 'wissen', 'sub' => 'pdf', 'id' => $basisId])->body);
