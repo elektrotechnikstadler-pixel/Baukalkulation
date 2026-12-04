@@ -1,0 +1,16 @@
+{
+    "name": "wissen",
+    "title": "Wissenssammlung",
+    "version": "1.0.0",
+    "icon": "📚",
+    "tier": "standard",
+    "module_file": "backend/Module.php",
+    "module_class": "App\\Modules\\Wissen\\Module",
+    "frontend": {
+        "js": "modules/wissen/wissen.js",
+        "css": "modules/wissen/wissen.css"
+    },
+    "permissions": ["admin", "master", "normal"],
+    "feature_flag": "wissen",
+    "depends_on": []
+}

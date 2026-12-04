@@ -65,7 +65,7 @@
       'emptyState','baustelleDetail','materialKatalogView','stundenKatalogView',
       'offenesMaterialView','whatsappView','schnellnotizenView','kundenstammView',
       'dienstleisterView','allgemeinSettingsView','rechnungenView','auswertungView',
-      'uebersichtView','din1090View','aufmassView','lagerView','dashboardView',
+      'uebersichtView','din1090View','aufmassView','lagerView','dashboardView','wissenView',
     ];
     ids.forEach(id => document.getElementById(id)?.classList.add('hidden'));
     document.getElementById('vde0100View')?.classList.remove('hidden');

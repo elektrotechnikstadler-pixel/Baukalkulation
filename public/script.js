@@ -1699,7 +1699,7 @@ async function selectBaustelle(id) {
   hide('allgemeinSettingsView');
   hide('rechnungenView');
   hide('auswertungView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   renderSidebar();
   // Ensure rechnungenData is loaded for Abschlagsrechnungen integration
   if (rechnungenData.length === 0) {
@@ -2286,7 +2286,7 @@ function showEmptyState() {
   hide('allgemeinSettingsView');
   hide('rechnungenView');
   hide('auswertungView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   document.getElementById('btnUebersicht')?.classList.remove('active');
   document.getElementById('btnMaterialKatalog')?.classList.remove('active');
   document.getElementById('btnStundenKatalog')?.classList.remove('active');
@@ -2398,6 +2398,62 @@ function initSidebarResize() {
   handle.addEventListener('dblclick', () => {
     document.documentElement.style.setProperty('--sidebar-width', '280px');
     try { localStorage.removeItem('bk_sidebarWidth'); } catch (e) {}
+  });
+  initSidebarSplit();
+}
+
+// v3.0.42: Höhe Menü ↔ Projekte per Trenner einstellbar (pro Browser gespeichert)
+function initSidebarSplit() {
+  const scroll = document.querySelector('#appSidebar .sidebar-scrollable');
+  const menu = scroll?.querySelector('.sidebar-section-menu');
+  const proj = scroll?.querySelector('.sidebar-section-projekte');
+  if (!scroll || !menu || !proj || scroll.querySelector('.sidebar-split-handle')) return;
+  const MIN_MENU = 80, MIN_PROJ = 120;
+  const clamp = (h) => {
+    const max = Math.max(MIN_MENU, scroll.getBoundingClientRect().height - MIN_PROJ);
+    return Math.round(Math.min(Math.max(h, MIN_MENU), max));
+  };
+  const apply = (h) => {
+    menu.style.setProperty('--sidebar-menu-height', h + 'px');
+    menu.classList.add('has-custom-height');
+  };
+  try {
+    const saved = parseInt(localStorage.getItem('bk_sidebarMenuHeight') || '0', 10);
+    if (saved >= MIN_MENU) apply(saved);
+  } catch (e) {}
+
+  const handle = document.createElement('div');
+  handle.className = 'sidebar-split-handle';
+  handle.title = 'Höhe Menü/Projekte ziehen (Doppelklick = Standard)';
+  handle.setAttribute('role', 'separator');
+  handle.setAttribute('aria-orientation', 'horizontal');
+  scroll.insertBefore(handle, proj);
+
+  let dragging = false, startY = 0, startH = 0;
+  handle.addEventListener('mousedown', (e) => {
+    if (window.innerWidth <= 1024) return;
+    dragging = true;
+    startY = e.clientY;
+    startH = menu.getBoundingClientRect().height;
+    handle.classList.add('active');
+    document.body.classList.add('sidebar-resizing-v');
+    e.preventDefault();
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    apply(clamp(startH + (e.clientY - startY)));
+  });
+  window.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove('active');
+    document.body.classList.remove('sidebar-resizing-v');
+    try { localStorage.setItem('bk_sidebarMenuHeight', String(Math.round(menu.getBoundingClientRect().height))); } catch (e) {}
+  });
+  handle.addEventListener('dblclick', () => {
+    menu.classList.remove('has-custom-height');
+    menu.style.removeProperty('--sidebar-menu-height');
+    try { localStorage.removeItem('bk_sidebarMenuHeight'); } catch (e) {}
   });
 }
 if (document.readyState === 'loading') {
@@ -2576,7 +2632,7 @@ function renderDetail() {
   hide('allgemeinSettingsView');
   hide('rechnungenView');
   hide('auswertungView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   const el = document.getElementById('baustelleDetail');
   el.classList.remove('hidden');
 
@@ -3056,7 +3112,7 @@ function showDin1090() {
   hide('uebersichtView');
   hide('lagerView');
   hide('aufmassView');
-  hide('vde0100View');
+  hide('vde0100View'); hide('wissenView');
   hide('dashboardView');
   show('din1090View');
   renderDin1090();
@@ -3085,7 +3141,7 @@ function showUebersicht() {
   hide('allgemeinSettingsView');
   hide('rechnungenView');
   hide('auswertungView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   show('uebersichtView');
   renderUebersicht();
 }
@@ -5691,7 +5747,7 @@ function showMaterialKatalog() {
   hide('allgemeinSettingsView');
   hide('rechnungenView');
   hide('auswertungView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   show('materialKatalogView');
   renderMaterialKatalog();
 }
@@ -8662,7 +8718,7 @@ function showStundenKatalog() {
   hide('allgemeinSettingsView');
   hide('rechnungenView');
   hide('auswertungView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   show('stundenKatalogView');
   renderStundenKatalog();
 }
@@ -8898,7 +8954,7 @@ function showOffenesMaterial() {
   hide('allgemeinSettingsView');
   hide('rechnungenView');
   hide('auswertungView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   show('offenesMaterialView');
   renderOffenesMaterial();
 }
@@ -11094,7 +11150,7 @@ async function showDienstleister() {
   hide('schnellnotizenView');
   hide('kundenstammView');
   hide('dashboardView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('vde0100View'); hide('wissenView');
   const view = document.getElementById('dienstleisterView');
   view.innerHTML = `
     <div style="max-width:1200px;margin:0 auto;">
@@ -11392,7 +11448,7 @@ async function showAllgemeinSettings() {
   hide('emptyState'); hide('baustelleDetail'); hide('uebersichtView'); hide('materialKatalogView');
   hide('stundenKatalogView'); hide('offenesMaterialView'); hide('whatsappView');
   hide('schnellnotizenView'); hide('kundenstammView'); hide('dienstleisterView'); hide('rechnungenView'); hide('auswertungView');
-  hide('lagerView'); hide('din1090View'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View');
+  hide('lagerView'); hide('din1090View'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   const view = document.getElementById('allgemeinSettingsView');
   view.innerHTML = '<div style="max-width:900px;margin:0 auto;"><h2 data-ico="settings" style="margin-bottom:16px">Allgemein - Einstellungen</h2><em>Laden...</em></div>';
   show('allgemeinSettingsView');
@@ -11466,6 +11522,7 @@ function renderAllgemeinSettings(view, s) {
         ${chk('modul_stundenauswertung','Stundenauswertung')}
         ${chk('modul_dashboard','Dashboard (Aufgaben, Notizen, Erinnerungen)')}
         ${chk('modul_vde0100','VDE 0100 Prüfprotokolle')}
+        ${chk('modul_wissen','Wissenssammlung (Notizen, Dokumente, Links)')}
         <label style="display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer${!s.modul_lexoffice && s.modul_rechnungen === false ? ';opacity:.65' : ''}">
           <input type="checkbox" ${s.modul_lexoffice ? 'checked' : ''} ${!s.modul_lexoffice && s.modul_rechnungen === false ? 'disabled' : ''} onchange="lexofficeModulSchalten(this)" style="width:17px;height:17px;accent-color:var(--primary,#00B4D8)">
           <span style="font-size:.9rem">Lexware Office (Schnittstelle)${!s.modul_lexoffice && s.modul_rechnungen === false ? ' <em style="font-size:.75rem;color:#888">– erst „Rechnungen &amp; Angebote“ einschalten</em>' : ''}</span></label>
@@ -11521,6 +11578,15 @@ function renderAllgemeinSettings(view, s) {
           ${renderMobileBtnOrderList(s.mobile_btn_order||'')}
         </div>
         <button class="btn btn-secondary" style="margin-top:10px;font-size:.8rem" onclick="resetMobileBtnOrder()">Zurücksetzen</button>
+      </div>
+
+      <div class="vw-karte" data-bereich="anmeldung" style="border:1px solid #e0e0e0;border-radius:8px;padding:16px;background:#fafafa">
+        <h3 style="font-size:.95rem;margin-bottom:10px;color:var(--primary,#00B4D8)">🖥 Desktop – Menü-Reihenfolge</h3>
+        <label style="font-size:.78rem;color:#666;display:block;margin-bottom:8px">Reihenfolge der Einträge im Menübaum links (gilt für alle Benutzer). Die Höhe von Menü und Projektliste lässt sich in der Seitenleiste am Trenner ziehen.</label>
+        <div id="desktopMenuOrderList" style="display:flex;flex-direction:column;gap:6px">
+          ${renderDesktopMenuOrderList(s.desktop_menu_order||'')}
+        </div>
+        <button class="btn btn-secondary" style="margin-top:10px;font-size:.8rem" onclick="resetDesktopMenuOrder()">Zurücksetzen</button>
       </div>
 
       <!-- Branche (zuvor ohne Karten-Hülle) -->
@@ -12849,6 +12915,81 @@ async function resetMobileBtnOrder() {
   if (listEl) listEl.innerHTML = renderMobileBtnOrderList('');
 }
 
+// ── Desktop-Menü-Reihenfolge (v3.0.42) ───────────────────────
+// Unterpunkte bleiben immer direkt unter ihrem Hauptpunkt.
+const _desktopMenuSubs = { btnRechnungen: ['btnRechnungenSub', 'btnAngeboteSub'] };
+const _desktopMenuSubIds = Object.values(_desktopMenuSubs).flat();
+
+function _desktopMenuNav() { return document.querySelector('#secMenu .sidebar-nav-section'); }
+
+function _desktopMenuLabel(btn) {
+  const txt = Array.from(btn.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+  return txt || btn.textContent.replace(/\s+/g, ' ').trim() || btn.id;
+}
+
+function _desktopMenuParse(orderStr) {
+  try { const o = orderStr ? JSON.parse(orderStr) : []; return Array.isArray(o) ? o.filter(x => typeof x === 'string') : []; }
+  catch (e) { return []; }
+}
+
+/** Hauptpunkte in gespeicherter Reihenfolge; nicht gespeicherte (z. B. neue Module) hinten in DOM-Reihenfolge. */
+function getDesktopMenuOrder(orderStr) {
+  const nav = _desktopMenuNav();
+  if (!nav) return [];
+  const domIds = Array.from(nav.querySelectorAll(':scope > .sidebar-overview-btn[id]'))
+    .map(b => b.id).filter(id => !_desktopMenuSubIds.includes(id));
+  const saved = _desktopMenuParse(orderStr).filter(id => domIds.includes(id));
+  return saved.concat(domIds.filter(id => !saved.includes(id)));
+}
+
+let _desktopMenuDefault = null;
+
+function applyDesktopMenuOrder() {
+  const nav = _desktopMenuNav();
+  if (!nav) return;
+  if (!_desktopMenuDefault) _desktopMenuDefault = JSON.stringify(getDesktopMenuOrder(''));
+  const orderStr = (typeof appSettings !== 'undefined' && appSettings) ? (appSettings.desktop_menu_order || '') : '';
+  getDesktopMenuOrder(orderStr || _desktopMenuDefault).forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    nav.appendChild(btn);
+    (_desktopMenuSubs[id] || []).forEach(sid => { const sub = document.getElementById(sid); if (sub) nav.appendChild(sub); });
+  });
+}
+
+function renderDesktopMenuOrderList(orderStr) {
+  const order = getDesktopMenuOrder(orderStr);
+  if (!order.length) return '<span style="font-size:.8rem;color:#888">Menü nicht verfügbar.</span>';
+  return order.map((id, idx) => {
+    const btn = document.getElementById(id);
+    const hidden = btn && btn.style.display === 'none';
+    return `<div style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e0e0e0;border-radius:6px;padding:6px 10px${hidden ? ';opacity:.55' : ''}">
+      <span style="flex:1;font-size:.85rem">${esc(btn ? _desktopMenuLabel(btn) : id)}${hidden ? ' <small style="color:#888">(ausgeblendet)</small>' : ''}</span>
+      <button class="btn btn-secondary" style="padding:2px 8px;font-size:.8rem" onclick="moveDesktopMenuItem(${idx},'up')" ${idx === 0 ? 'disabled' : ''} aria-label="Nach oben">↑</button>
+      <button class="btn btn-secondary" style="padding:2px 8px;font-size:.8rem" onclick="moveDesktopMenuItem(${idx},'down')" ${idx === order.length - 1 ? 'disabled' : ''} aria-label="Nach unten">↓</button>
+    </div>`;
+  }).join('');
+}
+
+async function moveDesktopMenuItem(idx, dir) {
+  const order = getDesktopMenuOrder(appSettings.desktop_menu_order || '');
+  const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
+  if (swapIdx < 0 || swapIdx >= order.length) return;
+  [order[idx], order[swapIdx]] = [order[swapIdx], order[idx]];
+  const newOrderStr = JSON.stringify(order);
+  await updateSetting('desktop_menu_order', newOrderStr);
+  applyDesktopMenuOrder();
+  const listEl = document.getElementById('desktopMenuOrderList');
+  if (listEl) listEl.innerHTML = renderDesktopMenuOrderList(newOrderStr);
+}
+
+async function resetDesktopMenuOrder() {
+  await updateSetting('desktop_menu_order', '');
+  applyDesktopMenuOrder();
+  const listEl = document.getElementById('desktopMenuOrderList');
+  if (listEl) listEl.innerHTML = renderDesktopMenuOrderList('');
+}
+
 // ── Lexware Office (AP-20261126-lexoffice-schnittstelle, B1) ──────────────
 function renderLexofficeKarte(s) {
   const p = (s.lexoffice_profil && typeof s.lexoffice_profil === 'object') ? s.lexoffice_profil : {};
@@ -13145,13 +13286,13 @@ function applyModuleSettings() {
 
   // ── Optionale Module dynamisch laden ─────────────────────
   if (s.modul_din1090 !== false && (typeof canDo !== 'function' || canDo('canReadDin1090'))) {
-    loadOptionalModule('modules/din1090/din1090.js?v=57', 'modules/din1090/din1090.css?v=57', '🏗️ DIN EN 1090', 'btnDin1090', 'showDin1090', 'din1090View');
+    loadOptionalModule('modules/din1090/din1090.js?v=58', 'modules/din1090/din1090.css?v=58', '🏗️ DIN EN 1090', 'btnDin1090', 'showDin1090', 'din1090View');
   }
   if (s.modul_aufmass === true && (typeof canDo !== 'function' || canDo('canReadAufmass'))) {
-    loadOptionalModule('modules/aufmass/aufmass.js?v=54', 'modules/aufmass/aufmass.css?v=54', '📏 Aufmaß', 'btnAufmass', 'showAufmass', 'aufmassView');
+    loadOptionalModule('modules/aufmass/aufmass.js?v=55', 'modules/aufmass/aufmass.css?v=55', '📏 Aufmaß', 'btnAufmass', 'showAufmass', 'aufmassView');
   }
   if (s.modul_lager === true && (typeof canDo !== 'function' || canDo('canReadLager'))) {
-    loadOptionalModule('modules/lager/lager.js?v=57', 'modules/lager/lager.css?v=57', '📦 Lager', 'btnLager', 'showLager', 'lagerView');
+    loadOptionalModule('modules/lager/lager.js?v=58', 'modules/lager/lager.css?v=58', '📦 Lager', 'btnLager', 'showLager', 'lagerView');
   }
 
   // Dashboard-Button (v2.4)
@@ -13166,8 +13307,16 @@ function applyModuleSettings() {
   const _btnVde = document.getElementById('btnVde0100');
   if (_btnVde) _btnVde.style.display = _showVde ? '' : 'none';
   if (_showVde) {
-    loadOptionalModule('modules/vde0100/vde0100.js?v=99', 'modules/vde0100/vde0100.css?v=99', '⚡ VDE 0100', 'btnVde0100', 'showVde0100', 'vde0100View');
+    loadOptionalModule('modules/vde0100/vde0100.js?v=100', 'modules/vde0100/vde0100.css?v=100', '⚡ VDE 0100', 'btnVde0100', 'showVde0100', 'vde0100View');
   }
+  // Wissenssammlung (v3.0.42) — Button statisch in index.html
+  const _showWissen = s.modul_wissen === true && (typeof canDo !== 'function' || canDo('canReadWissen'));
+  const _btnWissen = document.getElementById('btnWissen');
+  if (_btnWissen) _btnWissen.style.display = _showWissen ? '' : 'none';
+  if (_showWissen) {
+    loadOptionalModule('modules/wissen/wissen.js?v=1', 'modules/wissen/wissen.css?v=1', '📚 Wissenssammlung', 'btnWissen', 'showWissen', 'wissenView');
+  }
+  applyDesktopMenuOrder();
 }
 
 function loadOptionalModule(jsPath, cssPath, label, btnId, onClickFn, viewId) {
@@ -13202,6 +13351,7 @@ function loadOptionalModule(jsPath, cssPath, label, btnId, onClickFn, viewId) {
         btn.textContent = label;
         btn.addEventListener('click', () => { if (typeof window[onClickFn] === 'function') window[onClickFn](); });
         navSection.appendChild(btn);
+        applyDesktopMenuOrder();
       }
     } else if (btnId && onClickFn) {
       // Button bereits im DOM: Click-Handler aktualisieren
@@ -13630,7 +13780,7 @@ async function showRechnungenView(filterTyp) {
   hide('emptyState'); hide('baustelleDetail'); hide('uebersichtView'); hide('materialKatalogView');
   hide('stundenKatalogView'); hide('offenesMaterialView'); hide('whatsappView');
   hide('schnellnotizenView'); hide('kundenstammView'); hide('dienstleisterView'); hide('allgemeinSettingsView'); hide('auswertungView'); hide('dashboardView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('vde0100View'); hide('wissenView');
   const view = document.getElementById('rechnungenView');
   view.innerHTML = '<div style="max-width:1200px;margin:0 auto"><h2 data-ico="clipboard" style="margin-bottom:16px">Rechnungen & Angebote</h2><em>Laden...</em></div>';
   show('rechnungenView');
@@ -14905,6 +15055,10 @@ async function loadPermissionsEditor() {
       // v2.8.8 – DIN EN 1090
       canReadDin1090:             'DIN EN 1090 anzeigen',
       canWriteDin1090:            'DIN EN 1090 bearbeiten',
+      // v3.0.42 – Wissenssammlung
+      canReadWissen:              'Wissenssammlung anzeigen & durchsuchen',
+      canWriteWissen:             'Wissen ablegen (eigene Einträge bearbeiten)',
+      canManageWissen:            'Alle Wissenseinträge bearbeiten/löschen',
     };
     // v2.0.1: Berechtigungen nach Themengruppen sortieren
     const permGroups = [
@@ -14919,6 +15073,7 @@ async function loadPermissionsEditor() {
       { title: 'Aufmaß & Lager', keys: ['canReadAufmass','canWriteAufmass','canApproveAufmass','canReadLager','canWriteLager','canManageLagerorte'] },
       { title: 'Dashboard (v2.4)', keys: ['canReadDashboard','canWriteDashboard','canManageDashboard'] },
       { title: 'DIN EN 1090', keys: ['canReadDin1090','canWriteDin1090'] },
+      { title: 'Wissenssammlung', keys: ['canReadWissen','canWriteWissen','canManageWissen'] },
     ];
     // Gruppen-Collapse-State aus localStorage
     let groupState = {};
@@ -20663,7 +20818,7 @@ function showWhatsApp() {
   hide('allgemeinSettingsView');
   hide('rechnungenView');
   hide('auswertungView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   show('whatsappView');
   loadWaContacts();
   loadWaTemplates();
@@ -22447,7 +22602,7 @@ function showSchnellnotizen() {
   hide('allgemeinSettingsView');
   hide('rechnungenView');
   hide('auswertungView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   show('schnellnotizenView');
   loadSchnellnotizenDesktop();
 }
@@ -23308,7 +23463,7 @@ function showKundenstamm() {
   hide('allgemeinSettingsView');
   hide('rechnungenView');
   hide('auswertungView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   show('kundenstammView');
   loadKundenData();
 }
@@ -23385,8 +23540,8 @@ function showVde0100() {
     window.vde0100Modul.showVde0100View();
     return;
   }
-  const src = 'modules/vde0100/vde0100.js?v=99';
-  const css = 'modules/vde0100/vde0100.css?v=99';
+  const src = 'modules/vde0100/vde0100.js?v=100';
+  const css = 'modules/vde0100/vde0100.css?v=100';
   if (!document.querySelector('link[href*="modules/vde0100/vde0100.css"]')) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
@@ -23417,7 +23572,7 @@ async function showDashboard() {
   hide('materialKatalogView'); hide('stundenKatalogView'); hide('offenesMaterialView');
   hide('whatsappView'); hide('schnellnotizenView'); hide('kundenstammView');
   hide('dienstleisterView'); hide('allgemeinSettingsView'); hide('rechnungenView');
-  hide('auswertungView'); hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('vde0100View');
+  hide('auswertungView'); hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('vde0100View'); hide('wissenView');
   show('dashboardView');
   await loadDashboard();
 }
@@ -25076,7 +25231,7 @@ async function showAuswertung() {
   hide('stundenKatalogView'); hide('offenesMaterialView'); hide('whatsappView');
   hide('schnellnotizenView'); hide('kundenstammView'); hide('dienstleisterView');
   hide('allgemeinSettingsView'); hide('rechnungenView'); hide('dashboardView');
-  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('vde0100View');
+  hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('vde0100View'); hide('wissenView');
   const view = document.getElementById('auswertungView');
   view.innerHTML = '<div style="max-width:1400px;margin:0 auto;padding:16px"><h2>' + ico('chart') + ' Auswertung</h2><p style="color:var(--text-light)">Daten werden geladen...</p></div>';
   show('auswertungView');

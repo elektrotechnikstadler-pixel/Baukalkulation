@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <title>Planning Dashboard – Baukalkulation</title>
-  <link rel="stylesheet" href="style.css?v=150">
+  <link rel="stylesheet" href="style.css?v=151">
   <link rel="stylesheet" href="modules/lexoffice/lexoffice.css?v=4">
   <script>
     // M5 (v1.8.0): Mobile-Redirect respektiert User-Override.
@@ -155,6 +155,7 @@
                 📋 Dashboard
               </button>
               <button class="sidebar-overview-btn" id="btnVde0100" style="display:none">&#9889; VDE 0100</button>
+              <button class="sidebar-overview-btn" id="btnWissen" style="display:none">📚 Wissenssammlung</button>
             </div>
           </div>
         </div>
@@ -212,6 +213,9 @@
 
       <!-- VDE 0100 Prüfprotokolle View (v2.7.0) -->
       <div id="vde0100View" class="hidden"></div>
+
+      <!-- Wissenssammlung View (v3.0.42) -->
+      <div id="wissenView" class="hidden"></div>
 
       <!-- Schnellnotizen View (Admin/Master) -->
       <div id="schnellnotizenView" class="hidden">
@@ -996,7 +1000,7 @@
   <script src="uebersicht-summen.js?v=3"></script>
   <script src="kalkulation-summen.js?v=2"></script>
   <script src="datei-anzeige.js?v=2"></script>
-  <script src="script.min.js?v=273"></script>
+  <script src="script.min.js?v=274"></script>
   <!-- Phase 5: ES-Modul-Bootstrap (Companion-Modus, läuft parallel zu script.js) -->
   <!-- ROLLBACK: diese Zeile entfernen → vollständiger Rollback auf v2.9.8 -->
   <script type="module" src="dist/core.js?v=100"></script>

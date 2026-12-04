@@ -112,7 +112,10 @@
         <li><strong>Hauptbereich (Mitte):</strong> Inhalt des gewählten Projekts bzw. der gewählten Ansicht.</li>
         <li><strong>Fußzeile (unten):</strong> Status der automatischen Sicherung, App-Version, Bedienungsanleitung, Export- und Datensicherungs-Buttons.</li>
       </ul>
-      <div class="tip">Die Seitenleiste lässt sich in der Breite verändern – ziehen Sie am rechten Rand der Leiste.</div>
+      <div class="tip">Die Seitenleiste lässt sich in der Breite verändern – ziehen Sie am rechten Rand der Leiste.
+        Die Höhe von Menü und Projektliste teilen Sie über den Trenner zwischen beiden Bereichen auf (ziehen; Doppelklick stellt
+        die Standardaufteilung wieder her). Die Reihenfolge der Menüpunkte legen Administratoren unter
+        <strong>Verwaltung → Allgemein → Anmeldung &amp; Startseiten → „Desktop – Menü-Reihenfolge“</strong> fest.</div>
       <p>In der mobilen Ansicht sind die Projekte für alle Benutzer nach Kunden gruppiert (Kunde mit seinen Baustellen darunter) – auch für Benutzer ohne Recht „Kunden sehen“, die nur die Kundennamen ihrer eigenen Baustellen erhalten.</p>
       <div class="tip">„Menü" und „Projekte" haben eigene, unabhängige Scrollbalken: ein langes Menü schiebt die Projektliste nicht mehr aus dem Sichtfeld.</div>
     </section>
@@ -536,6 +539,27 @@
           länger als 24 Stunden bestehen.</li>
       </ul>
       <p>Module lassen sich in den Einstellungen aktivieren; sie erscheinen dann in der Seitenleiste.</p>
+
+      <h3 id="wissen">📚 Wissenssammlung</h3>
+      <p>Sammelt Firmenwissen an einer Stelle: <strong>Notizen</strong>, <strong>Dokumente</strong> (PDF, Bilder, Office-Dateien …,
+        max. 20&nbsp;MB, auch per Drag &amp; Drop auf die Ansicht) und <strong>Links</strong> – allgemein oder einem Kunden bzw.
+        Projekt zugeordnet, mit Kategorie und Schlagwörtern.</p>
+      <ul>
+        <li><strong>Finden:</strong> Das Suchfeld durchsucht Titel, Text, Schlagwörter und den Inhalt von PDF-/Textdokumenten.
+          Darunter filtern Sie nach Typ, Kunde, Projekt, Kategorie oder „nur allgemeines Wissen“; ein Klick auf ein Schlagwort
+          filtert danach.</li>
+        <li><strong>✨ KI-Suche:</strong> Die KI ergänzt passende Begriffe (z.&nbsp;B. „FI-Schalter“ → RCD, Fehlerstromschutzschalter)
+          und zeigt sie an. Beim Anlegen schlägt <strong>„Schlagwörter per KI vorschlagen“</strong> Schlagwörter und Kategorie vor.
+          Voraussetzung: Gemini-API-Schlüssel unter Schnittstellen (KI).</li>
+        <li><strong>🌐 Im Netz suchen:</strong> Die KI recherchiert mit der Google-Suche, gibt eine Kurzantwort und Quellen aus.
+          Jede Quelle lässt sich <strong>als Link</strong> speichern oder per <strong>„Dokument übernehmen“</strong> direkt
+          herunterladen und ablegen (PDF, Bilder, Office; Webseiten werden als Link gespeichert).</li>
+        <li><strong>Andere Quellen:</strong> Bei einer Suche erscheinen zusätzlich passende <strong>Schnellnotizen</strong>
+          (mit „Übernehmen“ in die Wissenssammlung) und <strong>Projektdateien</strong>.</li>
+        <li><strong>Rechte:</strong> „Wissenssammlung anzeigen“, „Wissen ablegen“ (eigene Einträge bearbeiten) und
+          „Alle Wissenseinträge bearbeiten/löschen“. Projekt-/kundenbezogenes Wissen sieht nur, wer das Projekt bzw. den
+          Kunden sehen darf.</li>
+      </ul>
 
       <h3 id="vde0100">VDE 0100 – Prüfprotokolle</h3>
       <p>Ein Protokoll gliedert sich in Gebäude → Verteiler → RCD (FI) → Stromkreise. Stromkreise ohne vorgeschalteten

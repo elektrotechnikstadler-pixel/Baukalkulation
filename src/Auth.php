@@ -143,6 +143,7 @@ class Auth
             'modul_auswertung'        => true,
             'modul_dashboard'         => false,
             'modul_vde0100'           => false,
+            'modul_wissen'            => false,
             // Lexware Office (AP-20261126-lexoffice-schnittstelle)
             'modul_lexoffice'         => false,
             'rechnung_erzeugung'      => 'baukalkulation',
@@ -151,6 +152,7 @@ class Auth
             'startseite'              => '',
             'mobile_startseite'       => '',
             'mobile_btn_order'        => '',
+            'desktop_menu_order'      => '',
             'gemini_api_key'          => '',
             'gemini_model'            => 'gemini-2.5-flash-lite',
             // ── SMTP / E-Mail ────────────────────────────────
@@ -330,6 +332,10 @@ class Auth
                 'canReadVde0100'            => true,
                 'canWriteVde0100'           => true,
                 'canFixateVde0100'          => true,
+                // Wissenssammlung (v3.0.42)
+                'canReadWissen'             => true,
+                'canWriteWissen'            => true,
+                'canManageWissen'           => true,
                 // DIN EN 1090 (v2.8.8)
                 'canReadDin1090'            => true,
                 'canWriteDin1090'           => true,
@@ -401,6 +407,10 @@ class Auth
                 'canReadVde0100'            => true,
                 'canWriteVde0100'           => false,
                 'canFixateVde0100'          => false,
+                // Wissenssammlung (v3.0.42): Normal-User dürfen Wissen teilen, aber nur Eigenes ändern
+                'canReadWissen'             => true,
+                'canWriteWissen'            => true,
+                'canManageWissen'           => false,
                 // DIN EN 1090 (v2.8.8)
                 'canReadDin1090'            => true,
                 'canWriteDin1090'           => false,

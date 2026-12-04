@@ -1683,7 +1683,7 @@
     ['emptyState','baustelleDetail','materialKatalogView','stundenKatalogView',
      'offenesMaterialView','whatsappView','schnellnotizenView','kundenstammView',
      'dienstleisterView','allgemeinSettingsView','rechnungenView','auswertungView',
-     'uebersichtView','lagerView','aufmassView','vde0100View','dashboardView'
+     'uebersichtView','lagerView','aufmassView','vde0100View','dashboardView','wissenView'
     ].forEach(id => document.getElementById(id)?.classList.add('hidden'));
     view.classList.remove('hidden');
     window.renderDin1090();

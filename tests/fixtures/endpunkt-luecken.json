@@ -21,7 +21,7 @@
         "update_dashboard_item_status", "update_dashboard_sort",
         "load_gruppen", "load_gruppen_for_user", "delete_gruppe",
         "export_kunde", "dsgvo_delete_kunde", "add_dienstleister", "edit_dienstleister", "delete_dienstleister",
-        "upload_file", "list_files", "download_file",
+        "list_files", "download_file",
         "save_weekly_export",
         "get_storage_paths", "save_storage_paths",
         "browse_directory", "download_audit_log", "erinnerung_log", "trigger_erinnerung",

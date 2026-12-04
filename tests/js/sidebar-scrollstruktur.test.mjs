@@ -7,6 +7,7 @@ const styleUrl = new URL('../../public/style.css', import.meta.url);
 
 const indexHtml = await readFile(indexUrl, 'utf8');
 const styleCss = await readFile(styleUrl, 'utf8');
+const scriptJs = await readFile(new URL('../../public/script.js', import.meta.url), 'utf8');
 
 test('Sidebar in index.html trennt Menü und Projekte in eigene Bereiche', () => {
   assert.match(
@@ -33,9 +34,15 @@ test('Sidebar-Wrapper scrollt nicht mehr als Ganzes', () => {
 test('Menü ist höhenbegrenzt und nutzt eigenen Scrollbereich', () => {
   assert.match(
     styleCss,
-    /\.sidebar-section-menu\s*\{[^}]*max-height:\s*45%;[^}]*\}/s,
-    '.sidebar-section-menu muss max-height:45% setzen',
+    /\.sidebar-section-menu\s*\{[^}]*max-height:\s*60%;[^}]*\}/s,
+    '.sidebar-section-menu muss max-height:60% setzen',
   );
+  // Höhe per Trenner (Splitter) zwischen Menü und Projekten frei einstellbar
+  assert.match(
+    styleCss,
+    /\.sidebar-section-menu\.has-custom-height\s*\{[^}]*var\(--sidebar-menu-height[^}]*\}/s,
+  );
+  assert.match(scriptJs, /function initSidebarSplit\(/);
 
   assert.match(
     styleCss,

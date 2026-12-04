@@ -1249,7 +1249,7 @@ body.is-offline header {
   min-height: 0;
   border-bottom: 1px solid var(--grey-100);
 }
-/* Menü: eigener, auf max. 45% der Sidebar-Höhe begrenzter
+/* Menü: eigener, auf max. 60% (bis v3.0.41: 45%) der Sidebar-Höhe begrenzter
    Scrollbereich - ein langes Menü darf die Projektliste darunter
    nicht aus dem Sichtfeld schieben (siehe .sidebar-section-projekte).
    Bewusste Einschränkung (B1 Korrekturrunde 2 / E-094): Diese 45%-
@@ -1261,7 +1261,40 @@ body.is-offline header {
    verpflichtenden Projekte-Fix neu eingeführt wurde (siehe dort). */
 .sidebar-section-menu {
   flex: 0 1 auto;
-  max-height: 45%;
+  max-height: 60%;
+}
+/* v3.0.42: Höhe per Trenner (.sidebar-split-handle) einstellbar – gespeichert
+   pro Browser (localStorage bk_sidebarMenuHeight), gesetzt als --sidebar-menu-height. */
+.sidebar-section-menu.has-custom-height {
+  flex: 0 1 var(--sidebar-menu-height, auto);
+  max-height: none;
+}
+.sidebar-section-menu:has(> .sidebar-collapse-body.collapsed) {
+  flex: 0 0 auto;
+}
+/* Projekte eingeklappt → Menü darf die ganze Höhe nutzen */
+.sidebar-scrollable:has(> .sidebar-section-projekte > .sidebar-collapse-body.collapsed) > .sidebar-section-menu {
+  flex: 1 1 auto;
+  max-height: none;
+}
+.sidebar-split-handle {
+  flex: 0 0 6px;
+  cursor: row-resize;
+  background: transparent;
+  border-top: 1px solid var(--grey-100);
+  transition: background 0.15s;
+}
+.sidebar-split-handle:hover,
+.sidebar-split-handle.active {
+  background: var(--primary, #00B4D8);
+  opacity: 0.5;
+}
+body.sidebar-resizing-v { cursor: row-resize !important; user-select: none !important; }
+body.sidebar-resizing-v * { user-select: none !important; }
+.sidebar-scrollable:has(.sidebar-collapse-body.collapsed) > .sidebar-split-handle { display: none; }
+@media (max-width: 1024px) {
+  .sidebar-split-handle { display: none; }
+  .sidebar-section-menu.has-custom-height { flex: 0 1 auto; max-height: 60%; }
 }
 /* Projekte: nimmt den restlichen Platz ein und bleibt auch bei
    langem Menü sichtbar (eigener, unabhängiger Scrollbereich). */

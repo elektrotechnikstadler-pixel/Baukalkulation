@@ -39,6 +39,25 @@
 
 ## In Vorbereitung
 
+### Neues Modul: Wissenssammlung (📚)
+- Wissen als **Notiz**, **Dokument** (PDF, Bilder, Office … bis 20 MB, auch per Drag & Drop) oder **Link** ablegen –
+  allgemein oder einem Kunden/Projekt zugeordnet, mit Kategorie und Schlagwörtern.
+- Filterleiste: Volltextsuche (Titel, Text, Schlagwörter, Inhalt von PDF/Text-Dokumenten), Typ, Kunde, Projekt,
+  Kategorie, „nur allgemeines Wissen“ und anklickbare Schlagwort-Wolke.
+- **✨ KI-Suche** (Gemini) ergänzt Synonyme/Fachbegriffe (z. B. „FI-Schalter“ → RCD, Fehlerstromschutzschalter);
+  **Schlagwörter per KI vorschlagen** beim Anlegen.
+- **🌐 Im Netz suchen** (Gemini mit Google-Suche): Kurzantwort + Quellen; Treffer als Link speichern oder Dokument
+  direkt herunterladen und ablegen (nur öffentliche Adressen, Standard-Ports, Größen- und Typprüfung).
+- Bestehendes integriert: Suche zeigt auch Treffer aus **Schnellnotizen** (mit „Übernehmen“) und **Projektdateien**.
+- Aktivierung unter Verwaltung → Allgemein → Module; Rechte „Wissenssammlung anzeigen“, „Wissen ablegen“ (eigene
+  Einträge) und „Alle Wissenseinträge bearbeiten/löschen“. Ablage der Dateien unter `uploads/.wissenssammlung/`.
+
+### Desktop: Seitenleiste
+- Menü und Projektliste sind durch einen **ziehbaren Trenner** in der Höhe frei aufteilbar (Doppelklick = Standard,
+  wird je Browser gemerkt); das Menü bekommt standardmäßig mehr Platz (bis 60 %).
+- **Menü-Reihenfolge** einstellbar unter Verwaltung → Allgemein → Anmeldung & Startseiten („🖥 Desktop –
+  Menü-Reihenfolge“, gilt für alle Benutzer).
+
 ### Mobil: „Erfassung“
 - Der Knopf „Schnell“ heißt jetzt **Erfassung** (auch der Titel des Erfassungsfensters).
 - Baustellenauswahl in der Erfassung sucht wie die Stundenerfassung nach Name, Projekt-Nr. **und Kunde** und zeigt den

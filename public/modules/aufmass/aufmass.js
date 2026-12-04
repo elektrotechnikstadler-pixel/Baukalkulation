@@ -67,7 +67,7 @@
     const ids = ['emptyState','baustelleDetail','materialKatalogView','stundenKatalogView',
       'offenesMaterialView','whatsappView','schnellnotizenView','kundenstammView',
       'dienstleisterView','allgemeinSettingsView','rechnungenView','auswertungView',
-      'uebersichtView','din1090View','lagerView','vde0100View','dashboardView'];
+      'uebersichtView','din1090View','lagerView','vde0100View','dashboardView','wissenView'];
     ids.forEach(id => document.getElementById(id)?.classList.add('hidden'));
   }
 
