@@ -37,9 +37,12 @@
 
 ---
 
-## In Vorbereitung
+## v3.0.44 – Wissen: Kunde/Projekt-Filter, Lexware: Gruppen an-/abwählen
 
 ### Verbessert
+- **An Lexware übertragen – Positionen schneller wählen:** „Alle auswählen“ / „Alle abwählen“, Positionen gruppiert nach
+  Art (Material, Arbeitszeit, Pauschalen) und Kategorie; jede Gruppe per Häkchen an-/abwählbar (Strich = teilweise),
+  Zähler „x von y ausgewählt“. Nach „Zurück“ aus der Vorschau bleibt die Auswahl erhalten.
 - **Wissenssammlung – nach Kunde oder Projekt filtern:** Statt zweier langer Auswahllisten gibt es unter **⚙️ Filter**
   ein Suchfeld „Kunde oder Projekt suchen“ (Kunden-, Projektname, Projektnummer; Pfeiltasten/Enter). Die Kennzeichnungen
   👤 Kunde und 🏗 Projekt an den Einträgen filtern per Klick; der aktive Filter bleibt als Chip mit ✕ sichtbar, auch bei
