@@ -227,7 +227,7 @@ final class WissenTest extends ApiTestCase
         $this->assertEqualsCanonicalizing([$offen, $grp], $ids($geselle));
         $this->assertEqualsCanonicalizing([$offen, $rolle, $recht], $ids($meister), 'Master hat canManageWissen');
         $this->assertCount(8, $ids($this->api), 'Ersteller/Admin sieht alles');
-        $this->assertStatus(404, $meister->module('wissen', 'get', ['id' => $projektPrivat]), 'Freigabe gilt auch für Projekteinträge');
+        $this->assertStatus(404, $meister->module('wissen', 'get', ['id' => $projektPrivat])); // Freigabe gilt auch für Projekteinträge
         $this->assertStatus(404, $azubi->module('wissen', 'get', ['id' => $privat]));
 
         $e = $this->assertOk($this->api->module('wissen', 'get', ['id' => $grp]))['eintrag'];
