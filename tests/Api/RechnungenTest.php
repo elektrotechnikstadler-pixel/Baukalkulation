@@ -50,6 +50,29 @@ final class RechnungenTest extends ApiTestCase
         $this->assertStringEndsWith('-0002', $re2['nummer']);
     }
 
+    public function testNeueIdWeichtBelegterIdInDerselbenSekundeAus(): void
+    {
+        $this->setupAdmin();
+
+        // Alle IDs der nächsten Sekunden bis auf ...999 belegen: zwei Belege in derselben Sekunde dürfen nicht kollidieren.
+        $start = time();
+        $db = $this->server->db();
+        $db->beginTransaction();
+        $ins = $db->prepare("INSERT INTO rechnungen (id, typ, nummer) VALUES (?, 'rechnung', ?)");
+        for ($s = $start; $s < $start + 6; $s++) {
+            for ($n = 100; $n <= 998; $n++) {
+                $ins->execute([$s . $n, 'BELEGT-' . $s . $n]);
+            }
+        }
+        $db->commit();
+
+        $re = $this->assertOk($this->api->post('save_rechnung', ['rechnung' => ['typ' => 'rechnung']]))['rechnung'];
+        $sekunde = (int) substr((string) $re['id'], 0, -3);
+        $this->assertLessThan($start + 6, $sekunde, 'Anlage hat zu lange gedauert, Testfenster verlassen');
+        $this->assertSame($sekunde . '999', (string) $re['id']);
+        $this->assertSame('RE-' . date('Y') . '-0001', $re['nummer']);
+    }
+
     public function testUngueltigerTypWirdAbgelehnt(): void
     {
         $this->setupAdmin();
