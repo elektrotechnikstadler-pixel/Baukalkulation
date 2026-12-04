@@ -503,7 +503,14 @@ class CrudActions
                 }
             }
 
-            $rechnung['id']        = time() . rand(100, 999);
+            // Format bleibt Sekunde + 3 Ziffern; bei Kollision (zwei Belege in derselben Sekunde) neu ziehen.
+            $pruefId = $this->db->prepare('SELECT 1 FROM rechnungen WHERE id = ?');
+            do {
+                $rechnung['id'] = time() . random_int(100, 999);
+                $pruefId->execute([$rechnung['id']]);
+                $belegt = $pruefId->fetchColumn() !== false;
+                $pruefId->closeCursor();
+            } while ($belegt);
             $rechnung['nummer']    = $prefix . '-' . $year . '-' . str_pad($maxNum + 1, 4, '0', STR_PAD_LEFT);
             $rechnung['createdAt'] = date('c');
             $rechnung['createdBy'] = $_SESSION['username'] ?? '';

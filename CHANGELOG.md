@@ -45,6 +45,8 @@
 - **Wissenssammlung:** Die Filterleiste bleibt nicht mehr am oberen Rand kleben und verdeckt auf Tablets/kleinen
   Bildschirmen keine Einträge mehr; Kunde, Projekt, Kategorie und Schlagwörter liegen hinter **⚙️ Filter** (Zahl = aktive
   Filter, Zustand wird gemerkt).
+- **Rechnungen/Angebote:** Zwei Belege, die in derselben Sekunde angelegt wurden, konnten selten mit einem Serverfehler
+  abbrechen (doppelte interne ID); die ID wird jetzt bei Kollision neu vergeben.
 
 ## v3.0.42 – Wissenssammlung (Grundlagen, Freigabe, mobil), Seitenleiste anpassbar, Mobil-Erfassung, VDE-Import
 
