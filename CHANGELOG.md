@@ -37,6 +37,14 @@
 
 ---
 
+## In Vorbereitung
+
+### Verbessert
+- **Wissenssammlung – nach Kunde oder Projekt filtern:** Statt zweier langer Auswahllisten gibt es unter **⚙️ Filter**
+  ein Suchfeld „Kunde oder Projekt suchen“ (Kunden-, Projektname, Projektnummer; Pfeiltasten/Enter). Die Kennzeichnungen
+  👤 Kunde und 🏗 Projekt an den Einträgen filtern per Klick; der aktive Filter bleibt als Chip mit ✕ sichtbar, auch bei
+  eingeklapptem Filter. Fehlen die Kundendaten, lädt die Wissenssammlung sie selbst nach.
+
 ## v3.0.43 – Deckende Dialoge, Wissen-Filter, Rechnungs-ID, zusätzliche Tests
 
 ### Behoben

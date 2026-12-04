@@ -36,6 +36,6 @@ test('Wissenssammlung: Filterleiste klebt nicht und erweiterte Filter sind einkl
   const css = await lesen('public/modules/wissen/wissen.css');
   assert.doesNotMatch(regeln(css, '.wi-filter').join(''), /sticky/);
   const js = await lesen('public/modules/wissen/wissen.js');
-  assert.match(js, /<div class="wi-mehr hidden" id="wiMehr">[\s\S]*id="wiKunde"[\s\S]*id="wiTags"/);
+  assert.match(js, /<div class="wi-mehr hidden" id="wiMehr">[\s\S]*id="wiKp"[\s\S]*id="wiTags"/);
   assert.match(js, /data-wi="mehr-filter"/);
 });

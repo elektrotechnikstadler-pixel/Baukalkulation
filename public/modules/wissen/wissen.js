@@ -1,4 +1,4 @@
-// MODULE_VERSION: 3
+// MODULE_VERSION: 4
 // ============================================================
 // Wissenssammlung – Frontend (v3.0.42)
 // ============================================================
@@ -22,6 +22,7 @@
     filterOffen: (() => { try { return localStorage.getItem('bk_wissenFilterOffen') === '1'; } catch (e) { return false; } })(),
   };
   let freigabeOptionen = null;
+  let kundenCache = null;
 
   function lsLesen(k) {
     try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
@@ -87,7 +88,8 @@
     return state.ki && state.kiBegriffe.length ? state.kiBegriffe : state.q.toLowerCase().split(/\s+/).filter(Boolean);
   }
   function kunden() {
-    const kd = (typeof kundenData !== 'undefined' ? kundenData : []) || [];
+    const global = (typeof kundenData !== 'undefined' ? kundenData : []) || [];
+    const kd = global.length ? global : (kundenCache || []);
     return kd.map(k => ({ id: k.id, name: (k.firma || '').trim() || `${k.vorname || ''} ${k.nachname || ''}`.trim() || '(unbekannt)' }))
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   }
@@ -96,6 +98,85 @@
     return bd.filter(b => !kundeId || String(b.kundeId || '') === String(kundeId))
       .map(b => ({ id: b.id, name: b.name || '', archiviert: !!b.archiviert }))
       .sort((a, b) => (a.archiviert - b.archiviert) || a.name.localeCompare(b.name, 'de'));
+  }
+  // Kunden nachladen, falls die App sie (noch) nicht geladen hat – sonst wäre die Kunde/Projekt-Suche leer.
+  async function kundenSicherstellen() {
+    if (kunden().length || kundenCache) return;
+    kundenCache = [];
+    try {
+      const r = await fetch('api.php?action=load_kunden');
+      const j = await r.json();
+      if (j && j.ok) kundenCache = j.kunden || [];
+    } catch (e) { /* offline: Suche zeigt nur Projekte */ }
+  }
+  function kundeName(id) {
+    const k = kunden().find(x => String(x.id) === String(id));
+    if (k) return k.name;
+    const e = state.eintraege.find(x => String(x.kundeId) === String(id) && x.kundeName);
+    return e ? e.kundeName : '#' + id;
+  }
+  function projektInfo(id) {
+    const bd = (typeof appData !== 'undefined' ? appData.baustellen : []) || [];
+    const b = bd.find(x => String(x.id) === String(id));
+    if (b) return { name: b.name || '', kunde: b.kundeId ? kundeName(b.kundeId) : '' };
+    const e = state.eintraege.find(x => String(x.baustelleId) === String(id) && x.baustelleName);
+    return { name: e ? e.baustelleName : '#' + id, kunde: e && e.kundeName ? e.kundeName : '' };
+  }
+  // Treffer für „Kunde oder Projekt“: Kunden nach Name, Projekte nach Projekt- oder Kundenname
+  function kpTreffer(q) {
+    const w = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const passt = text => w.every(x => text.toLowerCase().includes(x));
+    const kd = kunden();
+    const kName = {};
+    kd.forEach(k => { kName[String(k.id)] = k.name; });
+    const ks = kd.filter(k => passt(k.name)).map(k => ({ art: 'kunde', id: k.id, name: k.name, info: '' }));
+    const ps = baustellen('').map(b => {
+      const roh = ((typeof appData !== 'undefined' ? appData.baustellen : []) || []).find(x => x.id === b.id) || {};
+      const kn = roh.kundeId ? (kName[String(roh.kundeId)] || '') : '';
+      return { art: 'projekt', id: b.id, name: b.name, info: kn + (b.archiviert ? (kn ? ' · ' : '') + 'archiviert' : ''), such: b.name + ' ' + kn + ' ' + (roh.projektNr || '') };
+    }).filter(p => passt(p.such));
+    return ks.slice(0, 8).concat(ps.slice(0, 12));
+  }
+  function setzeZuordnung(art, id) {
+    state.kundeId = art === 'kunde' ? String(id) : '';
+    state.baustelleId = art === 'projekt' ? String(id) : '';
+    if (id) {
+      state.nurAllgemein = false;
+      const cb = document.getElementById('wiAllgemein');
+      if (cb) cb.checked = false;
+    }
+    const kp = document.getElementById('wiKp');
+    if (kp) kp.value = '';
+    document.getElementById('wiKpListe')?.classList.add('hidden');
+    laden();
+  }
+  function kpListeZeigen() {
+    const inp = document.getElementById('wiKp');
+    const box = document.getElementById('wiKpListe');
+    if (!inp || !box) return;
+    const q = inp.value.trim();
+    if (!q) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    const t = kpTreffer(q);
+    box.innerHTML = t.length ? t.map((x, i) => `
+      <button type="button" class="wi-kp-item${i === 0 ? ' aktiv' : ''}" data-kp-art="${x.art}" data-kp-id="${esc(x.id)}" role="option">
+        <span>${x.art === 'kunde' ? '👤' : '🏗'} ${esc(x.name)}</span>${x.info ? `<small>${esc(x.info)}</small>` : ''}
+      </button>`).join('') : '<div class="wi-kp-leer">Kein Kunde/Projekt gefunden</div>';
+    box.classList.remove('hidden');
+  }
+  function aktivZeigen() {
+    const box = document.getElementById('wiAktiv');
+    if (!box) return;
+    let html = '';
+    if (state.kundeId) {
+      html = `<span class="wi-aktiv-chip wi-badge-kunde">👤 ${esc(kundeName(state.kundeId))}
+        <button type="button" data-wi="filter-weg" title="Kunden-Filter entfernen" aria-label="Kunden-Filter entfernen">✕</button></span>`;
+    } else if (state.baustelleId) {
+      const p = projektInfo(state.baustelleId);
+      html = `<span class="wi-aktiv-chip wi-badge-projekt">🏗 ${esc(p.name)}${p.kunde ? ` <small>· ${esc(p.kunde)}</small>` : ''}
+        <button type="button" data-wi="filter-weg" title="Projekt-Filter entfernen" aria-label="Projekt-Filter entfernen">✕</button></span>`;
+    }
+    box.innerHTML = html;
+    box.classList.toggle('hidden', !html);
   }
   function optionen(liste, selected, leer, fallbackName) {
     // Aktuelle Zuordnung behalten, auch wenn sie nicht in der Liste steht (archiviertes Projekt, Kunden nicht geladen)
@@ -153,6 +234,7 @@
     }
     renderShell(view);
     laden();
+    kundenSicherstellen().then(aktivZeigen);
   }
   function hideWissen() { document.getElementById('wissenView')?.classList.add('hidden'); }
 
@@ -183,10 +265,13 @@
               .map(([v, l]) => `<button class="wi-chip${state.typ === v ? ' active' : ''}" data-typ="${v}">${l}</button>`).join('')}
           </div>
           <div class="wi-chips wi-basis-bereiche hidden" id="wiBasis" title="Grundlagen-Bereiche ein-/ausblenden (gilt nur für dich)"></div>
+          <div class="wi-aktiv hidden" id="wiAktiv"></div>
           <div class="wi-mehr hidden" id="wiMehr">
           <div class="wi-selects">
-            <select id="wiKunde" class="form-control">${optionen(kunden(), state.kundeId, 'Alle Kunden')}</select>
-            <select id="wiBaustelle" class="form-control">${optionen(baustellen(state.kundeId), state.baustelleId, 'Alle Projekte')}</select>
+            <div class="wi-kp">
+              <input type="search" id="wiKp" class="form-control" placeholder="👤 Kunde oder 🏗 Projekt suchen …" autocomplete="off" aria-label="Nach Kunde oder Projekt filtern">
+              <div class="wi-kp-liste hidden" id="wiKpListe" role="listbox"></div>
+            </div>
             <select id="wiKategorie" class="form-control"><option value="">Alle Kategorien</option></select>
             <label class="wi-check"><input type="checkbox" id="wiAllgemein"${state.nurAllgemein ? ' checked' : ''}> nur allgemeines Wissen</label>
             <button class="btn btn-sm" data-wi="reset" title="Filter zurücksetzen">✕ Filter</button>
@@ -217,25 +302,40 @@
       view.querySelectorAll('#wiTypen .wi-chip').forEach(c => c.classList.toggle('active', c === b));
       laden();
     });
-    view.querySelector('#wiKunde').addEventListener('change', e => {
-      state.kundeId = e.target.value;
-      state.baustelleId = '';
-      view.querySelector('#wiBaustelle').innerHTML = optionen(baustellen(state.kundeId), '', 'Alle Projekte');
-      if (state.kundeId) { state.nurAllgemein = false; view.querySelector('#wiAllgemein').checked = false; }
-      laden();
+    const kp = view.querySelector('#wiKp');
+    const kpListe = view.querySelector('#wiKpListe');
+    kp.addEventListener('input', kpListeZeigen);
+    kp.addEventListener('focus', kpListeZeigen);
+    kp.addEventListener('blur', () => setTimeout(() => kpListe.classList.add('hidden'), 150));
+    kp.addEventListener('keydown', e => {
+      const items = [...kpListe.querySelectorAll('.wi-kp-item')];
+      const i = items.findIndex(x => x.classList.contains('aktiv'));
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!items.length) return;
+        const n = (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        items.forEach((x, k) => x.classList.toggle('aktiv', k === n));
+        items[n].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const x = items[i >= 0 ? i : 0];
+        if (x) setzeZuordnung(x.dataset.kpArt, x.dataset.kpId);
+      } else if (e.key === 'Escape') {
+        kpListe.classList.add('hidden');
+      }
     });
-    view.querySelector('#wiBaustelle').addEventListener('change', e => {
-      state.baustelleId = e.target.value;
-      if (state.baustelleId) { state.nurAllgemein = false; view.querySelector('#wiAllgemein').checked = false; }
-      laden();
+    // mousedown statt click: sonst schließt der blur die Liste vor der Auswahl
+    kpListe.addEventListener('mousedown', e => {
+      const x = e.target.closest('.wi-kp-item');
+      if (!x) return;
+      e.preventDefault();
+      setzeZuordnung(x.dataset.kpArt, x.dataset.kpId);
     });
     view.querySelector('#wiKategorie').addEventListener('change', e => { state.kategorie = e.target.value; laden(); });
     view.querySelector('#wiAllgemein').addEventListener('change', e => {
       state.nurAllgemein = e.target.checked;
       if (state.nurAllgemein) {
         state.kundeId = ''; state.baustelleId = '';
-        view.querySelector('#wiKunde').value = '';
-        view.querySelector('#wiBaustelle').innerHTML = optionen(baustellen(''), '', 'Alle Projekte');
       }
       laden();
     });
@@ -313,6 +413,7 @@
   function render() {
     const fz = document.getElementById('wiFilterZahl');
     if (fz) { const n = aktiveFilter(); fz.textContent = n; fz.classList.toggle('hidden', !n); }
+    aktivZeigen();
     const kat = document.getElementById('wiKategorie');
     if (kat) {
       if (state.kategorie && !state.kategorien.includes(state.kategorie)) state.kategorien.push(state.kategorie);
@@ -377,8 +478,8 @@
     if (e.auszug) vorschau = markieren(e.auszug, w);
     else if (e.inhalt) vorschau = markieren(e.inhalt.length > 220 ? e.inhalt.slice(0, 220) + '…' : e.inhalt, w);
     const zuordnung = [
-      e.kundeName ? `<span class="wi-badge wi-badge-kunde" title="Kunde">👤 ${esc(e.kundeName)}</span>` : '',
-      e.baustelleName ? `<span class="wi-badge wi-badge-projekt" title="Projekt">🏗 ${esc(e.baustelleName)}</span>` : '',
+      e.kundeName ? `<button type="button" class="wi-badge wi-badge-kunde wi-badge-filter" data-wi="filter-kunde" data-id="${esc(e.kundeId)}" title="Nach diesem Kunden filtern">👤 ${esc(e.kundeName)}</button>` : '',
+      e.baustelleName ? `<button type="button" class="wi-badge wi-badge-projekt wi-badge-filter" data-wi="filter-projekt" data-id="${esc(e.baustelleId)}" title="Nach diesem Projekt filtern">🏗 ${esc(e.baustelleName)}</button>` : '',
       e.typ === 'basis' ? `<span class="wi-badge wi-badge-basis" title="Mitgeliefertes Grundlagenwissen">${esc(e.bereichIcon || '📘')} Grundlagen · ${esc(e.bereichTitel || '')}</span>`
         : !e.kundeId && !e.baustelleId ? '<span class="wi-badge">🌍 Allgemein</span>' : '',
       freigabeText(e.freigabe) ? `<span class="wi-badge wi-badge-frei" title="Sichtbarkeit eingeschränkt">${esc(freigabeText(e.freigabe))}</span>` : '',
@@ -464,6 +565,9 @@
       }
       else if (a === 'web') webPanel();
       else if (a === 'mehr-filter') filterAufklappen(!state.filterOffen);
+      else if (a === 'filter-kunde') setzeZuordnung('kunde', idRoh);
+      else if (a === 'filter-projekt') setzeZuordnung('projekt', idRoh);
+      else if (a === 'filter-weg') setzeZuordnung('', '');
       else if (a === 'ki-an') { state.ki = true; document.getElementById('wiKi').checked = true; laden(); }
       else if (a === 'reset') {
         Object.assign(state, { q: '', typ: '', kundeId: '', baustelleId: '', tag: '', kategorie: '', nurAllgemein: false });
@@ -778,5 +882,5 @@
 
   window.showWissen = showWissen;
   window.hideWissen = hideWissen;
-  window.wissenModul = { show: showWissen, fuerProjekt: id => showWissen({ baustelleId: id }) };
+  window.wissenModul = { show: showWissen, fuerProjekt: id => showWissen({ baustelleId: id }), kpTreffer };
 })();
