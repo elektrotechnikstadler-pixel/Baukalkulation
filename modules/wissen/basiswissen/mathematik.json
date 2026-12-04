@@ -1,0 +1,163 @@
+{
+ "bereich": "mathematik",
+ "titel": "Mathematik",
+ "icon": "📐",
+ "eintraege": [
+  {
+   "id": "mathematik-01",
+   "titel": "Flächen berechnen",
+   "kategorie": "Geometrie",
+   "schlagwoerter": [
+    "fläche",
+    "rechteck",
+    "dreieck",
+    "kreis",
+    "trapez"
+   ],
+   "inhalt": "Rechteck:        A = a · b\nQuadrat:         A = a²\nDreieck:         A = g · h / 2\nParallelogramm:  A = g · h\nTrapez:          A = (a + c) / 2 · h\nKreis:           A = π · r² = π · d² / 4      Umfang U = π · d\nKreisring:       A = π / 4 · (D² − d²)\nEllipse:         A = π · a · b  (a, b = Halbachsen)\nKreisausschnitt: A = π · r² · α / 360°\n\nπ ≈ 3,1416"
+  },
+  {
+   "id": "mathematik-02",
+   "titel": "Volumen und Oberflächen",
+   "kategorie": "Geometrie",
+   "schlagwoerter": [
+    "volumen",
+    "oberfläche",
+    "zylinder",
+    "kugel",
+    "kegel",
+    "quader"
+   ],
+   "inhalt": "Quader:    V = a · b · c          O = 2 · (ab + ac + bc)\nWürfel:    V = a³                 O = 6 · a²\nZylinder:  V = π · r² · h         Mantel M = π · d · h\nRohr (Wandvolumen): V = π / 4 · (D² − d²) · l\nKegel:     V = π · r² · h / 3\nPyramide:  V = G · h / 3          (G = Grundfläche)\nKugel:     V = 4/3 · π · r³       O = 4 · π · r²\n\nUmrechnung: 1 m³ = 1.000 l = 1.000 dm³; 1 l = 1 dm³"
+  },
+  {
+   "id": "mathematik-03",
+   "titel": "Satz des Pythagoras und Diagonalen",
+   "kategorie": "Geometrie",
+   "schlagwoerter": [
+    "pythagoras",
+    "diagonale",
+    "rechter winkel",
+    "hypotenuse"
+   ],
+   "inhalt": "Im rechtwinkligen Dreieck:  c² = a² + b²   →   c = √(a² + b²)\n(c = Hypotenuse, gegenüber dem rechten Winkel)\n\nDiagonale Rechteck:  d = √(a² + b²)\nRaumdiagonale Quader: d = √(a² + b² + c²)\n\nRechten Winkel abstecken (3-4-5-Regel):\n3 m an der einen Seite, 4 m an der anderen → Diagonale genau 5 m = rechter Winkel.\nAuch mit 0,6 / 0,8 / 1,0 m oder 1,2 / 1,6 / 2,0 m."
+  },
+  {
+   "id": "mathematik-04",
+   "titel": "Trigonometrie (sin, cos, tan)",
+   "kategorie": "Geometrie",
+   "schlagwoerter": [
+    "winkel",
+    "sinus",
+    "kosinus",
+    "tangens",
+    "dreieck"
+   ],
+   "inhalt": "Im rechtwinkligen Dreieck (Winkel α):\nsin α = Gegenkathete / Hypotenuse\ncos α = Ankathete / Hypotenuse\ntan α = Gegenkathete / Ankathete\n\nWinkel aus Seiten: α = arctan(Gegenkathete / Ankathete)\n\nWichtige Werte:\n 30°: sin 0,500  cos 0,866  tan 0,577\n 45°: sin 0,707  cos 0,707  tan 1,000\n 60°: sin 0,866  cos 0,500  tan 1,732\n\nBogenmaß: rad = Grad · π / 180"
+  },
+  {
+   "id": "mathematik-05",
+   "titel": "Steigung und Gefälle (%, Grad)",
+   "kategorie": "Geometrie",
+   "schlagwoerter": [
+    "steigung",
+    "gefälle",
+    "prozent",
+    "grad",
+    "neigung",
+    "rampe"
+   ],
+   "inhalt": "Steigung in % = Höhenunterschied / waagrechte Länge · 100\nWinkel α = arctan(Steigung % / 100)\nSteigung % = tan α · 100\n\nUmrechnung (gerundet):\n  1 %  ≈ 0,57°      2 % ≈ 1,15°      5 % ≈ 2,86°\n  6 %  ≈ 3,43°     10 % ≈ 5,71°     15 % ≈ 8,53°\n 20 %  ≈ 11,3°     50 % ≈ 26,6°    100 % = 45°\n\nBeispiel: 2 % Gefälle auf 3 m → 3 m · 0,02 = 6 cm Höhenunterschied"
+  },
+  {
+   "id": "mathematik-06",
+   "titel": "Kreisbogen, Sehne und Biegelänge",
+   "kategorie": "Geometrie",
+   "schlagwoerter": [
+    "bogen",
+    "sehne",
+    "radius",
+    "biegen",
+    "bogenlänge"
+   ],
+   "inhalt": "Bogenlänge:   b = π · d · α / 360° = π · r · α / 180°\nSehnenlänge:  s = 2 · r · sin(α / 2)\nBogenhöhe:    h = r · (1 − cos(α / 2))\nRadius aus Sehne und Bogenhöhe: r = (s² / 4 + h²) / (2 · h)\n\nGestreckte Länge eines Biegeteils:\nSumme der geraden Schenkel + Bogenlängen, gerechnet auf der neutralen Faser\n(bei dünnen Blechen etwa Blechmitte: r_neutral ≈ r_innen + s/2)."
+  },
+  {
+   "id": "mathematik-07",
+   "titel": "Prozentrechnung, Aufschlag und Marge",
+   "kategorie": "Kalkulation",
+   "schlagwoerter": [
+    "prozent",
+    "aufschlag",
+    "marge",
+    "rabatt",
+    "skonto",
+    "kalkulation"
+   ],
+   "inhalt": "Prozentwert = Grundwert · Prozentsatz / 100\nProzentsatz = Prozentwert / Grundwert · 100\n\nAufschlag (auf den Einkauf):  VK = EK · (1 + Aufschlag % / 100)\nMarge (vom Verkauf):          VK = EK / (1 − Marge % / 100)\n\nAchtung: 25 % Aufschlag ≠ 25 % Marge!\n  EK 100 € + 25 % Aufschlag = 125 € VK → Marge = 25 / 125 = 20 %\n  25 % Marge → VK = 100 / 0,75 = 133,33 €  (= 33,3 % Aufschlag)\n\nUmrechnen: Marge = Aufschlag / (100 + Aufschlag) · 100\n           Aufschlag = Marge / (100 − Marge) · 100\n\nRabatt und Skonto nacheinander: 10 % Rabatt, dann 2 % Skonto\n  → 100 · 0,90 · 0,98 = 88,20 €  (nicht 12 %, sondern 11,8 % Nachlass)"
+  },
+  {
+   "id": "mathematik-08",
+   "titel": "Netto, Brutto, Mehrwertsteuer",
+   "kategorie": "Kalkulation",
+   "schlagwoerter": [
+    "mwst",
+    "umsatzsteuer",
+    "brutto",
+    "netto",
+    "19 %"
+   ],
+   "inhalt": "Brutto = Netto · 1,19      (19 % USt)\nNetto  = Brutto / 1,19\nUSt-Betrag aus Brutto = Brutto · 19 / 119\n\nErmäßigt 7 %: Brutto = Netto · 1,07;  Netto = Brutto / 1,07\n\nHäufiger Fehler: Netto ≠ Brutto · 0,81!\nBeispiel: 119 € brutto → 100 € netto (119 · 0,81 = 96,39 € wäre falsch)\n\nBauleistungen an Unternehmer der Baubranche: ggf. Umkehr der Steuerschuld (§ 13b UStG) –\nRechnung dann ohne USt mit Hinweis „Steuerschuldnerschaft des Leistungsempfängers“."
+  },
+  {
+   "id": "mathematik-09",
+   "titel": "Dreisatz",
+   "kategorie": "Grundrechnen",
+   "schlagwoerter": [
+    "dreisatz",
+    "verhältnis",
+    "proportional"
+   ],
+   "inhalt": "Proportional (je mehr, desto mehr):\n  3 m Kabel kosten 4,50 € → 1 m = 4,50 / 3 = 1,50 € → 20 m = 30,00 €\n\nAntiproportional (je mehr, desto weniger):\n  2 Monteure brauchen 12 h → 1 Monteur 24 h → 3 Monteure 24 / 3 = 8 h\n\nSchema: auf die Einheit (1) zurückrechnen, dann auf die gesuchte Menge hochrechnen."
+  },
+  {
+   "id": "mathematik-10",
+   "titel": "Einheiten und Zeit umrechnen",
+   "kategorie": "Einheiten",
+   "schlagwoerter": [
+    "einheiten",
+    "umrechnen",
+    "industrieminuten",
+    "dezimalstunden",
+    "zoll"
+   ],
+   "inhalt": "Länge:   1 km = 1.000 m; 1 m = 10 dm = 100 cm = 1.000 mm; 1 Zoll (\") = 25,4 mm\nFläche:  1 m² = 100 dm² = 10.000 cm²; 1 ha = 10.000 m²; 1 km² = 100 ha\nVolumen: 1 m³ = 1.000 dm³ = 1.000 l; 1 dm³ = 1 l = 1.000 cm³ (ml)\nMasse:   1 t = 1.000 kg; 1 kg = 1.000 g\n\nZeit (Minuten → Dezimalstunden):\n  6 min = 0,1 h   15 min = 0,25 h   20 min = 0,333 h\n 30 min = 0,5 h   45 min = 0,75 h   50 min = 0,833 h\nDezimal → Minuten: 0,4 h · 60 = 24 min\nIndustrieminuten: 1 h = 100 IM → 1 IM = 0,6 min"
+  },
+  {
+   "id": "mathematik-11",
+   "titel": "Vorsätze und Zehnerpotenzen",
+   "kategorie": "Einheiten",
+   "schlagwoerter": [
+    "vorsatz",
+    "präfix",
+    "kilo",
+    "milli",
+    "mikro",
+    "zehnerpotenz"
+   ],
+   "inhalt": "T  Tera   10¹²   1.000.000.000.000\nG  Giga   10⁹    1.000.000.000\nM  Mega   10⁶    1.000.000\nk  Kilo   10³    1.000\nh  Hekto  10²    100\nd  Dezi   10⁻¹   0,1\nc  Zenti  10⁻²   0,01\nm  Milli  10⁻³   0,001\nµ  Mikro  10⁻⁶   0,000 001\nn  Nano   10⁻⁹\np  Piko   10⁻¹²\n\nBeispiele: 4,7 kΩ = 4.700 Ω; 30 mA = 0,03 A; 100 µF = 0,0001 F"
+  },
+  {
+   "id": "mathematik-12",
+   "titel": "Mittelwert, Runden, Verschnitt",
+   "kategorie": "Grundrechnen",
+   "schlagwoerter": [
+    "mittelwert",
+    "runden",
+    "verschnitt",
+    "zuschlag"
+   ],
+   "inhalt": "Arithmetischer Mittelwert = Summe aller Werte / Anzahl der Werte\n\nKaufmännisch runden: ab 5 aufrunden (2,345 → 2,35 bei 2 Nachkommastellen).\n\nVerschnitt-/Materialzuschlag:\n  benötigte Menge = Nettomenge · (1 + Zuschlag % / 100)\n  Richtwerte: Kabel/Leitung 5–10 %, Fliesen 5–15 %, Blech/Zuschnitt je nach Schachtelung 10–30 %\n\nAuf volle Gebinde aufrunden: Menge / Gebindegröße → immer AUFrunden\n  (z. B. 230 m Leitung, Ring 100 m → 3 Ringe)"
+  }
+ ]
+}

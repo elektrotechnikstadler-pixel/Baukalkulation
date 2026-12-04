@@ -1,0 +1,151 @@
+{
+ "bereich": "physik",
+ "titel": "Physik",
+ "icon": "🔭",
+ "eintraege": [
+  {
+   "id": "physik-01",
+   "titel": "SI-Einheiten und abgeleitete Größen",
+   "kategorie": "Grundlagen",
+   "schlagwoerter": [
+    "si",
+    "einheiten",
+    "newton",
+    "joule",
+    "watt",
+    "pascal"
+   ],
+   "inhalt": "Basiseinheiten: Meter (m), Kilogramm (kg), Sekunde (s), Ampere (A), Kelvin (K), Mol (mol), Candela (cd)\n\nAbgeleitete Einheiten:\n  Kraft      Newton    1 N  = 1 kg · m/s²\n  Druck      Pascal    1 Pa = 1 N/m²;  1 bar = 100.000 Pa = 10 N/cm²\n  Energie    Joule     1 J  = 1 N · m = 1 W · s\n  Leistung   Watt      1 W  = 1 J/s\n  Frequenz   Hertz     1 Hz = 1/s\n  Spannung   Volt      1 V  = 1 W/A\n  Widerstand Ohm       1 Ω  = 1 V/A\n\nTemperatur: T (K) = ϑ (°C) + 273,15; Temperaturdifferenzen: 1 K = 1 °C"
+  },
+  {
+   "id": "physik-02",
+   "titel": "Kraft, Masse, Gewichtskraft",
+   "kategorie": "Mechanik",
+   "schlagwoerter": [
+    "kraft",
+    "masse",
+    "gewichtskraft",
+    "erdbeschleunigung",
+    "newton"
+   ],
+   "inhalt": "F = m · a          (Kraft = Masse · Beschleunigung)\nGewichtskraft: F_G = m · g,  g = 9,81 m/s² (überschlägig 10 m/s²)\n\nFaustwert: 1 kg Masse ≈ 10 N Gewichtskraft; 100 kg ≈ 1 kN\n\nBeispiel: Last 250 kg → F_G = 250 · 9,81 ≈ 2.450 N ≈ 2,45 kN\nBei Anschlagmitteln mit Neigungswinkel steigt die Kraft je Strang:\n  F_Strang = F_G / (n · cos β)   (β = Winkel zur Senkrechten, n = tragende Stränge)"
+  },
+  {
+   "id": "physik-03",
+   "titel": "Hebel und Drehmoment",
+   "kategorie": "Mechanik",
+   "schlagwoerter": [
+    "hebel",
+    "drehmoment",
+    "hebelgesetz",
+    "moment"
+   ],
+   "inhalt": "Drehmoment: M = F · r   (Nm; r = senkrechter Hebelarm)\n\nHebelgesetz (Gleichgewicht): F₁ · r₁ = F₂ · r₂\n\nBeispiel: 200 N an 0,4 m Schlüssel → M = 80 Nm\nVerlängerung am Drehmomentschlüssel verfälscht den eingestellten Wert, wenn der Hebelarm sich ändert."
+  },
+  {
+   "id": "physik-04",
+   "titel": "Druck",
+   "kategorie": "Mechanik",
+   "schlagwoerter": [
+    "druck",
+    "bar",
+    "pascal",
+    "hydraulik",
+    "flächenpressung"
+   ],
+   "inhalt": "p = F / A\n\n1 bar = 100.000 Pa = 100 kPa = 0,1 MPa = 10 N/cm²\n1 MPa = 1 N/mm² = 10 bar\nWassersäule: 10 m ≈ 1 bar\n\nHydraulik: F₂ = F₁ · A₂ / A₁  (gleicher Druck in beiden Zylindern)"
+  },
+  {
+   "id": "physik-05",
+   "titel": "Arbeit, Energie, Leistung, Wirkungsgrad",
+   "kategorie": "Mechanik",
+   "schlagwoerter": [
+    "arbeit",
+    "energie",
+    "leistung",
+    "wirkungsgrad",
+    "kwh"
+   ],
+   "inhalt": "Arbeit:   W = F · s           (J = Nm)\nHubarbeit: W = m · g · h\nLeistung: P = W / t           (W)\nWirkungsgrad: η = P_ab / P_zu  (immer < 1 bzw. < 100 %)\nGesamtwirkungsgrad: η = η₁ · η₂ · …\n\nUmrechnung: 1 kWh = 3.600.000 J = 3,6 MJ\n1 PS ≈ 0,7355 kW\n\nBeispiel: 500 kg auf 3 m heben in 10 s → P = 500 · 9,81 · 3 / 10 ≈ 1,47 kW (ohne Verluste)"
+  },
+  {
+   "id": "physik-06",
+   "titel": "Dichte wichtiger Stoffe",
+   "kategorie": "Stoffwerte",
+   "schlagwoerter": [
+    "dichte",
+    "gewicht",
+    "stahl",
+    "aluminium",
+    "kupfer",
+    "beton",
+    "holz"
+   ],
+   "inhalt": "ρ = m / V    (Masse = Dichte · Volumen)\n\nRichtwerte (kg/dm³ = t/m³):\n  Stahl                 7,85\n  Edelstahl (1.4301)    7,90\n  Gusseisen             7,2\n  Aluminium             2,70\n  Kupfer                8,96 (≈ 8,9)\n  Messing               8,4 – 8,7\n  Zink                  7,13\n  Blei                 11,34\n  Beton (Normalbeton)   2,4 (bewehrt ≈ 2,5)\n  Mauerwerk             0,6 – 2,0 je nach Stein\n  Glas                  2,5\n  Holz Fichte (trocken) ≈ 0,45;  Eiche ≈ 0,7\n  Wasser                1,0\n  PVC                   1,4"
+  },
+  {
+   "id": "physik-07",
+   "titel": "Wärme und Wärmemenge",
+   "kategorie": "Wärme",
+   "schlagwoerter": [
+    "wärme",
+    "wärmemenge",
+    "heizung",
+    "spezifische wärmekapazität",
+    "warmwasser"
+   ],
+   "inhalt": "Q = m · c · Δϑ\n\nSpezifische Wärmekapazität c:\n  Wasser    4,19 kJ/(kg·K) = 1,163 Wh/(kg·K)\n  Stahl     0,46 kJ/(kg·K)\n  Aluminium 0,90 kJ/(kg·K)\n  Kupfer    0,39 kJ/(kg·K)\n  Luft      1,0 kJ/(kg·K)\n\nBeispiel Warmwasser: 200 l von 10 °C auf 60 °C\n  Q = 200 · 1,163 · 50 = 11.630 Wh ≈ 11,6 kWh\n  Heizzeit mit 3 kW Heizstab: 11,6 / 3 ≈ 3,9 h (ohne Verluste)"
+  },
+  {
+   "id": "physik-08",
+   "titel": "Wärmeausdehnung (Längenänderung)",
+   "kategorie": "Wärme",
+   "schlagwoerter": [
+    "ausdehnung",
+    "längenausdehnung",
+    "dehnung",
+    "temperatur",
+    "dehnfuge"
+   ],
+   "inhalt": "Δl = α · l₀ · Δϑ\n\nLängenausdehnungskoeffizient α (1/K):\n  Stahl       12 · 10⁻⁶   (≈ 1,2 mm je 10 m und 10 K)\n  Edelstahl   16 · 10⁻⁶\n  Aluminium   23 · 10⁻⁶\n  Kupfer      17 · 10⁻⁶\n  Beton       10 · 10⁻⁶\n  PVC         ≈ 70 – 80 · 10⁻⁶\n  PE          ≈ 150 – 200 · 10⁻⁶\n\nBeispiel: Alu-Geländer 12 m, Temperaturbereich −20 … +60 °C (80 K)\n  Δl = 23·10⁻⁶ · 12.000 mm · 80 = 22 mm → Dehnstoß / Langlöcher vorsehen"
+  },
+  {
+   "id": "physik-09",
+   "titel": "Geschwindigkeit und Drehzahl",
+   "kategorie": "Mechanik",
+   "schlagwoerter": [
+    "geschwindigkeit",
+    "drehzahl",
+    "umfangsgeschwindigkeit",
+    "beschleunigung"
+   ],
+   "inhalt": "v = s / t        (1 m/s = 3,6 km/h)\nBeschleunigung: a = Δv / Δt\n\nUmfangsgeschwindigkeit: v = π · d · n\n  (d in m, n in 1/min → v in m/min; durch 60 → m/s)\nDrehzahl aus Schnittgeschwindigkeit: n = v · 1000 / (π · d)   (v in m/min, d in mm)\n\nFreier Fall: v = √(2 · g · h); aus 2 m Höhe ≈ 6,3 m/s ≈ 22,6 km/h"
+  },
+  {
+   "id": "physik-10",
+   "titel": "Licht – Lichtstrom, Beleuchtungsstärke",
+   "kategorie": "Licht",
+   "schlagwoerter": [
+    "licht",
+    "lux",
+    "lumen",
+    "beleuchtung",
+    "beleuchtungsstärke"
+   ],
+   "inhalt": "Lichtstrom Φ in Lumen (lm) – gesamte abgegebene Lichtmenge\nBeleuchtungsstärke E = Φ / A in Lux (lx = lm/m²)\nLichtausbeute = Φ / P in lm/W (LED heute ≈ 100 – 200 lm/W)\n\nWirkungsgradverfahren (überschlägig):\n  Φ_gesamt = E · A / (η_Raum · Wartungsfaktor)   (η_Raum ≈ 0,5 – 0,8; Wartungsfaktor ≈ 0,8)\n\nRichtwerte Wartungswert (ASR A3.4 / DIN EN 12464-1, gerundet):\n  Verkehrswege 50 – 100 lx, Lager 100 – 200 lx, Werkstatt grob 300 lx,\n  Büro / Bildschirmarbeit 500 lx, Feinmontage 750 – 1000 lx"
+  },
+  {
+   "id": "physik-11",
+   "titel": "Schall – Pegel addieren",
+   "kategorie": "Schall",
+   "schlagwoerter": [
+    "schall",
+    "dezibel",
+    "db",
+    "lärm",
+    "pegel"
+   ],
+   "inhalt": "Schallpegel in dB (logarithmisch!)\n\nZwei gleich laute Quellen: + 3 dB (z. B. 2 × 80 dB = 83 dB)\nZehn gleiche Quellen: + 10 dB\nPegeldifferenz ≥ 10 dB: leisere Quelle praktisch vernachlässigbar\n+ 10 dB werden als „doppelt so laut“ empfunden\n\nAbstand (Punktquelle, Freifeld): doppelte Entfernung → − 6 dB\n\nLärmschutz (LärmVibrationsArbSchV): ab 80 dB(A) Gehörschutz bereitstellen,\nab 85 dB(A) Gehörschutz tragen (Lärmbereich kennzeichnen)."
+  }
+ ]
+}

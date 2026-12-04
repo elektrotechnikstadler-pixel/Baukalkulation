@@ -80,8 +80,29 @@ body.dark-theme .wi-web { background: #1e293b; border-color: #1d4ed8; }
 body.dark-theme .wi-web-zf { background: #0f172a; }
 body.dark-theme .wi-ki-info { background: #2e1065; color: #e9d5ff; }
 
+/* Grundlagenwissen + Freigabe (v2) */
+.wi-badge-basis { background: #e0f2fe; color: #075985; }
+.wi-badge-frei { background: #fef3c7; color: #92400e; }
+.wi-card-basis { border-left: 3px solid #0ea5e9; }
+.wi-basis-bereiche { margin-top: 6px; align-items: center; }
+.wi-chip-klein { padding: 2px 10px; font-size: .8rem; }
+.wi-chip.aus { opacity: .55; text-decoration: line-through; }
+.wi-notiz-basis { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .84rem; overflow-x: auto; word-break: normal; }
+.wi-frei { border: 1px solid var(--border, #cbd5e1); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.wi-frei fieldset { border: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.wi-form .wi-frei label.wi-check { flex-direction: row; flex: 0 0 auto; font-weight: 400; gap: 5px; }
+.wi-frei legend { font-weight: 600; font-size: .82rem; padding: 0; margin-bottom: 2px; }
+body.dark-theme .wi-badge-basis { background: #0c4a6e; color: #e0f2fe; }
+body.dark-theme .wi-badge-frei { background: #78350f; color: #fef3c7; }
+
 @media (max-width: 700px) {
   .wi-wrap { padding: 10px; }
+  .wi-head h2 { font-size: 1.15rem; }
+  .wi-head-actions { margin-left: 0; }
+  .wi-grid { grid-template-columns: 1fr; }
+  .wi-chips { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .wi-chip { white-space: nowrap; }
+  .wi-form-row { flex-direction: column; }
   .wi-filter { position: static; }
   .wi-selects select { min-width: 0; flex: 1 1 45%; max-width: none; }
   .wi-extern-zeile { flex-direction: column; align-items: stretch; }

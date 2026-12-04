@@ -62,6 +62,7 @@ final class WissenTest extends ApiTestCase
         $this->assertSame('Haus Meier', $n['baustelleName']);
 
         $this->assertSame([$notiz], array_column($this->liste(['kundeId' => $a['kunde']])['eintraege'], 'id'));
+        $this->assertOk($this->api->post('save_settings', ['wissen_basis_elektrotechnik' => false])); // Grundlagen hier ausblenden
         $this->assertSame([$datei], array_column($this->liste(['q' => 'überspannungsschutz'])['eintraege'], 'id'), 'Volltext aus Datei');
         $this->assertSame([$notiz], array_column($this->liste(['q' => 'meier hausmeister'])['eintraege'], 'id'), 'Alle Wörter, auch Projektname');
         $this->assertSame([], $this->liste(['q' => 'meier norm'])['eintraege']);
@@ -117,7 +118,9 @@ final class WissenTest extends ApiTestCase
 
         $ki = $this->assertOk($this->api->module('wissen', 'ki_suche', ['q' => 'FI']));
         $this->assertContains('rcd', $ki['begriffe']);
-        $this->assertSame([$id], array_column($ki['eintraege'], 'id'), 'Synonym findet Eintrag ohne das Suchwort');
+        $eigene = array_values(array_filter($ki['eintraege'], fn($e) => $e['typ'] !== 'basis'));
+        $this->assertSame([$id], array_column($eigene, 'id'), 'Synonym findet Eintrag ohne das Suchwort');
+        $this->assertContains('basis', array_column($ki['eintraege'], 'typ'), 'Grundlagen werden bei der KI-Suche mitgefunden');
 
         $sw = $this->assertOk($this->api->module('wissen', 'ki_schlagwoerter', ['titel' => 'FI prüfen']));
         $this->assertSame(['rcd', 'prüfung'], $sw['schlagwoerter']);
@@ -165,5 +168,89 @@ final class WissenTest extends ApiTestCase
         $this->assertOk($g->post('login', ['username' => 'geselle', 'password' => $this->pw]));
         $this->assertSame([], $this->liste(['q' => 'klingelanlage', 'extern' => true], $g)['extern']['schnellnotizen'], 'Fremde Schnellnotizen bleiben privat');
         $this->assertStatus(404, $g->module('wissen', 'schnellnotiz_uebernehmen', ['id' => $snId]));
+    }
+
+    public function testGrundlagenwissenNurBeiSucheUndJeBereichAbschaltbar(): void
+    {
+        $this->aufbau();
+        $alle = $this->liste();
+        $this->assertSame([], $alle['eintraege'], 'Grundlagen überdecken nicht das eigene Wissen');
+        $this->assertGreaterThan(40, $alle['basisAnzahl']);
+        $this->assertSame(['mathematik', 'physik', 'metallbau', 'elektrotechnik'], array_column($alle['basisBereiche'], 'bereich'));
+        $this->assertSame([], $alle['schlagwoerter'], 'Grundlagen-Schlagwörter fluten die Wolke nicht');
+
+        $treffer = $this->liste(['q' => 'spannungsfall'])['eintraege'];
+        $this->assertNotEmpty($treffer);
+        $e = $treffer[0];
+        $this->assertSame('basis', $e['typ']);
+        $this->assertSame('elektrotechnik', $e['bereich']);
+        $this->assertFalse($e['darfBearbeiten']);
+        $this->assertStringStartsWith('basis:', $e['id']);
+        $this->assertSame($e['titel'], $this->assertOk($this->api->module('wissen', 'get', ['id' => $e['id']]))['eintrag']['titel']);
+
+        $nurBasis = $this->liste(['typ' => 'basis']);
+        $this->assertSame(['basis'], array_values(array_unique(array_column($nurBasis['eintraege'], 'typ'))));
+        $this->assertNotEmpty($nurBasis['schlagwoerter']);
+        $this->assertSame([], $this->liste(['typ' => 'basis', 'baustelleId' => 1])['eintraege']);
+
+        // Je Benutzer ausblenden (basisAus) und global per Einstellung abschalten
+        $ohneEt = array_unique(array_column($this->liste(['typ' => 'basis', 'basisAus' => ['elektrotechnik']])['eintraege'], 'bereich'));
+        $this->assertNotContains('elektrotechnik', $ohneEt);
+        $this->assertOk($this->api->post('save_settings', ['wissen_basis_elektrotechnik' => false, 'wissen_basis_physik' => false]));
+        $r = $this->liste(['typ' => 'basis']);
+        $this->assertSame(['mathematik', 'metallbau'], array_column($r['basisBereiche'], 'bereich'));
+        $this->assertEqualsCanonicalizing(['mathematik', 'metallbau'], array_values(array_unique(array_column($r['eintraege'], 'bereich'))));
+        $this->assertStatus(404, $this->api->module('wissen', 'get', ['id' => $e['id']]));
+        $this->assertStatus(404, $this->api->module('wissen', 'delete', ['id' => $e['id']]));
+    }
+
+    public function testFreigabeFuerRollenGruppenBenutzerUndRechte(): void
+    {
+        $this->aufbau();
+        $azubi = $this->createActiveUser('azubi', $this->pw);
+        $geselle = $this->createActiveUser('geselle', $this->pw);
+        $meister = $this->createActiveUser('meister', $this->pw, 'master');
+        $gruppe = (int) $this->assertOk($this->api->post('save_gruppe', ['name' => 'Montage', 'mitglieder' => ['geselle']]))['id'];
+
+        $anlegen = fn(string $titel, mixed $freigabe) => (int) $this->assertOk($this->api->module('wissen', 'save', ['titel' => $titel, 'inhalt' => 'x', 'freigabe' => $freigabe]))['id'];
+        $offen = $anlegen('Offen', ['modus' => 'alle']);
+        $privat = $anlegen('Privat', ['modus' => 'privat']);
+        $rolle = $anlegen('Nur Master', ['modus' => 'auswahl', 'rollen' => ['master', 'admin']]);
+        $grp = $anlegen('Gruppe Montage', ['modus' => 'auswahl', 'gruppen' => [$gruppe]]);
+        $user = $anlegen('Für Azubi', ['modus' => 'auswahl', 'benutzer' => ['AZUBI']]);
+        $recht = $anlegen('Wissens-Verwalter', ['modus' => 'auswahl', 'rechte' => ['canManageWissen', 'gibtsNicht']]);
+        $leer = $anlegen('Leere Auswahl', ['modus' => 'auswahl']);
+        $projektPrivat = (int) $this->assertOk($this->api->module('wissen', 'save', ['titel' => 'Projekt privat', 'inhalt' => 'x', 'baustelleId' => 1, 'freigabe' => ['modus' => 'privat']]))['id'];
+
+        $ids = fn(ApiClient $c) => array_column($this->liste([], $c)['eintraege'], 'id');
+        $this->assertEqualsCanonicalizing([$offen, $user], $ids($azubi));
+        $this->assertEqualsCanonicalizing([$offen, $grp], $ids($geselle));
+        $this->assertEqualsCanonicalizing([$offen, $rolle, $recht], $ids($meister), 'Master hat canManageWissen');
+        $this->assertCount(8, $ids($this->api), 'Ersteller/Admin sieht alles');
+        $this->assertStatus(404, $meister->module('wissen', 'get', ['id' => $projektPrivat]), 'Freigabe gilt auch für Projekteinträge');
+        $this->assertStatus(404, $azubi->module('wissen', 'get', ['id' => $privat]));
+
+        $e = $this->assertOk($this->api->module('wissen', 'get', ['id' => $grp]))['eintrag'];
+        $this->assertSame(['Montage'], $e['freigabe']['gruppenNamen']);
+        $this->assertSame(['master'], $this->assertOk($this->api->module('wissen', 'get', ['id' => $rolle]))['eintrag']['freigabe']['rollen'], 'Unbekannte Rollen verworfen');
+        $this->assertSame(['canManageWissen'], $this->assertOk($this->api->module('wissen', 'get', ['id' => $recht]))['eintrag']['freigabe']['rechte']);
+        $this->assertSame('privat', $this->assertOk($this->api->module('wissen', 'get', ['id' => $leer]))['eintrag']['freigabe']['modus'], 'Leere Auswahl = privat');
+
+        // Recht nachträglich vergeben → sichtbar
+        $perms = $this->assertOk($this->api->get('get_permissions'))['permissions'];
+        $perms['normal']['canManageWissen'] = true;
+        $this->assertOk($this->api->post('set_permissions', ['permissions' => $perms]));
+        $this->assertContains($recht, $ids($azubi));
+
+        // Bearbeiten ohne Freigabe-Feld behält die Freigabe
+        $this->assertOk($this->api->module('wissen', 'save', ['id' => $privat, 'titel' => 'Privat 2']));
+        $this->assertNotContains($privat, $ids($azubi));
+
+        $opt = $this->assertOk($geselle->module('wissen', 'freigabe_optionen'));
+        $this->assertSame(['master', 'normal'], $opt['rollen']);
+        $this->assertSame('Montage', $opt['gruppen'][0]['name']);
+        $this->assertContains('azubi', $opt['benutzer']);
+        $this->assertNotContains('admin', $opt['benutzer'], 'Admins sehen ohnehin alles');
+        $this->assertContains('canReadWissen', $opt['rechte']);
     }
 }

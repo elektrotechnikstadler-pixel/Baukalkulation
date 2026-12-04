@@ -11523,6 +11523,10 @@ function renderAllgemeinSettings(view, s) {
         ${chk('modul_dashboard','Dashboard (Aufgaben, Notizen, Erinnerungen)')}
         ${chk('modul_vde0100','VDE 0100 Prüfprotokolle')}
         ${chk('modul_wissen','Wissenssammlung (Notizen, Dokumente, Links)')}
+        ${s.modul_wissen ? `<div style="margin:0 0 6px 26px;font-size:.82rem;color:var(--text-secondary,#666)">Mitgeliefertes Grundlagenwissen:
+          ${[['mathematik','📐 Mathematik'],['physik','⚛️ Physik'],['metallbau','🔩 Metallbau'],['elektrotechnik','⚡ Elektrotechnik']].map(([k, l]) =>
+            `<label style="display:inline-flex;align-items:center;gap:5px;margin:4px 12px 0 0;cursor:pointer"><input type="checkbox" ${s['wissen_basis_' + k] !== false ? 'checked' : ''} onchange="updateSetting('wissen_basis_${k}',this.checked)" style="accent-color:var(--primary,#00B4D8)"> ${l}</label>`).join('')}
+        </div>` : ''}
         <label style="display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer${!s.modul_lexoffice && s.modul_rechnungen === false ? ';opacity:.65' : ''}">
           <input type="checkbox" ${s.modul_lexoffice ? 'checked' : ''} ${!s.modul_lexoffice && s.modul_rechnungen === false ? 'disabled' : ''} onchange="lexofficeModulSchalten(this)" style="width:17px;height:17px;accent-color:var(--primary,#00B4D8)">
           <span style="font-size:.9rem">Lexware Office (Schnittstelle)${!s.modul_lexoffice && s.modul_rechnungen === false ? ' <em style="font-size:.75rem;color:#888">– erst „Rechnungen &amp; Angebote“ einschalten</em>' : ''}</span></label>
@@ -12871,6 +12875,7 @@ const _mobileBtnDefs = [
   { id: 'btnDienstleisterMobile',     label: '🤝 Dienstleister' },
   { id: 'btnTermineMobile',           label: '🗓 Termine' },
   { id: 'btnDashboardMobile',         label: '📋 Dashboard' },
+  { id: 'btnWissenMobile',            label: '📚 Wissen' },
 ];
 
 function getMobileBtnOrder(orderStr) {
@@ -13314,7 +13319,7 @@ function applyModuleSettings() {
   const _btnWissen = document.getElementById('btnWissen');
   if (_btnWissen) _btnWissen.style.display = _showWissen ? '' : 'none';
   if (_showWissen) {
-    loadOptionalModule('modules/wissen/wissen.js?v=1', 'modules/wissen/wissen.css?v=1', '📚 Wissenssammlung', 'btnWissen', 'showWissen', 'wissenView');
+    loadOptionalModule('modules/wissen/wissen.js?v=2', 'modules/wissen/wissen.css?v=2', '📚 Wissenssammlung', 'btnWissen', 'showWissen', 'wissenView');
   }
   applyDesktopMenuOrder();
 }
@@ -14983,6 +14988,77 @@ async function createAngebotFromBaustelle() {
   }, 100);
 }
 
+const PERM_LABELS = {
+    canSeePrices:              'Preise sehen (EK/Aufschlag)',
+    canSeeGewinn:              'Gewinn sehen (Baustelle + Gesamt)',
+    canEditMaterial:           'Material bearbeiten',
+    canEditArbeitszeit:        'Arbeitszeit bearbeiten',
+    canEditPauschalen:         'Pauschalen bearbeiten',
+    canCreateBaustelle:        'Baustellen anlegen',
+    canDeleteBaustelle:        'Baustellen löschen',
+    canArchive:                'Baustellen archivieren',
+    canOrderMaterial:          'Material bestellen',
+    canExport:                 'Excel-Export',
+    canManageKatalog:          'Material-Katalog verwalten',
+    canManageStundenKatalog:   'Stunden-Katalog verwalten',
+    canSeeBautagebuch:         'Bautagebuch sehen',
+    canSeeOffenesMaterial:     'Offenes Material sehen',
+    canSeeAbschlagsrechnungen: 'Abschlagsrechnungen sehen',
+    canLexoffice:              'Lexware Office (Status, Projekte übertragen)',
+    canSeeZeituebersicht:      'Zeitübersicht (Admin) sehen',
+    canSeeOwnWochenplan:       'Eigenen Wochenplan sehen',
+    canSeeAllWochenplan:       'Alle Wochenpläne sehen',
+    canSeeAllStunden:          'Alle Stundenübersichten sehen',
+    canReadKunden:             'Kundenstamm lesen',
+    canWriteKunden:            'Kundenstamm bearbeiten',
+    canSeeRechnungen:          'Rechnungen ansehen',
+    canManageRechnungen:       'Rechnungen erstellen/bearbeiten/löschen',
+    canSeeAngebote:            'Angebote ansehen',
+    canManageAngebote:         'Angebote erstellen/bearbeiten/löschen',
+    canManageUnterprojekte:    'Unterprojekte verwalten',
+    canManageDienstleister:    'Dienstleister verwalten',
+    canSeeSubunternehmerReport:'Subunternehmer-Bericht',
+    canSeeOwnTermine:           'Eigene Termine sehen',
+    canSeeAllTermine:           'Alle Termine sehen',
+    canManageTermine:           'Termine erstellen/bearbeiten/löschen',
+    canSeeStundenauswertung:    'Stundenauswertung sehen/bearbeiten',
+    canSeeWochenpruefung:       'Wochenprüfung (Soll/Ist-Abnahme) durchführen',
+    canSeeAuswertung:             'Auswertung (kaufm. + Mitarbeiter) sehen',
+    canReadEingangsbelege:      'Eingangsbelege lesen',
+    canWriteEingangsbelege:     'Eingangsbelege schreiben',
+    canReadAusgangsbelege:      'Ausgangsbelege lesen',
+    canWriteAusgangsbelege:     'Ausgangsbelege schreiben',
+    canReadAngebote:            'Angebote (Datei) lesen',
+    canWriteAngebote:           'Angebote (Datei) schreiben',
+    canReadDateien:             'Dateien lesen',
+    canWriteDateien:            'Dateien schreiben',
+    canReadFotos:               'Fotos lesen',
+    canWriteFotos:              'Fotos schreiben',
+    canReadProtokolle:          'Protokolle lesen',
+    canWriteProtokolle:         'Protokolle schreiben',
+    canReadSonstiges:           'Sonstiges lesen',
+    canWriteSonstiges:          'Sonstiges schreiben',
+    // v2.1 – Aufmaß / Lager
+    canReadAufmass:             'Aufmaß lesen',
+    canWriteAufmass:            'Aufmaß erstellen/bearbeiten',
+    canApproveAufmass:          'Aufmaß prüfen & in Projekt übernehmen',
+    canReadLager:               'Lagerbestand lesen',
+    canWriteLager:              'Lagerartikel/-bestand bearbeiten',
+    canManageLagerorte:         'Lagerorte verwalten',
+    // v2.4 – Dashboard
+    canReadDashboard:           'Dashboard anzeigen',
+    canWriteDashboard:          'Dashboard-Einträge erstellen/bearbeiten',
+    canManageDashboard:         'Dashboard aller Mitarbeiter verwalten',
+    // v2.8.8 – DIN EN 1090
+    canReadDin1090:             'DIN EN 1090 anzeigen',
+    canWriteDin1090:            'DIN EN 1090 bearbeiten',
+    // v3.0.42 – Wissenssammlung
+    canReadWissen:              'Wissenssammlung anzeigen & durchsuchen',
+    canWriteWissen:             'Wissen ablegen (eigene Einträge bearbeiten)',
+    canManageWissen:            'Alle Wissenseinträge bearbeiten/löschen',
+  };
+window.PERM_LABELS = PERM_LABELS;
+
 async function loadPermissionsEditor() {
   const container = document.getElementById('permissionsEditor');
   if (!container) return;
@@ -14991,75 +15067,7 @@ async function loadPermissionsEditor() {
     const j = await r.json();
     if (!j.ok) { container.innerHTML = '<em>Fehler.</em>'; return; }
     const perms = j.permissions;
-    const permLabels = {
-      canSeePrices:              'Preise sehen (EK/Aufschlag)',
-      canSeeGewinn:              'Gewinn sehen (Baustelle + Gesamt)',
-      canEditMaterial:           'Material bearbeiten',
-      canEditArbeitszeit:        'Arbeitszeit bearbeiten',
-      canEditPauschalen:         'Pauschalen bearbeiten',
-      canCreateBaustelle:        'Baustellen anlegen',
-      canDeleteBaustelle:        'Baustellen löschen',
-      canArchive:                'Baustellen archivieren',
-      canOrderMaterial:          'Material bestellen',
-      canExport:                 'Excel-Export',
-      canManageKatalog:          'Material-Katalog verwalten',
-      canManageStundenKatalog:   'Stunden-Katalog verwalten',
-      canSeeBautagebuch:         'Bautagebuch sehen',
-      canSeeOffenesMaterial:     'Offenes Material sehen',
-      canSeeAbschlagsrechnungen: 'Abschlagsrechnungen sehen',
-      canLexoffice:              'Lexware Office (Status, Projekte übertragen)',
-      canSeeZeituebersicht:      'Zeitübersicht (Admin) sehen',
-      canSeeOwnWochenplan:       'Eigenen Wochenplan sehen',
-      canSeeAllWochenplan:       'Alle Wochenpläne sehen',
-      canSeeAllStunden:          'Alle Stundenübersichten sehen',
-      canReadKunden:             'Kundenstamm lesen',
-      canWriteKunden:            'Kundenstamm bearbeiten',
-      canSeeRechnungen:          'Rechnungen ansehen',
-      canManageRechnungen:       'Rechnungen erstellen/bearbeiten/löschen',
-      canSeeAngebote:            'Angebote ansehen',
-      canManageAngebote:         'Angebote erstellen/bearbeiten/löschen',
-      canManageUnterprojekte:    'Unterprojekte verwalten',
-      canManageDienstleister:    'Dienstleister verwalten',
-      canSeeSubunternehmerReport:'Subunternehmer-Bericht',
-      canSeeOwnTermine:           'Eigene Termine sehen',
-      canSeeAllTermine:           'Alle Termine sehen',
-      canManageTermine:           'Termine erstellen/bearbeiten/löschen',
-      canSeeStundenauswertung:    'Stundenauswertung sehen/bearbeiten',
-      canSeeWochenpruefung:       'Wochenprüfung (Soll/Ist-Abnahme) durchführen',
-      canSeeAuswertung:             'Auswertung (kaufm. + Mitarbeiter) sehen',
-      canReadEingangsbelege:      'Eingangsbelege lesen',
-      canWriteEingangsbelege:     'Eingangsbelege schreiben',
-      canReadAusgangsbelege:      'Ausgangsbelege lesen',
-      canWriteAusgangsbelege:     'Ausgangsbelege schreiben',
-      canReadAngebote:            'Angebote (Datei) lesen',
-      canWriteAngebote:           'Angebote (Datei) schreiben',
-      canReadDateien:             'Dateien lesen',
-      canWriteDateien:            'Dateien schreiben',
-      canReadFotos:               'Fotos lesen',
-      canWriteFotos:              'Fotos schreiben',
-      canReadProtokolle:          'Protokolle lesen',
-      canWriteProtokolle:         'Protokolle schreiben',
-      canReadSonstiges:           'Sonstiges lesen',
-      canWriteSonstiges:          'Sonstiges schreiben',
-      // v2.1 – Aufmaß / Lager
-      canReadAufmass:             'Aufmaß lesen',
-      canWriteAufmass:            'Aufmaß erstellen/bearbeiten',
-      canApproveAufmass:          'Aufmaß prüfen & in Projekt übernehmen',
-      canReadLager:               'Lagerbestand lesen',
-      canWriteLager:              'Lagerartikel/-bestand bearbeiten',
-      canManageLagerorte:         'Lagerorte verwalten',
-      // v2.4 – Dashboard
-      canReadDashboard:           'Dashboard anzeigen',
-      canWriteDashboard:          'Dashboard-Einträge erstellen/bearbeiten',
-      canManageDashboard:         'Dashboard aller Mitarbeiter verwalten',
-      // v2.8.8 – DIN EN 1090
-      canReadDin1090:             'DIN EN 1090 anzeigen',
-      canWriteDin1090:            'DIN EN 1090 bearbeiten',
-      // v3.0.42 – Wissenssammlung
-      canReadWissen:              'Wissenssammlung anzeigen & durchsuchen',
-      canWriteWissen:             'Wissen ablegen (eigene Einträge bearbeiten)',
-      canManageWissen:            'Alle Wissenseinträge bearbeiten/löschen',
-    };
+    const permLabels = PERM_LABELS;
     // v2.0.1: Berechtigungen nach Themengruppen sortieren
     const permGroups = [
       { title: 'Kunden & Stammdaten', keys: ['canReadKunden','canWriteKunden','canManageDienstleister'] },

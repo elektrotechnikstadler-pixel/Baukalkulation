@@ -23,6 +23,9 @@ class Module extends AbstractModule
     private const MAX_DATEI = 20 * 1024 * 1024;
     private const MAX_TEXTINDEX = 20000;
     private const MAX_LISTE = 500;
+    /** Mitgeliefertes Grundlagenwissen (modules/wissen/basiswissen/<bereich>.json), je Bereich abschaltbar */
+    private const BASIS_BEREICHE = ['mathematik', 'physik', 'metallbau', 'elektrotechnik'];
+    private const FREIGABE_ROLLEN = ['master', 'normal'];
     /** Projekt-Dokumentordner wie in FileActions::DOC_CATEGORIES */
     private const DOC_KATEGORIEN = ['Eingangsbelege', 'Ausgangsbelege', 'Angebote', 'Dateien', 'Fotos', 'Protokolle', 'Sonstiges'];
     private const GESPERRTE_ENDUNGEN = ['php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'phar', 'shtml', 'cgi',
@@ -61,6 +64,7 @@ class Module extends AbstractModule
             case 'ki_suche':             $this->requirePerm('canReadWissen');  Auth::requirePost(); $this->kiSuche(); break;
             case 'ki_schlagwoerter':     $this->requirePerm('canWriteWissen'); Auth::requirePost(); $this->kiSchlagwoerter(); break;
             case 'web_suche':            $this->requirePerm('canReadWissen');  Auth::requirePost(); $this->webSuche(); break;
+            case 'freigabe_optionen':    $this->requirePerm('canWriteWissen'); $this->freigabeOptionen(); break;
             case 'web_uebernehmen':      $this->requirePerm('canWriteWissen'); Auth::requirePost(); $this->webUebernehmen(); break;
             default:
                 \jsonOut(['error' => 'Unbekannte Wissen-Aktion: ' . htmlspecialchars($action, ENT_QUOTES, 'UTF-8')], 400);
@@ -157,14 +161,151 @@ class Module extends AbstractModule
     {
         $s = $this->sichtbarkeit();
         $bid = self::intOderNull($e['baustelleId'] ?? null);
-        if ($bid !== null) return $s['alle'] || isset($s['baustellen'][$bid]);
+        if ($bid !== null) return ($s['alle'] || isset($s['baustellen'][$bid])) && $this->freigabePasst($e);
         $kid = self::intOderNull($e['kundeId'] ?? null);
-        if ($kid !== null) return isset($s['kunden'][$kid]);
-        return true;
+        if ($kid !== null && !isset($s['kunden'][$kid])) return false;
+        return $this->freigabePasst($e);
+    }
+
+    // ── Freigabe (user-/rechtespezifisches Wissen) ───────────
+    /** @return array{modus:string, rollen:list<string>, gruppen:list<int>, benutzer:list<string>, rechte:list<string>} */
+    private static function freigabeLesen(mixed $roh): array
+    {
+        $j = is_array($roh) ? $roh : (is_string($roh) && $roh !== '' ? json_decode($roh, true) : null);
+        $leer = ['modus' => 'alle', 'rollen' => [], 'gruppen' => [], 'benutzer' => [], 'rechte' => []];
+        if (!is_array($j)) return $leer;
+        $modus = in_array($j['modus'] ?? '', ['alle', 'privat', 'auswahl'], true) ? (string)$j['modus'] : 'alle';
+        if ($modus !== 'auswahl') return ['modus' => $modus] + $leer;
+        $texte = fn($l, $max) => array_values(array_unique(array_filter(array_map(fn($v) => mb_substr(trim((string)$v), 0, $max), is_array($l) ? $l : []), fn($v) => $v !== '')));
+        $rechte = array_keys(Auth::getDefaultPermissions()['master']);
+        return [
+            'modus'    => 'auswahl',
+            'rollen'   => array_values(array_intersect($texte($j['rollen'] ?? [], 20), self::FREIGABE_ROLLEN)),
+            'gruppen'  => array_values(array_unique(array_filter(array_map('intval', is_array($j['gruppen'] ?? null) ? $j['gruppen'] : []), fn($v) => $v > 0))),
+            'benutzer' => $texte($j['benutzer'] ?? [], 100),
+            'rechte'   => array_values(array_intersect($texte($j['rechte'] ?? [], 60), $rechte)),
+        ];
+    }
+
+    /** Speicherform: '' für „alle“, sonst kompaktes JSON. */
+    private static function freigabeSpeichern(mixed $roh): string
+    {
+        $f = self::freigabeLesen($roh);
+        if ($f['modus'] === 'alle') return '';
+        if ($f['modus'] === 'auswahl' && !$f['rollen'] && !$f['gruppen'] && !$f['benutzer'] && !$f['rechte']) $f['modus'] = 'privat';
+        return (string)json_encode($f['modus'] === 'privat' ? ['modus' => 'privat'] : $f, JSON_UNESCAPED_UNICODE);
+    }
+
+    /** @var array<int,true>|null */
+    private ?array $meineGruppen = null;
+
+    private function freigabePasst(array $e): bool
+    {
+        $roh = (string)($e['freigabe'] ?? '');
+        if ($roh === '') return true;
+        // Ersteller und Admin sehen immer alles (Admin muss aufräumen können)
+        if (($e['erstelltVon'] ?? '') === $this->user() || ($_SESSION['role'] ?? '') === 'admin') return true;
+        $f = self::freigabeLesen($roh);
+        if ($f['modus'] === 'alle') return true;
+        if ($f['modus'] !== 'auswahl') return false;
+        if (in_array((string)($_SESSION['role'] ?? 'normal'), $f['rollen'], true)) return true;
+        foreach ($f['benutzer'] as $b) if (strcasecmp($b, $this->user()) === 0) return true;
+        if ($f['gruppen']) {
+            if ($this->meineGruppen === null) {
+                $st = $this->db->prepare('SELECT gruppen_id FROM gruppen_mitglieder WHERE username = ? COLLATE NOCASE');
+                $st->execute([$this->user()]);
+                $this->meineGruppen = array_fill_keys(array_map('intval', $st->fetchAll(\PDO::FETCH_COLUMN)), true);
+            }
+            foreach ($f['gruppen'] as $g) if (isset($this->meineGruppen[$g])) return true;
+        }
+        foreach ($f['rechte'] as $r) if (Auth::canDo($this->db, $r)) return true;
+        return false;
+    }
+
+    /** @var array<int,string>|null */
+    private ?array $gruppenNamen = null;
+
+    /** Freigabe für die Ausgabe, Gruppen zusätzlich mit Namen. */
+    private function freigabeMitNamen(string $roh): array
+    {
+        $f = self::freigabeLesen($roh);
+        if ($f['gruppen']) {
+            $this->gruppenNamen ??= $this->namen('SELECT id, name AS n FROM gruppen');
+            $f['gruppenNamen'] = array_map(fn($g) => $this->gruppenNamen[$g] ?? ('#' . $g), $f['gruppen']);
+        }
+        return $f;
+    }
+
+    private function freigabeOptionen(): void
+    {
+        $gruppen = array_map(fn($g) => ['id' => (int)$g['id'], 'name' => (string)$g['name']],
+            $this->db->query('SELECT id, name FROM gruppen ORDER BY LOWER(name)')->fetchAll(\PDO::FETCH_ASSOC));
+        $benutzer = array_map('strval', $this->db->query("SELECT username FROM users WHERE role <> 'admin' ORDER BY LOWER(username)")->fetchAll(\PDO::FETCH_COLUMN));
+        \jsonOut(['ok' => true, 'rollen' => self::FREIGABE_ROLLEN, 'gruppen' => $gruppen, 'benutzer' => $benutzer,
+            'rechte' => array_keys(Auth::getDefaultPermissions()['master'])]);
+    }
+
+    // ── Grundlagenwissen ─────────────────────────────────────
+    /** @var array<string, array{titel:string, icon:string, eintraege:list<array<string,mixed>>}>|null */
+    private static ?array $basisCache = null;
+
+    /** @return array<string, array{titel:string, icon:string, eintraege:list<array<string,mixed>>}> */
+    private static function basisDaten(): array
+    {
+        if (self::$basisCache !== null) return self::$basisCache;
+        $out = [];
+        foreach (self::BASIS_BEREICHE as $b) {
+            $j = json_decode((string)@file_get_contents(__DIR__ . '/../basiswissen/' . $b . '.json'), true);
+            if (!is_array($j) || !is_array($j['eintraege'] ?? null)) continue;
+            $out[$b] = ['titel' => (string)($j['titel'] ?? ucfirst($b)), 'icon' => (string)($j['icon'] ?? '📘'), 'eintraege' => $j['eintraege']];
+        }
+        return self::$basisCache = $out;
+    }
+
+    /** Vom Admin freigeschaltete Bereiche. @return list<string> */
+    private function basisAktiv(): array
+    {
+        $s = Auth::loadSettings($this->db);
+        return array_values(array_filter(self::BASIS_BEREICHE, fn($b) => ($s['wissen_basis_' . $b] ?? true) !== false));
+    }
+
+    /** @return list<array{bereich:string, titel:string, icon:string, anzahl:int}> */
+    private function basisBereiche(): array
+    {
+        $daten = self::basisDaten();
+        $out = [];
+        foreach ($this->basisAktiv() as $b) {
+            if (isset($daten[$b])) $out[] = ['bereich' => $b, 'titel' => $daten[$b]['titel'], 'icon' => $daten[$b]['icon'], 'anzahl' => count($daten[$b]['eintraege'])];
+        }
+        return $out;
+    }
+
+    /** Grundlagen-Einträge als Zeilen im DB-Format (aktive Bereiche ohne die vom User ausgeblendeten). */
+    private function basisZeilen(): array
+    {
+        $aus = $this->param('basisAus', []);
+        $aus = is_array($aus) ? array_map('strval', $aus) : array_filter(explode(',', (string)$aus));
+        $daten = self::basisDaten();
+        $rows = [];
+        foreach ($this->basisAktiv() as $b) {
+            if (in_array($b, $aus, true) || !isset($daten[$b])) continue;
+            foreach ($daten[$b]['eintraege'] as $e) {
+                if (!is_array($e) || empty($e['id'])) continue;
+                $rows[] = [
+                    'id' => 'basis:' . $e['id'], 'typ' => 'basis', 'bereich' => $b, 'bereichTitel' => $daten[$b]['titel'],
+                    'bereichIcon' => $daten[$b]['icon'], 'titel' => (string)($e['titel'] ?? ''), 'inhalt' => (string)($e['inhalt'] ?? ''),
+                    'url' => '', 'kategorie' => (string)($e['kategorie'] ?? ''), 'schlagwoerter' => $e['schlagwoerter'] ?? [],
+                    'kundeId' => null, 'baustelleId' => null, 'dateiName' => '', 'dateiOriginal' => '', 'mime' => '', 'groesse' => 0,
+                    'textIndex' => '', 'quelle' => 'basis', 'erstelltVon' => '', 'erstelltAm' => '', 'geaendertAm' => '', 'freigabe' => '',
+                ];
+            }
+        }
+        return $rows;
     }
 
     private function darfBearbeiten(array $e): bool
     {
+        if (($e['typ'] ?? '') === 'basis') return false;
         return ($e['erstelltVon'] ?? '') === $this->user() || Auth::canDo($this->db, 'canManageWissen');
     }
 
@@ -221,7 +362,7 @@ class Module extends AbstractModule
         $extern     = filter_var($this->param('extern', false), FILTER_VALIDATE_BOOLEAN);
 
         $ergebnis = $this->suchen($q, is_array($begriffe) ? $begriffe : null, $typ, $kundeId, $baustelleId, $tag, $kategorie);
-        $out = ['ok' => true] + $ergebnis;
+        $out = ['ok' => true] + $ergebnis + ['basisBereiche' => $this->basisBereiche()];
         if ($extern && $q !== '' && ($typ === '' || $typ === 'extern')) {
             $out['extern'] = $this->externeQuellen($q);
         }
@@ -230,7 +371,7 @@ class Module extends AbstractModule
 
     /**
      * @param list<string>|null $kiBegriffe KI-Suchbegriffe (ODER-Verknüpfung mit Gewichtung)
-     * @return array{eintraege:list<array<string,mixed>>, schlagwoerter:list<array{wort:string,anzahl:int}>, kategorien:list<string>, gesamt:int}
+     * @return array{eintraege:list<array<string,mixed>>, schlagwoerter:list<array{wort:string,anzahl:int}>, kategorien:list<string>, gesamt:int, basisAnzahl:int}
      */
     private function suchen(string $q, ?array $kiBegriffe, string $typ = '', ?int $kundeId = null, ?int $baustelleId = null, string $tag = '', string $kategorie = ''): array
     {
@@ -242,6 +383,15 @@ class Module extends AbstractModule
         }
 
         $rows = $this->db->query('SELECT * FROM wissen_eintraege ORDER BY geaendertAm DESC, id DESC')->fetchAll(\PDO::FETCH_ASSOC);
+        // Grundlagen nur bei Suche/Filter oder im Reiter „Grundlagen“ – sonst überdecken sie das eigene Wissen
+        $basisZeigen = $typ === 'basis' || $q !== '' || $kiBegriffe || $tag !== '' || $kategorie !== '';
+        $basisAnzahl = 0;
+        if ($kundeId === null && $baustelleId === null) {
+            foreach ($this->basisZeilen() as $b) {
+                if ($basisZeigen) $rows[] = $b;
+                else $basisAnzahl++;
+            }
+        }
         $tokens = $q === '' ? [] : array_values(array_filter(preg_split('/\s+/u', self::lower($q)) ?: [], fn($t) => $t !== ''));
         $ki = [];
         foreach ($kiBegriffe ?? [] as $b) {
@@ -258,7 +408,9 @@ class Module extends AbstractModule
             $tags = self::schlagwoerter($e['schlagwoerter']);
             $eKunde = self::intOderNull($e['kundeId']);
             $eBau   = self::intOderNull($e['baustelleId']);
-            if ($e['kategorie'] !== '' && !in_array($e['kategorie'], $kategorienAlle, true)) $kategorienAlle[] = $e['kategorie'];
+            $istBasis = $e['typ'] === 'basis';
+            $zaehlen = !$istBasis || $typ === 'basis';
+            if ($zaehlen && $e['kategorie'] !== '' && !in_array($e['kategorie'], $kategorienAlle, true)) $kategorienAlle[] = $e['kategorie'];
 
             if ($typ !== '' && $typ !== 'extern' && $e['typ'] !== $typ) continue;
             if ($typ === 'extern') continue;
@@ -266,7 +418,7 @@ class Module extends AbstractModule
             if ($baustelleId !== null && $eBau !== $baustelleId) continue;
             if ($kundeId !== null && $eKunde !== $kundeId && ($eBau === null || ($bauKunde[$eBau] ?? null) !== $kundeId)) continue;
             if ($nurAllgemein && ($eKunde !== null || $eBau !== null)) continue;
-            foreach ($tags as $t) $tagZaehler[$t] = ($tagZaehler[$t] ?? 0) + 1;
+            if ($zaehlen) foreach ($tags as $t) $tagZaehler[$t] = ($tagZaehler[$t] ?? 0) + 1;
             if ($tag !== '' && !in_array($tag, $tags, true)) continue;
 
             $felder = [
@@ -298,7 +450,10 @@ class Module extends AbstractModule
             $treffer[] = $eintrag;
         }
         if ($tokens || $ki) {
-            usort($treffer, fn($a, $b) => $b['treffer'] <=> $a['treffer'] ?: strcmp((string)$b['geaendertAm'], (string)$a['geaendertAm']));
+            // Gleiche Wertung: eigenes Wissen vor Grundlagen
+            usort($treffer, fn($a, $b) => $b['treffer'] <=> $a['treffer']
+                ?: (($a['typ'] === 'basis') <=> ($b['typ'] === 'basis'))
+                ?: strcmp((string)$b['geaendertAm'], (string)$a['geaendertAm']));
         }
         arsort($tagZaehler);
         $schlagwoerter = [];
@@ -309,6 +464,7 @@ class Module extends AbstractModule
             'schlagwoerter' => $schlagwoerter,
             'kategorien'    => $kategorienAlle,
             'gesamt'        => count($treffer),
+            'basisAnzahl'   => $basisAnzahl,
         ];
     }
 
@@ -347,8 +503,9 @@ class Module extends AbstractModule
     {
         $kid = self::intOderNull($e['kundeId']);
         $bid = self::intOderNull($e['baustelleId']);
+        $basis = $e['typ'] === 'basis';
         return [
-            'id'            => (int)$e['id'],
+            'id'            => $basis ? (string)$e['id'] : (int)$e['id'],
             'typ'           => (string)$e['typ'],
             'titel'         => (string)$e['titel'],
             'inhalt'        => (string)$e['inhalt'],
@@ -367,7 +524,8 @@ class Module extends AbstractModule
             'erstelltAm'    => (string)$e['erstelltAm'],
             'geaendertAm'   => (string)$e['geaendertAm'],
             'darfBearbeiten' => $this->darfBearbeiten($e),
-        ];
+            'freigabe'      => $this->freigabeMitNamen((string)($e['freigabe'] ?? '')),
+        ] + ($basis ? ['bereich' => $e['bereich'], 'bereichTitel' => $e['bereichTitel'], 'bereichIcon' => $e['bereichIcon']] : []);
     }
 
     /** Bestehende Quellen: Schnellnotizen und Dateinamen in Projektordnern. */
@@ -430,7 +588,14 @@ class Module extends AbstractModule
 
     private function holen(): void
     {
-        $e = $this->eintragLaden((int)$this->param('id', 0));
+        $id = (string)$this->param('id', '');
+        if (str_starts_with($id, 'basis:')) {
+            foreach ($this->basisZeilen() as $b) {
+                if ($b['id'] === $id) \jsonOut(['ok' => true, 'eintrag' => $this->ausgabe($b, self::schlagwoerter($b['schlagwoerter']), [], [])]);
+            }
+            \jsonOut(['error' => 'Eintrag nicht gefunden.'], 404);
+        }
+        $e = $this->eintragLaden((int)$id);
         $kunden = $this->kundenNamen();
         $baustellen = $this->namen('SELECT id, name AS n FROM baustellen');
         \jsonOut(['ok' => true, 'eintrag' => $this->ausgabe($e, self::schlagwoerter($e['schlagwoerter']), $kunden, $baustellen)]);
@@ -467,6 +632,7 @@ class Module extends AbstractModule
             'kategorie' => trim(mb_substr((string)($b['kategorie'] ?? ($alt['kategorie'] ?? '')), 0, 60)),
             'schlagwoerter' => implode(',', self::schlagwoerter($b['schlagwoerter'] ?? ($alt['schlagwoerter'] ?? ''))),
             'kundeId' => $kundeId, 'baustelleId' => $baustelleId,
+            'freigabe' => self::freigabeSpeichern(array_key_exists('freigabe', $b) ? $b['freigabe'] : ($alt['freigabe'] ?? '')),
         ];
     }
 
@@ -474,12 +640,12 @@ class Module extends AbstractModule
     {
         $jetzt = $this->jetzt();
         $st = $this->db->prepare('INSERT INTO wissen_eintraege (typ, titel, inhalt, url, kategorie, schlagwoerter, kundeId, baustelleId,
-            dateiName, dateiOriginal, mime, groesse, textIndex, quelle, erstelltVon, erstelltAm, geaendertAm)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            dateiName, dateiOriginal, mime, groesse, textIndex, quelle, erstelltVon, erstelltAm, geaendertAm, freigabe)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $st->execute([
             $f['typ'], $f['titel'], $f['inhalt'], $f['url'], $f['kategorie'], $f['schlagwoerter'], $f['kundeId'], $f['baustelleId'],
             $datei['dateiName'] ?? '', $datei['dateiOriginal'] ?? '', $datei['mime'] ?? '', (int)($datei['groesse'] ?? 0),
-            $datei['textIndex'] ?? '', $quelle, $this->user(), $jetzt, $jetzt,
+            $datei['textIndex'] ?? '', $quelle, $this->user(), $jetzt, $jetzt, $f['freigabe'],
         ]);
         return (int)$this->db->lastInsertId();
     }
@@ -494,9 +660,9 @@ class Module extends AbstractModule
             if ($alt['typ'] === 'datei') $f['typ'] = 'datei';
             elseif ($f['typ'] === 'datei') \jsonOut(['error' => 'Dokumente bitte über „Hochladen“ anlegen.'], 400);
             $st = $this->db->prepare('UPDATE wissen_eintraege SET typ = ?, titel = ?, inhalt = ?, url = ?, kategorie = ?, schlagwoerter = ?,
-                kundeId = ?, baustelleId = ?, geaendertAm = ? WHERE id = ?');
+                kundeId = ?, baustelleId = ?, freigabe = ?, geaendertAm = ? WHERE id = ?');
             $st->execute([$f['typ'], $f['titel'], $f['inhalt'], $f['url'], $f['kategorie'], $f['schlagwoerter'],
-                $f['kundeId'], $f['baustelleId'], $this->jetzt(), $id]);
+                $f['kundeId'], $f['baustelleId'], $f['freigabe'], $this->jetzt(), $id]);
             $this->audit('save', "#$id " . $f['titel']);
             \jsonOut(['ok' => true, 'id' => $id]);
         }
@@ -676,8 +842,9 @@ class Module extends AbstractModule
     private function vorhandeneSchlagwoerter(): array
     {
         $alle = [];
-        foreach ($this->db->query('SELECT schlagwoerter FROM wissen_eintraege')->fetchAll(\PDO::FETCH_COLUMN) as $s) {
-            foreach (self::schlagwoerter($s) as $w) $alle[$w] = true;
+        foreach ($this->db->query('SELECT * FROM wissen_eintraege ORDER BY id DESC')->fetchAll(\PDO::FETCH_ASSOC) as $e) {
+            if (!$this->darfSehen($e)) continue;
+            foreach (self::schlagwoerter($e['schlagwoerter'] ?? '') as $w) $alle[$w] = true;
             if (count($alle) >= 300) break;
         }
         return array_keys($alle);

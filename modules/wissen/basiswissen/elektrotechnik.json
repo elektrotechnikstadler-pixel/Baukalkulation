@@ -1,0 +1,189 @@
+{
+ "bereich": "elektrotechnik",
+ "titel": "Elektrotechnik",
+ "icon": "⚡",
+ "eintraege": [
+  {
+   "id": "elektrotechnik-01",
+   "titel": "Ohmsches Gesetz und Leistung",
+   "kategorie": "Grundlagen",
+   "schlagwoerter": [
+    "ohm",
+    "ohmsches gesetz",
+    "leistung",
+    "spannung",
+    "strom",
+    "widerstand"
+   ],
+   "inhalt": "U = R · I        I = U / R        R = U / I\nP = U · I = I² · R = U² / R\n\nReihenschaltung: R_ges = R₁ + R₂ + …\nParallelschaltung: 1/R_ges = 1/R₁ + 1/R₂ + …   (zwei Widerstände: R₁·R₂ / (R₁+R₂))\n\nBeispiel: 2.300 W an 230 V → I = 10 A, R = 23 Ω"
+  },
+  {
+   "id": "elektrotechnik-02",
+   "titel": "Wechsel- und Drehstromleistung",
+   "kategorie": "Grundlagen",
+   "schlagwoerter": [
+    "drehstrom",
+    "wechselstrom",
+    "cos phi",
+    "blindleistung",
+    "scheinleistung",
+    "leistungsfaktor"
+   ],
+   "inhalt": "Wechselstrom (1~ 230 V):\n  P = U · I · cos φ          S = U · I          Q = U · I · sin φ\nDrehstrom (3~ 400 V):\n  P = √3 · U · I · cos φ     S = √3 · U · I     (√3 ≈ 1,732)\n\nS² = P² + Q²   (S in VA, P in W, Q in var)\ncos φ = P / S\n\nStrom aus Leistung:\n  1~: I = P / (230 · cos φ)          (≈ 4,35 A je kW bei cos φ = 1)\n  3~: I = P / (√3 · 400 · cos φ)     (≈ 1,44 A je kW bei cos φ = 1)\nMotoren (Faustformel 400 V): ≈ 2 A je kW Wellenleistung (berücksichtigt cos φ und η)"
+  },
+  {
+   "id": "elektrotechnik-03",
+   "titel": "Leitungswiderstand und Spannungsfall",
+   "kategorie": "Leitungen",
+   "schlagwoerter": [
+    "spannungsfall",
+    "leitungswiderstand",
+    "leitungslänge",
+    "querschnitt",
+    "kappa"
+   ],
+   "inhalt": "Leitfähigkeit κ (bei Betriebstemperatur, Rechenwert): Cu 56 m/(Ω·mm²), Al 35 m/(Ω·mm²)\nLeitungswiderstand (eine Ader): R = l / (κ · A)\n\nSpannungsfall (l = einfache Leitungslänge):\n  1~: ΔU = 2 · l · I · cos φ / (κ · A)\n  3~: ΔU = √3 · l · I · cos φ / (κ · A)\n  ΔU in % = ΔU / U · 100\n\nQuerschnitt aus zulässigem Spannungsfall (1~): A = 2 · l · I · cos φ / (κ · ΔU)\n\nGrenzwerte: DIN 18015-1: ≤ 3 % zwischen Zähler und Verbrauchsmittel;\nVDE 0100-520 Anhang G empfiehlt ≤ 4 % ab Hausanschluss (TAB/Netzbetreiber beachten).\n\nBeispiel: 1~, 16 A, 30 m, 2,5 mm² Cu, cos φ 1 → ΔU = 2·30·16 / (56·2,5) = 6,9 V ≈ 3,0 %"
+  },
+  {
+   "id": "elektrotechnik-04",
+   "titel": "Strombelastbarkeit Kupferleitungen (Richtwerte)",
+   "kategorie": "Leitungen",
+   "schlagwoerter": [
+    "strombelastbarkeit",
+    "querschnitt",
+    "nym",
+    "absicherung",
+    "vde 0298-4",
+    "verlegeart"
+   ],
+   "inhalt": "PVC-isolierte Cu-Leitung (z. B. NYM), 30 °C Umgebung, VDE 0298-4 – Belastbarkeit I_z in A:\n\nQuerschnitt | B2, 2 bel. Adern | B2, 3 bel. Adern | C, 2 bel. Adern | C, 3 bel. Adern\n1,5 mm²     | 16,5             | 15               | 19,5            | 17,5\n2,5 mm²     | 23               | 20               | 27              | 24\n4 mm²       | 30               | 27               | 36              | 32\n6 mm²       | 38               | 34               | 46              | 41\n10 mm²      | 52               | 46               | 63              | 57\n16 mm²      | 69               | 62               | 85              | 76\n\nB2 = mehradrige Leitung im Elektroinstallationsrohr/-kanal auf/in Wand; C = direkt auf/in Wand.\nBedingung: I_B ≤ I_n ≤ I_z (Betriebsstrom ≤ Nennstrom Schutzorgan ≤ Belastbarkeit).\nHäufung, höhere Umgebungstemperatur und Wärmedämmung verringern I_z (Umrechnungsfaktoren!).\nTypisch: 1,5 mm² → B16 bzw. B13, 2,5 mm² → B20 / B16 (je nach Verlegeart und Häufung prüfen)."
+  },
+  {
+   "id": "elektrotechnik-05",
+   "titel": "Abschaltbedingungen und Schleifenimpedanz",
+   "kategorie": "Schutzmaßnahmen",
+   "schlagwoerter": [
+    "schleifenimpedanz",
+    "abschaltzeit",
+    "zs",
+    "leitungsschutzschalter",
+    "vde 0100-410",
+    "kurzschluss"
+   ],
+   "inhalt": "Automatische Abschaltung im TN-System (230/400 V, VDE 0100-410):\n  Endstromkreise ≤ 32 A: ≤ 0,4 s\n  Verteilerstromkreise und Endstromkreise > 32 A: ≤ 5 s\n\nBedingung: Z_s · I_a ≤ U₀  →  Z_s,max = U₀ / I_a   (U₀ = 230 V)\n\nAuslösestrom I_a für LS-Schalter (magnetische Auslösung):\n  Charakteristik B: 5 · I_n    → B10 4,60 Ω · B13 3,54 Ω · B16 2,88 Ω · B20 2,30 Ω · B25 1,84 Ω · B32 1,44 Ω\n  Charakteristik C: 10 · I_n   → C10 2,30 Ω · C16 1,44 Ω · C20 1,15 Ω · C32 0,72 Ω\n\nBeim Messen wird wegen der Leitererwärmung häufig ein Korrekturfaktor 2/3 angesetzt\n(gemessener Wert ≤ 2/3 · Z_s,max). Mit RCD ist die Abschaltbedingung meist über den RCD erfüllt."
+  },
+  {
+   "id": "elektrotechnik-06",
+   "titel": "Fehlerstrom-Schutzeinrichtungen (RCD)",
+   "kategorie": "Schutzmaßnahmen",
+   "schlagwoerter": [
+    "rcd",
+    "fi",
+    "fehlerstromschutzschalter",
+    "fi-schalter",
+    "30 ma",
+    "typ a",
+    "typ b"
+   ],
+   "inhalt": "Bemessungsdifferenzstrom I_Δn: 30 mA = zusätzlicher Schutz (Personenschutz); 300 mA = Brandschutz\n\nTypen:\n  AC – nur sinusförmige Wechselfehlerströme (in DE für Neuanlagen nicht mehr üblich)\n  A  – zusätzlich pulsierende Gleichfehlerströme (Standard im Haushalt)\n  F  – wie A, zusätzlich Mischfrequenzen (z. B. Frequenzumrichter 1~)\n  B  – allstromsensitiv, auch glatte Gleichfehlerströme (Ladeeinrichtungen E-Auto ohne DC-6-mA-Erkennung, FU 3~, PV je nach WR)\n\nAbschaltzeiten (Prüfung): bei 1 · I_Δn ≤ 300 ms (S-Typ ≤ 500 ms), bei 5 · I_Δn ≤ 40 ms\nBerührungsspannung U_L ≤ 50 V AC\n\nRCD ≤ 30 mA gefordert u. a. (VDE 0100-410): Steckdosen bis 32 A für Laien, Endstromkreise für\nAußenbereich bis 32 A, Beleuchtungsstromkreise in Wohnungen; weitere Teile 7xx (Bad, Baustelle …).\nPrüftaste regelmäßig betätigen (Herstellerangabe, i. d. R. halbjährlich)."
+  },
+  {
+   "id": "elektrotechnik-07",
+   "titel": "Isolationswiderstand – Prüfspannung und Grenzwerte",
+   "kategorie": "Prüfung",
+   "schlagwoerter": [
+    "isolationswiderstand",
+    "riso",
+    "prüfspannung",
+    "vde 0100-600",
+    "messung"
+   ],
+   "inhalt": "Erstprüfung nach VDE 0100-600:\n\nNennspannung des Stromkreises | Messgleichspannung | Mindestwert R_iso\nSELV / PELV                   | 250 V DC           | ≥ 0,5 MΩ\nbis 500 V (z. B. 230/400 V)   | 500 V DC           | ≥ 1,0 MΩ\nüber 500 V                    | 1000 V DC          | ≥ 1,0 MΩ\n\nGemessen zwischen aktiven Leitern und Schutzleiter (L/N gegen PE).\nVorher Verbraucher trennen bzw. empfindliche Geräte (Überspannungsschutz, Elektronik) abklemmen.\nWiederholungsprüfungen: Grenzwerte nach DIN VDE 0105-100 bzw. Herstellervorgaben beachten."
+  },
+  {
+   "id": "elektrotechnik-08",
+   "titel": "Prüfreihenfolge Erstprüfung (VDE 0100-600)",
+   "kategorie": "Prüfung",
+   "schlagwoerter": [
+    "erstprüfung",
+    "prüfung",
+    "vde 0100-600",
+    "besichtigen",
+    "erproben",
+    "messen"
+   ],
+   "inhalt": "1. Besichtigen (spannungsfrei): Auswahl und Errichtung, Schutzmaßnahmen, Kennzeichnung,\n   Querschnitte, Schutzorgane, Leiterfarben, Dokumentation\n2. Erproben und Messen:\n   a) Durchgängigkeit Schutz- und Schutzpotentialausgleichsleiter (Niederohm, Prüfstrom ≥ 0,2 A)\n   b) Isolationswiderstand\n   c) Schutz durch SELV/PELV/Schutztrennung (falls vorhanden)\n   d) Automatische Abschaltung: Schleifenimpedanz Z_s / Kurzschlussstrom, Netzinnenimpedanz\n   e) RCD: Auslösestrom und Auslösezeit\n   f) Drehfeld (Rechtsdrehfeld an Drehstromsteckdosen)\n   g) Funktionsprüfung, Spannungsfall (falls gefordert)\n3. Dokumentieren: Prüfprotokoll (z. B. ZVEH-Formular) – im Modul „VDE 0100“ erfassbar."
+  },
+  {
+   "id": "elektrotechnik-09",
+   "titel": "Aderfarben und Kennzeichnung",
+   "kategorie": "Leitungen",
+   "schlagwoerter": [
+    "aderfarben",
+    "farben",
+    "braun",
+    "blau",
+    "grün-gelb",
+    "kennzeichnung",
+    "pe"
+   ],
+   "inhalt": "Außenleiter L1 – braun\nAußenleiter L2 – schwarz\nAußenleiter L3 – grau\nNeutralleiter N – blau\nSchutzleiter PE – grün-gelb (nur für PE/PEN verwenden!)\nPEN-Leiter – grün-gelb mit blauer Markierung an den Enden (oder blau mit grün-gelber Markierung)\n\nÄltere Anlagen (vor 2006 bzw. vor 1965) können andere Farben haben – immer messen!\nSteuerstromkreise (Maschinen, EN 60204-1): DC rot/blau, AC rot, Fremdspannung orange."
+  },
+  {
+   "id": "elektrotechnik-10",
+   "titel": "Mindestquerschnitt Schutzleiter (PE)",
+   "kategorie": "Schutzmaßnahmen",
+   "schlagwoerter": [
+    "schutzleiter",
+    "pe",
+    "querschnitt",
+    "potentialausgleich",
+    "erdung"
+   ],
+   "inhalt": "Gleiches Material wie Außenleiter (VDE 0100-540, Tabelle 54.2):\n  Außenleiter S ≤ 16 mm²        → PE = S\n  16 mm² < S ≤ 35 mm²            → PE = 16 mm²\n  S > 35 mm²                     → PE = S / 2\n\nSeparat verlegter PE (nicht Teil eines Kabels): mind. 2,5 mm² Cu mit mechanischem Schutz, sonst 4 mm² Cu.\nPEN-Leiter fest verlegt: mind. 10 mm² Cu bzw. 16 mm² Al.\nSchutzpotentialausgleich Haupterdungsschiene: mind. 6 mm² Cu (bzw. halber Querschnitt des größten PE, max. 25 mm² Cu)."
+  },
+  {
+   "id": "elektrotechnik-11",
+   "titel": "IP-Schutzarten",
+   "kategorie": "Betriebsmittel",
+   "schlagwoerter": [
+    "ip",
+    "schutzart",
+    "ip44",
+    "ip65",
+    "ip67",
+    "wasser",
+    "staub"
+   ],
+   "inhalt": "IP + 1. Ziffer (Fremdkörper / Berührung) + 2. Ziffer (Wasser)\n\n1. Ziffer: 0 kein Schutz · 1 > 50 mm (Handrücken) · 2 > 12,5 mm (Finger) · 3 > 2,5 mm (Werkzeug)\n           4 > 1 mm (Draht) · 5 staubgeschützt · 6 staubdicht\n2. Ziffer: 0 kein Schutz · 1 Tropfwasser senkrecht · 2 Tropfwasser 15° · 3 Sprühwasser 60°\n           4 Spritzwasser allseitig · 5 Strahlwasser · 6 starkes Strahlwasser\n           7 zeitweiliges Untertauchen · 8 dauerndes Untertauchen · 9 Hochdruck/Dampfstrahl (IPX9K)\n\n„X“ = nicht geprüft (z. B. IPX4). Typisch: Feuchtraum IP44, Außen IP44 – IP65, Baustelle IP44 / IP54+."
+  },
+  {
+   "id": "elektrotechnik-12",
+   "titel": "Bad und Dusche – Bereiche (VDE 0100-701)",
+   "kategorie": "Errichtung",
+   "schlagwoerter": [
+    "bad",
+    "dusche",
+    "schutzbereich",
+    "vde 0100-701",
+    "badezimmer",
+    "steckdose bad"
+   ],
+   "inhalt": "Bereich 0: Inneres von Wanne / Duschtasse – nur SELV ≤ 12 V AC, Betriebsmittel min. IPX7\nBereich 1: über Wanne/Dusche bis 2,25 m Höhe (bodengleiche Dusche: Radius 1,20 m um Wasserauslass)\n           – nur fest angeschlossene, dafür geeignete Geräte, min. IPX4 (IPX5 bei Strahlwasser)\nBereich 2: 0,60 m waagrecht um Bereich 1, bis 2,25 m Höhe – min. IPX4; keine Schalter/Steckdosen\n           (außer SELV, Rasiersteckdosen mit Trenntrafo)\nAußerhalb Bereich 2: Steckdosen erlaubt\n\nAlle Stromkreise im Raum mit RCD I_Δn ≤ 30 mA.\nZusätzlicher Schutzpotentialausgleich nur noch bei Bedarf (z. B. leitfähige Rohre ohne PE-Verbindung).\nLeitungen für Geräte außerhalb der Bereiche nicht durch Bereich 1/2 führen (Ausnahmen beachten)."
+  },
+  {
+   "id": "elektrotechnik-13",
+   "titel": "Kabel- und Leitungstypen",
+   "kategorie": "Leitungen",
+   "schlagwoerter": [
+    "nym",
+    "nyy",
+    "h07rn-f",
+    "kabel",
+    "leitung",
+    "erdkabel"
+   ],
+   "inhalt": "NYM-J / NYM-O  – Mantelleitung, feste Verlegung innen, auf/unter Putz (nicht im Erdreich)\nNYY-J          – Kabel, Erdverlegung und außen, auch in Beton\nNYCWY          – Kabel mit konzentrischem Leiter (Schirm/PEN), Erdverlegung\nNAYY           – wie NYY mit Aluminiumleitern\nH07RN-F        – Gummischlauchleitung, flexibel, Baustelle/außen/mechanisch beansprucht\nH05VV-F        – PVC-Schlauchleitung, flexibel, leichte Beanspruchung (Haushaltsgeräte)\nH07V-U / -K    – Aderleitung (eindrähtig / feindrähtig) für Rohr, Kanal, Verteiler\nJ-Y(St)Y       – Fernmelde-/Datenleitung, Schirm, innen\n\nKennbuchstaben: J = mit grün-gelber Ader, O = ohne grün-gelbe Ader; „-F“ = feindrähtig flexibel"
+  }
+ ]
+}

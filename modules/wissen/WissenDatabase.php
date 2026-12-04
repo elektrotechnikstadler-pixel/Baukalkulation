@@ -33,5 +33,9 @@ final class WissenDatabase
         ");
         $db->exec('CREATE INDEX IF NOT EXISTS idx_wissen_kunde ON wissen_eintraege(kundeId)');
         $db->exec('CREATE INDEX IF NOT EXISTS idx_wissen_baustelle ON wissen_eintraege(baustelleId)');
+        // Freigabe (JSON): leer = alle; sonst {modus: privat|auswahl, rollen, gruppen, benutzer, rechte}
+        try {
+            $db->exec("ALTER TABLE wissen_eintraege ADD COLUMN freigabe TEXT NOT NULL DEFAULT ''");
+        } catch (\Exception $e) { /* Spalte existiert bereits */ }
     }
 }

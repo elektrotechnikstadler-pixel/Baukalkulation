@@ -51,6 +51,14 @@
 - Bestehendes integriert: Suche zeigt auch Treffer aus **Schnellnotizen** (mit „Übernehmen“) und **Projektdateien**.
 - Aktivierung unter Verwaltung → Allgemein → Module; Rechte „Wissenssammlung anzeigen“, „Wissen ablegen“ (eigene
   Einträge) und „Alle Wissenseinträge bearbeiten/löschen“. Ablage der Dateien unter `uploads/.wissenssammlung/`.
+- **📘 Grundlagenwissen** mitgeliefert (48 Einträge): Mathematik, Physik, Metallbau, Elektrotechnik – erscheint bei
+  Suche, Schlagwort-/Kategoriefilter oder über den Filter „Grundlagen“. Jeder Bereich ist unter Verwaltung →
+  Allgemein → Module abschaltbar und kann zusätzlich je Benutzer ausgeblendet werden; „Als eigene Notiz“ kopiert
+  einen Eintrag zum Anpassen.
+- **Sichtbar für:** Einträge für alle, nur für sich selbst oder für ausgewählte Rollen, Gruppen, Benutzer bzw.
+  Benutzer mit bestimmtem Recht freigeben (Ersteller und Admins sehen den Eintrag immer).
+- **Mobil:** Wissenssammlung über „📚 Wissen“ im Mehr-Menü; **Mobile-Light:** kleiner Button „📚 Wissen“ unten
+  rechts zum Nachschlagen (nur lesen).
 
 ### Desktop: Seitenleiste
 - Menü und Projektliste sind durch einen **ziehbaren Trenner** in der Höhe frei aufteilbar (Doppelklick = Standard,

@@ -226,6 +226,32 @@
 
     .hidden { display: none !important; }
 
+    /* ── Wissen (nur lesen) ─────────────────────────────────── */
+    .light-wissen-btn {
+      position: fixed; right: 14px; bottom: calc(14px + var(--safe-bottom)); z-index: 50;
+      border: 1px solid var(--grey-200); background: var(--surface); color: var(--text);
+      border-radius: 980px; padding: 7px 13px; font-size: .82rem; font-weight: 600;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12); cursor: pointer;
+    }
+    .lw-sheet { position: fixed; inset: 0; z-index: 99998; display: flex; flex-direction: column; justify-content: flex-end; }
+    .lw-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.45); }
+    .lw-panel {
+      position: relative; background: var(--surface); color: var(--text); border-radius: 18px 18px 0 0;
+      height: 88vh; display: flex; flex-direction: column; padding-bottom: var(--safe-bottom);
+    }
+    .lw-head { display: flex; align-items: center; padding: 14px 16px 8px; font-weight: 700; }
+    .lw-head button { margin-left: auto; background: none; border: none; font-size: 1.3rem; color: var(--grey-400); cursor: pointer; }
+    .lw-chips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 14px 8px; }
+    .lw-chip { border: 1px solid var(--grey-200); background: transparent; color: var(--text); border-radius: 980px; padding: 4px 10px; font-size: .78rem; white-space: nowrap; }
+    .lw-chip.aus { opacity: .5; text-decoration: line-through; }
+    .lw-liste { flex: 1; overflow-y: auto; padding: 0 10px 12px; }
+    .lw-item { border: 1px solid var(--grey-100); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+    .lw-titel { font-weight: 600; font-size: .92rem; }
+    .lw-meta { font-size: .74rem; color: var(--grey-500); margin-top: 2px; }
+    .lw-inhalt { white-space: pre-wrap; word-break: break-word; font-size: .84rem; margin-top: 8px; max-height: 55vh; overflow: auto; }
+    .lw-inhalt.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .76rem; word-break: normal; }
+    .lw-hinweis { text-align: center; color: var(--grey-400); font-size: .85rem; padding: 24px 12px; }
+
     /* ============================================================
        DARK THEME
        ============================================================ */
@@ -286,6 +312,7 @@
 
       <div id="appVersionFooter" style="text-align:center;margin-top:6px;font-size:.72rem;color:var(--grey-400,#86868B)"></div>
     </div>
+    <button id="lightWissenBtn" class="light-wissen-btn hidden" onclick="openLightWissen()" title="Wissenssammlung durchsuchen">📚 Wissen</button>
   </div>
 
   <!-- ── VIEW: Form ──────────────────────────────────────── -->
@@ -1189,10 +1216,95 @@ function toast(msg, type) {
   setTimeout(() => t.classList.remove('show'), 2500);
 }
 
+// ── Wissenssammlung (nur lesen) ──────────────────────────
+// Kleiner Button unten: Suche in Notizen, Links, Dokumenten und Grundlagenwissen.
+let lwTimer = null, lwLauf = 0, lwTreffer = [], lwBereiche = [];
+function lwBasisAus() {
+  try { const v = JSON.parse(localStorage.getItem('bk_wissenBasisAus') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function initLightWissen() {
+  const an = appSettings.modul_wissen === true && canDo('canReadWissen');
+  document.getElementById('lightWissenBtn')?.classList.toggle('hidden', !an);
+}
+function openLightWissen() {
+  document.getElementById('lightWissenSheet')?.remove();
+  const sh = document.createElement('div');
+  sh.id = 'lightWissenSheet';
+  sh.className = 'lw-sheet';
+  sh.innerHTML = `
+    <div class="lw-backdrop" onclick="closeLightWissen()"></div>
+    <div class="lw-panel">
+      <div class="lw-head">📚 Wissen <button onclick="closeLightWissen()" aria-label="Schließen">✕</button></div>
+      <div style="padding:0 14px 6px"><input type="search" id="lwQ" class="bs-search" placeholder="🔍 z. B. Spannungsfall, Drehmoment, Kunde …" autocomplete="off"
+        style="width:100%;padding:9px 12px;border:1.5px solid var(--grey-200);border-radius:10px;font-size:.95rem;box-sizing:border-box"></div>
+      <div class="lw-chips" id="lwChips"></div>
+      <div class="lw-liste" id="lwListe"><div class="lw-hinweis">Lädt …</div></div>
+    </div>`;
+  document.body.appendChild(sh);
+  const q = document.getElementById('lwQ');
+  q.addEventListener('input', () => { clearTimeout(lwTimer); lwTimer = setTimeout(lightWissenLaden, 300); });
+  document.getElementById('lwChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-bereich]');
+    if (!b) return;
+    const aus = lwBasisAus(), k = b.dataset.bereich;
+    const neu = aus.includes(k) ? aus.filter(x => x !== k) : aus.concat(k);
+    try { localStorage.setItem('bk_wissenBasisAus', JSON.stringify(neu)); } catch (err) { /* privat */ }
+    lightWissenLaden();
+  });
+  document.getElementById('lwListe').addEventListener('click', e => {
+    const it = e.target.closest('[data-i]');
+    if (!it || e.target.closest('a')) return;
+    const box = it.querySelector('.lw-inhalt');
+    if (box) box.classList.toggle('hidden');
+  });
+  lightWissenLaden();
+}
+function closeLightWissen() { document.getElementById('lightWissenSheet')?.remove(); }
+async function lightWissenLaden() {
+  const liste = document.getElementById('lwListe');
+  if (!liste) return;
+  const q = (document.getElementById('lwQ')?.value || '').trim();
+  const lauf = ++lwLauf;
+  try {
+    const r = await fetch('api.php?action=module&module=wissen&sub=list', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q, typ: q ? '' : 'basis', basisAus: lwBasisAus() }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (lauf !== lwLauf) return;
+    if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
+    lwTreffer = j.eintraege || [];
+    lwBereiche = j.basisBereiche || [];
+    const aus = lwBasisAus();
+    document.getElementById('lwChips').innerHTML = lwBereiche.map(b =>
+      `<button class="lw-chip${aus.includes(b.bereich) ? ' aus' : ''}" data-bereich="${esc(b.bereich)}">${esc(b.icon)} ${esc(b.titel)}</button>`).join('');
+    if (!lwTreffer.length) {
+      liste.innerHTML = `<div class="lw-hinweis">${q ? 'Keine Treffer.' : 'Suchbegriff eingeben, um Notizen, Links, Dokumente und Grundlagen zu durchsuchen.'}</div>`;
+      return;
+    }
+    const icon = { notiz: '📝', datei: '📄', link: '🔗', basis: '📘' };
+    liste.innerHTML = (q ? '' : '<div class="lw-meta" style="padding:0 4px 6px">Grundlagenwissen – Suchbegriff eingeben für eigenes Wissen.</div>')
+      + lwTreffer.slice(0, 100).map((e, i) => {
+        const meta = [e.typ === 'basis' ? 'Grundlagen · ' + (e.bereichTitel || '') : '', e.kundeName ? '👤 ' + e.kundeName : '',
+          e.baustelleName ? '🏗 ' + e.baustelleName : '', e.kategorie || ''].filter(Boolean).join(' · ');
+        const ziel = e.typ === 'link' ? e.url : e.typ === 'datei' ? 'api.php?action=module&module=wissen&sub=datei&id=' + encodeURIComponent(e.id) : '';
+        return `<div class="lw-item" data-i="${i}">
+          <div class="lw-titel">${icon[e.typ] || '📝'} ${esc(e.titel)}</div>
+          ${meta ? `<div class="lw-meta">${esc(meta)}</div>` : ''}
+          ${ziel && /^(https?:|api\.php)/i.test(ziel) ? `<div class="lw-meta"><a href="${esc(ziel).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer">${e.typ === 'link' ? '↗ Link öffnen' : '📄 ' + esc(e.dateiOriginal || 'Dokument öffnen')}</a></div>` : ''}
+          ${e.inhalt ? `<div class="lw-inhalt hidden${e.typ === 'basis' ? ' mono' : ''}">${esc(e.inhalt)}</div>` : ''}
+        </div>`;
+      }).join('');
+  } catch (err) {
+    if (lauf === lwLauf) liste.innerHTML = `<div class="lw-hinweis">${esc(err.message)}</div>`;
+  }
+}
+
 // ── Init ───────────────────────────────────────────────────
 (async () => {
   const ok = await checkAuth();
   if (!ok) return;
+  initLightWissen();
   await loadData();
   flushLightOfflineQueue();
 })();

@@ -87,7 +87,8 @@
     #app > #lagerView,
     #app > #aufmassView,
     #app > #vde0100View,
-    #app > #din1090View {
+    #app > #din1090View,
+    #app > #wissenView {
       display: flex;
       flex-direction: column;
       flex: 1;
@@ -1163,6 +1164,7 @@
   <button class="action-bar-btn" id="btnStundenauswertungMobile" style="background:#E8F5E9;color:#2E7D32;display:none" onclick="closeOverflowMenu();showStundenauswertungMobile()" title="Stundenauswertung"><span class="ico"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> Auswertung</button>
   <button class="action-bar-btn" id="btnDienstleisterMobile" style="background:#9C27B0;color:#fff;display:none" onclick="closeOverflowMenu();showDienstleisterMobile()" title="Dienstleister"><span class="ico" style="color:#fff"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> DL</button>
   <button class="action-bar-btn" id="btnTermineMobile" style="background:#00B4D8;color:#fff;display:none" onclick="closeOverflowMenu();showTermineMobile()" title="Terminplanung"><span class="ico" style="color:#fff"><svg viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><circle cx="12" cy="16" r="1"/></svg></span> Termine</button>
+  <button class="action-bar-btn" id="btnWissenMobile" style="background:#0EA5E9;color:#fff;display:none" onclick="closeOverflowMenu();showWissenMobile()" title="Wissenssammlung"><span class="ico" style="color:#fff"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span> Wissen</button>
   <button class="action-bar-btn" id="btnDashboardMobile" style="background:#0891B2;color:#fff;display:none" onclick="closeOverflowMenu();showDashboardMobile()" title="Dashboard"><span class="ico" style="color:#fff"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span> Dashboard</button>
 </div>
 
@@ -2133,6 +2135,27 @@ function applyModuleSettings() {
       }
     }
   }
+  // Wissenssammlung (gleiches Modul wie Desktop, Layout über Media Query)
+  const btnWi = document.getElementById('btnWissenMobile');
+  if (btnWi) {
+    const wiAn = s.modul_wissen === true && (typeof canDo !== 'function' || canDo('canReadWissen'));
+    btnWi.style.display = wiAn ? '' : 'none';
+    if (wiAn && !document.getElementById('wissenMobileAssets')) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet'; link.href = 'modules/wissen/wissen.css?v=2';
+      link.id = 'wissenMobileAssets';
+      document.head.appendChild(link);
+      const sc = document.createElement('script');
+      sc.src = 'modules/wissen/wissen.js?v=2';
+      document.body.appendChild(sc);
+    }
+    if (wiAn && !document.getElementById('wissenView')) {
+      const v = document.createElement('div');
+      v.id = 'wissenView';
+      v.className = 'hidden';
+      (document.getElementById('app') || document.body).appendChild(v);
+    }
+  }
   // Aufmaß-Modul (analog)
   const btnAm = document.getElementById('btnAufmassMobile');
   if (btnAm) {
@@ -2254,7 +2277,21 @@ function hideMobileModuleBar() {
   window.hideAufmass?.();
   window.vde0100Modul?.hideVde0100View?.();
   window.hideDin1090?.();
+  window.hideWissen?.();
   showList();
+}
+
+// Wissenssammlung auf Mobile (Desktop-Modul, mobile Darstellung per CSS)
+function showWissenMobile() {
+  VIEWS.forEach(v => document.getElementById(v)?.classList.add('hidden'));
+  const doShow = () => {
+    VIEWS.forEach(v => document.getElementById(v)?.classList.add('hidden'));
+    if (typeof window.showWissen !== 'function') { showToast('Wissenssammlung wird geladen …'); return; }
+    showMobileModuleBar('📚 Wissen');
+    window.showWissen();
+  };
+  if (typeof window.showWissen === 'function') doShow();
+  else setTimeout(doShow, 400);
 }
 
 // Lager auf Mobile anzeigen (nutzt das gleiche Modul wie Desktop;
@@ -2936,6 +2973,7 @@ function showView(id) {
   document.getElementById('lagerView')?.classList.add('hidden');
   document.getElementById('aufmassView')?.classList.add('hidden');
   document.getElementById('vde0100View')?.classList.add('hidden');
+  document.getElementById('wissenView')?.classList.add('hidden');
   document.getElementById('mobileModuleBar')?.classList.add('hidden');
   document.getElementById(id).classList.remove('hidden');
 }

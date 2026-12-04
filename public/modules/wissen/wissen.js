@@ -1,4 +1,4 @@
-// MODULE_VERSION: 1
+// MODULE_VERSION: 2
 // ============================================================
 // Wissenssammlung – Frontend (v3.0.42)
 // ============================================================
@@ -6,6 +6,9 @@
 // projektbezogen), über Filterleiste + KI-Suche finden, im Netz
 // recherchieren und Treffer direkt übernehmen. Schnellnotizen und
 // Projektdateien werden als „Andere Quellen“ mitdurchsucht.
+// Grundlagenwissen (Mathe, Physik, Metallbau, Elektrotechnik) ist
+// mitgeliefert und je Bereich ausblendbar; Einträge können für
+// Rollen, Gruppen, Benutzer oder Rechte freigegeben werden.
 // ============================================================
 
 (function () {
@@ -15,9 +18,16 @@
     eintraege: [], schlagwoerter: [], kategorien: [], gesamt: 0, extern: null,
     q: '', typ: '', kundeId: '', baustelleId: '', tag: '', kategorie: '', nurAllgemein: false,
     ki: false, kiBegriffe: [], timer: null, laeuft: 0,
+    basisBereiche: [], basisAnzahl: 0, basisAus: lsLesen('bk_wissenBasisAus'),
   };
+  let freigabeOptionen = null;
+
+  function lsLesen(k) {
+    try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
 
   const TYP_INFO = {
+    basis: { icon: '📘', label: 'Grundlagen' },
     notiz: { icon: '📝', label: 'Notiz' },
     datei: { icon: '📄', label: 'Dokument' },
     link:  { icon: '🔗', label: 'Link' },
@@ -31,6 +41,26 @@
   }
   function notify(msg) {
     if (typeof window.showNotification === 'function') window.showNotification(msg);
+    else if (typeof window.showToast === 'function') window.showToast(msg);
+  }
+  const RECHT_VERBEN = { Read: 'lesen', Write: 'schreiben', Manage: 'verwalten', See: 'sehen', Edit: 'bearbeiten', Fixate: 'fixieren' };
+  function rechtLabel(k) {
+    const bekannt = window.PERM_LABELS?.[k];
+    if (bekannt) return bekannt;
+    const rest = String(k).replace(/^can/, '');
+    const m = rest.match(/^(Read|Write|Manage|See|Edit|Fixate)(.+)$/);
+    const teile = s => s.replace(/([a-zäöü])([A-Z])/g, '$1 $2');
+    return m ? `${teile(m[2])} ${RECHT_VERBEN[m[1]]}` : teile(rest);
+  }
+  function freigabeText(f) {
+    if (!f || f.modus === 'alle') return '';
+    if (f.modus === 'privat') return '🔒 Nur ich';
+    const teile = [].concat(
+      (f.rollen || []).map(r => r === 'master' ? 'Master' : 'Normal-User'),
+      (f.gruppenNamen || f.gruppen || []).map(g => 'Gruppe ' + g),
+      f.benutzer || [],
+      (f.rechte || []).map(rechtLabel));
+    return '👥 ' + (teile.length > 2 ? teile.slice(0, 2).join(', ') + ' …' : teile.join(', '));
   }
   function darf(p) { return typeof canDo !== 'function' || canDo(p); }
   function datum(s) {
@@ -147,9 +177,10 @@
             </label>
           </div>
           <div class="wi-chips" id="wiTypen">
-            ${[['', 'Alle'], ['notiz', '📝 Notizen'], ['datei', '📄 Dokumente'], ['link', '🔗 Links'], ['extern', '🔎 Andere Quellen']]
+            ${[['', 'Alle'], ['notiz', '📝 Notizen'], ['datei', '📄 Dokumente'], ['link', '🔗 Links'], ['basis', '📘 Grundlagen'], ['extern', '🔎 Andere Quellen']]
               .map(([v, l]) => `<button class="wi-chip${state.typ === v ? ' active' : ''}" data-typ="${v}">${l}</button>`).join('')}
           </div>
+          <div class="wi-chips wi-basis-bereiche hidden" id="wiBasis" title="Grundlagen-Bereiche ein-/ausblenden (gilt nur für dich)"></div>
           <div class="wi-selects">
             <select id="wiKunde" class="form-control">${optionen(kunden(), state.kundeId, 'Alle Kunden')}</select>
             <select id="wiBaustelle" class="form-control">${optionen(baustellen(state.kundeId), state.baustelleId, 'Alle Projekte')}</select>
@@ -204,6 +235,14 @@
       }
       laden();
     });
+    view.querySelector('#wiBasis').addEventListener('click', e => {
+      const b = e.target.closest('[data-bereich]');
+      if (!b) return;
+      const k = b.dataset.bereich;
+      state.basisAus = state.basisAus.includes(k) ? state.basisAus.filter(x => x !== k) : state.basisAus.concat(k);
+      try { localStorage.setItem('bk_wissenBasisAus', JSON.stringify(state.basisAus)); } catch (err) { /* privat */ }
+      laden();
+    });
     view.querySelector('#wiTags').addEventListener('click', e => {
       const t = e.target.closest('[data-tag]');
       if (!t) return;
@@ -219,7 +258,7 @@
     const status = document.getElementById('wiStatus');
     const filter = {
       typ: state.typ === 'extern' ? 'extern' : state.typ, kundeId: state.kundeId || null, baustelleId: state.baustelleId || null,
-      tag: state.tag, kategorie: state.kategorie, nurAllgemein: state.nurAllgemein,
+      tag: state.tag, kategorie: state.kategorie, nurAllgemein: state.nurAllgemein, basisAus: state.basisAus,
     };
     const kiAktiv = state.ki && state.q !== '' && state.typ !== 'extern';
     if (status) status.textContent = kiAktiv ? '✨ KI sucht passende Begriffe …' : 'Lädt …';
@@ -236,6 +275,8 @@
       state.schlagwoerter = res.schlagwoerter || [];
       state.kategorien = res.kategorien || [];
       state.gesamt = res.gesamt || 0;
+      state.basisAnzahl = res.basisAnzahl || 0;
+      if (res.basisBereiche) state.basisBereiche = res.basisBereiche;
       state.kiBegriffe = kiAktiv ? (res.begriffe || []) : [];
       state.extern = ext;
       render();
@@ -268,6 +309,14 @@
       tags.innerHTML = liste.length ? '<span class="wi-tags-label">Schlagwörter:</span>' + liste.map(t =>
         `<button class="wi-tag${t.wort === state.tag ? ' active' : ''}" data-tag="${esc(t.wort)}">#${esc(t.wort)}${t.anzahl ? ` <small>${t.anzahl}</small>` : ''}</button>`).join('') : '';
     }
+    const bb = document.getElementById('wiBasis');
+    if (bb) {
+      const zeigen = state.basisBereiche.length > 0 && (state.typ === 'basis' || state.eintraege.some(e => e.typ === 'basis'));
+      bb.classList.toggle('hidden', !zeigen);
+      bb.innerHTML = zeigen ? '<span class="wi-tags-label">Grundlagen:</span>' + state.basisBereiche.map(b =>
+        `<button class="wi-chip wi-chip-klein${state.basisAus.includes(b.bereich) ? ' aus' : ' active'}" data-bereich="${esc(b.bereich)}" title="${state.basisAus.includes(b.bereich) ? 'Einblenden' : 'Ausblenden'}">${esc(b.icon)} ${esc(b.titel)}</button>`).join('') : '';
+    }
+    document.querySelector('#wiTypen [data-typ="basis"]')?.classList.toggle('hidden', !state.basisBereiche.length);
     const ki = document.getElementById('wiKiInfo');
     if (ki) {
       ki.classList.toggle('hidden', !state.kiBegriffe.length);
@@ -281,12 +330,18 @@
     } else {
       if (status) status.textContent = state.gesamt === 0 ? '' : `${state.gesamt} ${state.gesamt === 1 ? 'Eintrag' : 'Einträge'}`
         + (state.gesamt > state.eintraege.length ? ` (die ersten ${state.eintraege.length} angezeigt)` : '');
+      if (status && state.basisAnzahl > 0 && state.typ === '') {
+        status.innerHTML = esc(status.textContent) + `${status.textContent ? ' · ' : ''}<a href="#" data-wi="basis-zeigen">📘 ${state.basisAnzahl} Grundlagen-Einträge</a> <small>(werden bei einer Suche mit angezeigt)</small>`;
+      }
       if (liste) liste.innerHTML = state.eintraege.length ? state.eintraege.map(karte).join('') : leerHinweis();
     }
     renderExtern();
   }
 
   function leerHinweis() {
+    if (state.typ === 'basis' && !state.q) {
+      return `<div class="wi-leer">${state.basisBereiche.length ? 'Alle Grundlagen-Bereiche sind ausgeblendet – oben wieder einblenden.' : 'Grundlagenwissen ist in den Einstellungen deaktiviert.'}</div>`;
+    }
     const gefiltert = state.q || state.typ || state.kundeId || state.baustelleId || state.tag || state.kategorie || state.nurAllgemein;
     if (gefiltert) {
       return `<div class="wi-leer">Keine Treffer.${state.q && !state.ki ? ' Tipp: <a href="#" data-wi="ki-an">✨ KI-Suche</a> findet auch Synonyme – oder <a href="#" data-wi="web">🌐 im Netz suchen</a>.' : ''}</div>`;
@@ -306,14 +361,16 @@
     const zuordnung = [
       e.kundeName ? `<span class="wi-badge wi-badge-kunde" title="Kunde">👤 ${esc(e.kundeName)}</span>` : '',
       e.baustelleName ? `<span class="wi-badge wi-badge-projekt" title="Projekt">🏗 ${esc(e.baustelleName)}</span>` : '',
-      !e.kundeId && !e.baustelleId ? '<span class="wi-badge">🌍 Allgemein</span>' : '',
+      e.typ === 'basis' ? `<span class="wi-badge wi-badge-basis" title="Mitgeliefertes Grundlagenwissen">${esc(e.bereichIcon || '📘')} Grundlagen · ${esc(e.bereichTitel || '')}</span>`
+        : !e.kundeId && !e.baustelleId ? '<span class="wi-badge">🌍 Allgemein</span>' : '',
+      freigabeText(e.freigabe) ? `<span class="wi-badge wi-badge-frei" title="Sichtbarkeit eingeschränkt">${esc(freigabeText(e.freigabe))}</span>` : '',
       e.kategorie ? `<span class="wi-badge wi-badge-kat">${esc(e.kategorie)}</span>` : '',
     ].join('');
     return `
-      <div class="wi-card" data-id="${e.id}">
+      <div class="wi-card${e.typ === 'basis' ? ' wi-card-basis' : ''}" data-id="${esc(e.id)}">
         <div class="wi-card-head">
           <span class="wi-typ" title="${t.label}">${t.icon}</span>
-          <a href="#" class="wi-titel" data-wi="oeffnen" data-id="${e.id}">${markieren(e.titel, w)}</a>
+          <a href="#" class="wi-titel" data-wi="oeffnen" data-id="${esc(e.id)}">${markieren(e.titel, w)}</a>
         </div>
         ${bild ? `<img class="wi-thumb" loading="lazy" src="${dateiUrl(e.id)}" alt="" data-wi="oeffnen" data-id="${e.id}">` : ''}
         ${e.typ === 'link' ? `<div class="wi-url"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.url)}</a></div>` : ''}
@@ -322,7 +379,7 @@
         <div class="wi-badges">${zuordnung}</div>
         ${e.schlagwoerter.length ? `<div class="wi-card-tags">${e.schlagwoerter.map(s => `<button class="wi-tag" data-tag="${esc(s)}">#${markieren(s, w)}</button>`).join('')}</div>` : ''}
         <div class="wi-card-foot">
-          <span>${esc(e.erstelltVon)} · ${datum(e.geaendertAm || e.erstelltAm)}</span>
+          <span>${e.typ === 'basis' ? 'Mitgeliefert – Angaben ohne Gewähr' : `${esc(e.erstelltVon)} · ${datum(e.geaendertAm || e.erstelltAm)}`}</span>
           <span class="wi-card-actions">
             ${e.typ === 'datei' ? `<a class="wi-icon-btn" href="${dateiUrl(e.id, true)}" title="Herunterladen">⬇</a>` : ''}
             ${e.typ === 'link' ? `<a class="wi-icon-btn" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="Öffnen">↗</a>` : ''}
@@ -371,15 +428,22 @@
       return;
     }
     const a = t.dataset.wi;
-    const id = parseInt(t.dataset.id || '0', 10);
+    const idRoh = t.dataset.id || '';
+    const id = parseInt(idRoh || '0', 10);
+    const finden = () => state.eintraege.find(e => String(e.id) === idRoh);
     if (t.tagName === 'A' && a) ev.preventDefault();
     try {
       if (a === 'neu-notiz') dialog({ typ: 'notiz' });
       else if (a === 'neu-link') dialog({ typ: 'link' });
       else if (a === 'neu-datei') dialog({ typ: 'datei' });
-      else if (a === 'bearbeiten') dialog(state.eintraege.find(e => e.id === id));
-      else if (a === 'oeffnen') oeffnen(state.eintraege.find(e => e.id === id));
-      else if (a === 'loeschen') loeschen(state.eintraege.find(e => e.id === id));
+      else if (a === 'bearbeiten') dialog(finden());
+      else if (a === 'oeffnen') oeffnen(finden());
+      else if (a === 'loeschen') loeschen(finden());
+      else if (a === 'basis-zeigen') {
+        state.typ = 'basis';
+        document.querySelectorAll('#wiTypen .wi-chip').forEach(c => c.classList.toggle('active', c.dataset.typ === 'basis'));
+        laden();
+      }
       else if (a === 'web') webPanel();
       else if (a === 'ki-an') { state.ki = true; document.getElementById('wiKi').checked = true; laden(); }
       else if (a === 'reset') {
@@ -404,24 +468,33 @@
     if (!e) return;
     if (e.typ === 'link') { window.open(e.url, '_blank', 'noopener'); return; }
     if (e.typ === 'datei') { window.open(dateiUrl(e.id), '_blank', 'noopener'); return; }
+    const basis = e.typ === 'basis';
     const ov = overlay(`
-      <h3 style="margin-top:0">📝 ${esc(e.titel)}</h3>
+      <h3 style="margin-top:0">${basis ? esc(e.bereichIcon || '📘') : '📝'} ${esc(e.titel)}</h3>
       <div class="wi-badges" style="margin-bottom:8px">
+        ${basis ? `<span class="wi-badge wi-badge-basis">Grundlagen · ${esc(e.bereichTitel || '')}</span>` : ''}
+        ${freigabeText(e.freigabe) ? `<span class="wi-badge wi-badge-frei">${esc(freigabeText(e.freigabe))}</span>` : ''}
         ${e.kundeName ? `<span class="wi-badge wi-badge-kunde">👤 ${esc(e.kundeName)}</span>` : ''}
         ${e.baustelleName ? `<span class="wi-badge wi-badge-projekt">🏗 ${esc(e.baustelleName)}</span>` : ''}
         ${e.kategorie ? `<span class="wi-badge wi-badge-kat">${esc(e.kategorie)}</span>` : ''}
         ${e.schlagwoerter.map(s => `<span class="wi-tag">#${esc(s)}</span>`).join('')}
       </div>
-      <div class="wi-notiz-voll">${esc(e.inhalt)}</div>
+      <div class="wi-notiz-voll${basis ? ' wi-notiz-basis' : ''}">${esc(e.inhalt)}</div>
       ${e.url ? `<p><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.url)}</a></p>` : ''}
       <div class="wi-dialog-foot">
-        <small>${esc(e.erstelltVon)} · ${datum(e.erstelltAm)}</small>
+        <small>${basis ? 'Mitgeliefertes Grundlagenwissen – Herstellerangaben und aktuelle Normen haben Vorrang.' : `${esc(e.erstelltVon)} · ${datum(e.erstelltAm)}`}</small>
         <span>${e.darfBearbeiten ? '<button class="btn" data-x="edit">✏️ Bearbeiten</button>' : ''}
+        ${basis && darf('canWriteWissen') ? '<button class="btn" data-x="kopie" title="Als eigene Notiz speichern und ergänzen">📝 Als eigene Notiz</button>' : ''}
         <button class="btn btn-primary" data-x="close">Schließen</button></span>
       </div>`, 640);
     ov.querySelector('[data-x="close"]').onclick = () => ov.remove();
     const ed = ov.querySelector('[data-x="edit"]');
     if (ed) ed.onclick = () => { ov.remove(); dialog(e); };
+    const kp = ov.querySelector('[data-x="kopie"]');
+    if (kp) kp.onclick = () => {
+      ov.remove();
+      dialog({ typ: 'notiz', titel: e.titel, inhalt: e.inhalt, kategorie: e.kategorie || e.bereichTitel, schlagwoerter: e.schlagwoerter });
+    };
   }
 
   function loeschen(e) {
@@ -477,6 +550,13 @@
           <label>Schlagwörter <small>(mit Komma trennen)</small><input class="form-control" data-x="tags" value="${esc((e.schlagwoerter || []).join(', '))}" placeholder="z. B. rcd, prüfung"></label>
         </div>
         <button class="btn btn-sm" data-x="ki">✨ Schlagwörter per KI vorschlagen</button>
+        <label>Sichtbar für
+          <select class="form-control" data-x="frei">
+            <option value="alle">👥 Alle mit Zugriff auf die Wissenssammlung</option>
+            <option value="privat">🔒 Nur mich</option>
+            <option value="auswahl">🎯 Ausgewählte Rollen, Gruppen, Benutzer oder Rechte …</option>
+          </select></label>
+        <div class="wi-frei hidden" data-x="freiAuswahl"></div>
       </div>
       <div class="wi-dialog-foot">
         <small data-x="info"></small>
@@ -486,6 +566,36 @@
     const $ = s => ov.querySelector(`[data-x="${s}"]`);
     let dateien = [];
     $('cancel').onclick = () => ov.remove();
+    const frei = Object.assign({ modus: 'alle', rollen: [], gruppen: [], benutzer: [], rechte: [] }, e.freigabe || {});
+    $('frei').value = frei.modus;
+    const freiZeigen = async () => {
+      const box = $('freiAuswahl');
+      box.classList.toggle('hidden', $('frei').value !== 'auswahl');
+      if ($('frei').value !== 'auswahl' || box.dataset.geladen) return;
+      box.textContent = 'Lädt …';
+      try {
+        freigabeOptionen = freigabeOptionen || await api('freigabe_optionen', {});
+        const o = freigabeOptionen;
+        const gruppe = (titel, art, liste) => liste.length ? `<fieldset><legend>${titel}</legend>${liste.map(([v, l]) =>
+          `<label class="wi-check"><input type="checkbox" data-frei="${art}" value="${esc(v)}"${frei[art].map(String).includes(String(v)) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</fieldset>` : '';
+        box.innerHTML = '<small>Sichtbar, wenn mindestens eine Auswahl zutrifft (du und Admins sehen den Eintrag immer).</small>'
+          + gruppe('Rollen', 'rollen', o.rollen.map(r => [r, r === 'master' ? 'Master' : 'Normal-User']))
+          + gruppe('Gruppen', 'gruppen', o.gruppen.map(g => [g.id, g.name]))
+          + gruppe('Benutzer', 'benutzer', o.benutzer.map(b => [b, b]))
+          + gruppe('Mit Recht', 'rechte', o.rechte.map(r => [r, rechtLabel(r)]));
+        box.dataset.geladen = '1';
+      } catch (err) { box.textContent = err.message; }
+    };
+    $('frei').onchange = freiZeigen;
+    if (frei.modus === 'auswahl') freiZeigen();
+    const freigabeLesen = () => {
+      const modus = $('frei').value;
+      if (modus !== 'auswahl') return { modus };
+      const box = $('freiAuswahl');
+      if (!box.dataset.geladen) return frei;
+      const werte = art => Array.from(box.querySelectorAll(`[data-frei="${art}"]:checked`)).map(c => art === 'gruppen' ? +c.value : c.value);
+      return { modus, rollen: werte('rollen'), gruppen: werte('gruppen'), benutzer: werte('benutzer'), rechte: werte('rechte') };
+    };
     $('kunde').onchange = () => { $('bau').innerHTML = optionen(baustellen($('kunde').value), '', '– kein Projekt –'); };
     $('bau').addEventListener('change', () => {
       const b = ((typeof appData !== 'undefined' ? appData.baustellen : []) || []).find(x => String(x.id) === $('bau').value);
@@ -526,7 +636,7 @@
       const daten = {
         typ, titel: $('titel').value.trim(), inhalt: $('inhalt').value,
         kategorie: $('kategorie').value.trim(), schlagwoerter: $('tags').value,
-        kundeId: $('kunde').value || null, baustelleId: $('bau').value || null,
+        kundeId: $('kunde').value || null, baustelleId: $('bau').value || null, freigabe: freigabeLesen(),
       };
       if ($('url')) daten.url = $('url').value.trim();
       btn.disabled = true;

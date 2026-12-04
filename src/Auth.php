@@ -144,6 +144,11 @@ class Auth
             'modul_dashboard'         => false,
             'modul_vde0100'           => false,
             'modul_wissen'            => false,
+            // Wissenssammlung: mitgeliefertes Grundlagenwissen je Bereich
+            'wissen_basis_mathematik'     => true,
+            'wissen_basis_physik'         => true,
+            'wissen_basis_metallbau'      => true,
+            'wissen_basis_elektrotechnik' => true,
             // Lexware Office (AP-20261126-lexoffice-schnittstelle)
             'modul_lexoffice'         => false,
             'rechnung_erzeugung'      => 'baukalkulation',

@@ -1,0 +1,166 @@
+{
+ "bereich": "metallbau",
+ "titel": "Metallbau",
+ "icon": "🔩",
+ "eintraege": [
+  {
+   "id": "metallbau-01",
+   "titel": "Gewicht von Blechen und Vollmaterial",
+   "kategorie": "Gewichte",
+   "schlagwoerter": [
+    "gewicht",
+    "blech",
+    "rundstahl",
+    "flachstahl",
+    "vierkant",
+    "kg/m"
+   ],
+   "inhalt": "Stahl ρ = 7,85 kg/dm³\n\nBlech:      kg/m² = Dicke (mm) · 7,85\n            z. B. 3 mm → 23,55 kg/m²; 1 Tafel 2000 × 1000 × 3 = 47,1 kg\nRundstahl:  kg/m = d² (mm) · 0,006165    (z. B. Ø 20 → 2,47 kg/m)\nFlachstahl: kg/m = b · t (mm) · 0,00785   (z. B. 40 × 8 → 2,51 kg/m)\nVierkant:   kg/m = a² (mm) · 0,00785      (z. B. 20 × 20 → 3,14 kg/m)\n\nAluminium: Werte · 0,344 (2,70 / 7,85); Edelstahl: · 1,006; Kupfer: · 1,14"
+  },
+  {
+   "id": "metallbau-02",
+   "titel": "Gewicht von Rohren und Hohlprofilen",
+   "kategorie": "Gewichte",
+   "schlagwoerter": [
+    "rohr",
+    "hohlprofil",
+    "gewicht",
+    "kg/m",
+    "quadratrohr"
+   ],
+   "inhalt": "Rundrohr Stahl:   kg/m = (D − s) · s · 0,02466     (D, s in mm)\n  z. B. 48,3 × 2,9 → (48,3 − 2,9) · 2,9 · 0,02466 ≈ 3,25 kg/m\nQuadrat-/Rechteckrohr (überschlägig, ohne Eckradien):\n  kg/m ≈ 2 · (a + b − 2·s) · s · 0,00785\n  z. B. 40 × 40 × 3 → 2 · (40 + 40 − 6) · 3 · 0,00785 ≈ 3,49 kg/m (Tabelle: 3,41 kg/m)\n\nGängige Geländerrohre: 33,7 / 42,4 / 48,3 mm Außendurchmesser"
+  },
+  {
+   "id": "metallbau-03",
+   "titel": "Profilgewichte IPE, HEA, HEB (Richtwerte)",
+   "kategorie": "Gewichte",
+   "schlagwoerter": [
+    "ipe",
+    "hea",
+    "heb",
+    "träger",
+    "profil",
+    "stahlträger"
+   ],
+   "inhalt": "Gewicht in kg/m (Richtwerte, Profiltabelle des Herstellers maßgebend):\n\nIPE 100  8,1   IPE 120 10,4   IPE 140 12,9   IPE 160 15,8\nIPE 180 18,8   IPE 200 22,4   IPE 220 26,2   IPE 240 30,7\nIPE 270 36,1   IPE 300 42,2\n\nHEA 100 16,7   HEA 120 19,9   HEA 140 24,7   HEA 160 30,4\nHEA 180 35,5   HEA 200 42,3   HEA 220 50,5   HEA 240 60,3\n\nHEB 100 20,4   HEB 120 26,7   HEB 140 33,7   HEB 160 42,6\nHEB 180 51,2   HEB 200 61,3\n\nDie Zahl im Namen ist die Nennhöhe in mm (bei HEA etwas kleiner, z. B. HEA 200 = 190 mm hoch)."
+  },
+  {
+   "id": "metallbau-04",
+   "titel": "Kernlochbohrungen für metrisches Gewinde",
+   "kategorie": "Gewinde",
+   "schlagwoerter": [
+    "kernloch",
+    "gewinde",
+    "bohrer",
+    "gewindeschneiden",
+    "regelgewinde"
+   ],
+   "inhalt": "Regelgewinde (ISO, Kernlochdurchmesser ≈ Nenndurchmesser − Steigung):\n\nM3  → 2,5 mm      M10 → 8,5 mm\nM4  → 3,3 mm      M12 → 10,2 mm\nM5  → 4,2 mm      M14 → 12,0 mm\nM6  → 5,0 mm      M16 → 14,0 mm\nM8  → 6,8 mm      M20 → 17,5 mm\n                  M24 → 21,0 mm\n\nFeingewinde: Kernloch = Nenndurchmesser − Steigung (z. B. M10 × 1 → 9,0 mm)\nDurchgangsbohrung mittel (ISO 273): M6 6,6 · M8 9 · M10 11 · M12 13,5 · M16 17,5 · M20 22"
+  },
+  {
+   "id": "metallbau-05",
+   "titel": "Schlüsselweiten",
+   "kategorie": "Verbindungsmittel",
+   "schlagwoerter": [
+    "schlüsselweite",
+    "sw",
+    "mutter",
+    "schraube",
+    "sechskant"
+   ],
+   "inhalt": "Sechskantschrauben/-muttern (ISO / alte DIN):\n\nM5  → SW 8          M14 → SW 21 (DIN 22)\nM6  → SW 10         M16 → SW 24\nM8  → SW 13         M20 → SW 30\nM10 → SW 16 (DIN 17) M24 → SW 36\nM12 → SW 18 (DIN 19)\n\nInnensechskant (Zylinderschraube ISO 4762): M5 → 4, M6 → 5, M8 → 6, M10 → 8, M12 → 10, M16 → 14\nHV-Garnituren (Stahlbau, EN 14399-4): M12 SW 22, M16 SW 27, M20 SW 32, M24 SW 41"
+  },
+  {
+   "id": "metallbau-06",
+   "titel": "Festigkeitsklassen von Schrauben",
+   "kategorie": "Verbindungsmittel",
+   "schlagwoerter": [
+    "festigkeitsklasse",
+    "8.8",
+    "10.9",
+    "a2-70",
+    "schraube",
+    "zugfestigkeit"
+   ],
+   "inhalt": "Bezeichnung x.y:  Zugfestigkeit Rm = x · 100 N/mm²; Streckgrenze = x · y · 10 N/mm²\n\n4.6  → Rm 400, Re 240 N/mm²\n5.6  → Rm 500, Re 300 N/mm²\n8.8  → Rm 800, Re 640 N/mm²\n10.9 → Rm 1000, Re 900 N/mm²\n12.9 → Rm 1200, Re 1080 N/mm²\n\nEdelstahl: A2-70 / A4-70 → Rm 700, Rp0,2 450 N/mm²; A4-80 → Rm 800, Rp0,2 600 N/mm²\nMutter passend zur Schraube wählen (z. B. Mutter 8 zu Schraube 8.8).\nA2 = 1.4301 (innen), A4 = 1.4401/1.4571 (außen, chloridhaltige Umgebung)."
+  },
+  {
+   "id": "metallbau-07",
+   "titel": "Anziehdrehmomente (Richtwerte)",
+   "kategorie": "Verbindungsmittel",
+   "schlagwoerter": [
+    "anziehdrehmoment",
+    "drehmoment",
+    "schraube",
+    "nm",
+    "vorspannung"
+   ],
+   "inhalt": "Richtwerte für Regelgewinde, Festigkeitsklasse 8.8, Reibungszahl µ ≈ 0,12 (leicht geölt), Ausnutzung 90 %:\n\nM6   ≈ 10 Nm       M12 ≈ 86 Nm\nM8   ≈ 25 Nm       M16 ≈ 210 Nm\nM10  ≈ 49 Nm       M20 ≈ 410 Nm\n                   M24 ≈ 710 Nm\n\n10.9 ≈ Wert 8.8 · 1,4;  12.9 ≈ Wert 8.8 · 1,7\nEdelstahl A2-70 deutlich niedriger (≈ 0,7 · Wert 8.8).\n\nHerstellerangaben, statische Berechnung und Normen (VDI 2230, EN 1090-2 für vorgespannte Verbindungen) haben Vorrang!"
+  },
+  {
+   "id": "metallbau-08",
+   "titel": "Baustähle S235, S275, S355",
+   "kategorie": "Werkstoffe",
+   "schlagwoerter": [
+    "s235",
+    "s355",
+    "baustahl",
+    "streckgrenze",
+    "werkstoff"
+   ],
+   "inhalt": "Kennwerte nach EN 1993-1-1 (Erzeugnisdicke t ≤ 40 mm):\n\nS235  fy = 235 N/mm²   fu = 360 N/mm²\nS275  fy = 275 N/mm²   fu = 430 N/mm²\nS355  fy = 355 N/mm²   fu = 490 N/mm²\n\nElastizitätsmodul Stahl E = 210.000 N/mm²\nZusatz: JR (Kerbschlag bei +20 °C), J0 (0 °C), J2 (−20 °C), z. B. S355J2\nAlte Bezeichnung: St 37 ≈ S235, St 52 ≈ S355"
+  },
+  {
+   "id": "metallbau-09",
+   "titel": "Kehlnähte – a-Maß",
+   "kategorie": "Schweißen",
+   "schlagwoerter": [
+    "schweißen",
+    "kehlnaht",
+    "a-maß",
+    "schweißnaht",
+    "z-maß"
+   ],
+   "inhalt": "a-Maß = Höhe des größten einschreibbaren gleichschenkligen Dreiecks\nSchenkellänge z ≈ a · √2 ≈ 1,41 · a    →   a ≈ 0,7 · z\n\nKonstruktive Regeln (Richtwerte):\n  a ≥ 3 mm (EN 1993-1-8)\n  a ≤ 0,7 · t_min (dünneres Blech)\n  bei dicken Blechen: a ≥ √t_max − 0,5 (DIN 18800 alt, Richtwert)\n\nZeichnung: „a5“ = Kehlnaht a-Maß 5 mm; „z7“ = Schenkellänge 7 mm\nSchweißen nur nach geltender Schweißanweisung (WPS) und mit qualifiziertem Schweißer."
+  },
+  {
+   "id": "metallbau-10",
+   "titel": "Bohren – Drehzahl und Schnittgeschwindigkeit",
+   "kategorie": "Bearbeitung",
+   "schlagwoerter": [
+    "bohren",
+    "drehzahl",
+    "schnittgeschwindigkeit",
+    "hss",
+    "edelstahl bohren"
+   ],
+   "inhalt": "n = vc · 1000 / (π · d)      (n in 1/min, vc in m/min, d in mm)\n\nRichtwerte vc für HSS-Bohrer:\n  Baustahl         25 – 30 m/min\n  Edelstahl (V2A)   8 – 12 m/min (mit Kühlschmierung, konstanter Vorschub, nicht „reiben“)\n  Aluminium        60 – 100 m/min\n  Messing          40 – 60 m/min\n  Gusseisen        15 – 20 m/min\n\nBeispiel: Ø 10 mm in Baustahl, vc 25 → n = 25.000 / 31,4 ≈ 800 1/min\nHSS-Co / Hartmetall: höhere Werte nach Herstellerangabe."
+  },
+  {
+   "id": "metallbau-11",
+   "titel": "Kontaktkorrosion und Korrosionsschutz",
+   "kategorie": "Korrosion",
+   "schlagwoerter": [
+    "korrosion",
+    "kontaktkorrosion",
+    "verzinken",
+    "edelstahl",
+    "aluminium"
+   ],
+   "inhalt": "Kontaktkorrosion: unedleres Metall korrodiert, wenn es mit edlerem Metall und Feuchtigkeit (Elektrolyt) in Kontakt ist.\n\nReihenfolge (unedel → edel): Magnesium – Zink – Aluminium – Stahl – Blei – Zinn – Kupfer – Edelstahl (passiv)\n\nKritisch: verzinkter Stahl / Aluminium mit Kupfer oder Edelstahl (große edle Fläche, kleines unedles Teil)\nUnkritischer: kleine Edelstahlschraube in großer Aluminiumfläche\nAbhilfe: Trennung durch Kunststoffscheiben/-hülsen, Beschichtung, Wasser ableiten\n\nKorrosivitätskategorien (EN ISO 12944-2): C1 (innen, beheizt) … C5 (Industrie/Küste), CX (extrem)\nFeuerverzinkung (EN ISO 1461) + Beschichtung = Duplex-System"
+  },
+  {
+   "id": "metallbau-12",
+   "titel": "Ausführungsklassen EXC (DIN EN 1090)",
+   "kategorie": "Normen",
+   "schlagwoerter": [
+    "exc",
+    "en 1090",
+    "ausführungsklasse",
+    "wpk",
+    "ce-kennzeichnung"
+   ],
+   "inhalt": "DIN EN 1090: Ausführung von Stahl- und Aluminiumtragwerken; tragende Bauteile benötigen CE-Kennzeichnung und Leistungserklärung.\n\nEXC1 – geringe Anforderungen (z. B. landwirtschaftliche Gebäude, einfache Treppen/Geländer in Wohnhäusern)\nEXC2 – Regelfall im Hochbau (Hallen, Geschossbauten, die meisten Treppen/Balkone)\nEXC3 – hohe Anforderungen (z. B. Stadiondächer, Brücken, ermüdungsbeanspruchte Bauteile)\nEXC4 – sehr hohe Anforderungen (Brücken mit besonderen Folgen bei Versagen)\n\nVoraussetzungen u. a.: werkseigene Produktionskontrolle (WPK), Schweißaufsichtsperson (ab EXC2),\nSchweißverfahrensprüfungen, qualifizierte Schweißer, Rückverfolgbarkeit der Werkstoffe.\nHinweis: Das Modul „DIN EN 1090“ unterstützt bei der Dokumentation."
+  }
+ ]
+}
