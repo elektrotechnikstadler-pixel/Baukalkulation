@@ -15,3 +15,9 @@
 .lex-hinweise ul { margin: 4px 0 4px 18px; padding: 0; font-size: .82rem; }
 .lex-hinweise li { margin-bottom: 6px; }
 .lex-hinweise .btn { margin-top: 3px; font-size: .72rem; padding: 2px 8px; }
+.lex-pos-aktionen { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: .82rem; }
+.lex-pos-zahl { margin-left: auto; opacity: .75; }
+.lex-abgleich tr.lex-gruppe td { background: rgba(37, 99, 235, .08); }
+.lex-abgleich tr.lex-kat td { background: rgba(100, 116, 139, .07); font-size: .82rem; padding-left: 18px; }
+.lex-abgleich tr.lex-kat td:first-child { padding-left: 18px; }
+.lex-abgleich tr.lex-gruppe input, .lex-abgleich tr.lex-kat input { cursor: pointer; }

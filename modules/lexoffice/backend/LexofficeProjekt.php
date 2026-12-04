@@ -84,7 +84,7 @@ final class LexofficeProjekt
             'auswahl'    => $auswahl,
             'positionen' => array_map(static fn($p) => [
                 'art' => $p['art'], 'id' => $p['id'], 'bezeichnung' => $p['bezeichnung'], 'menge' => $p['menge'], 'einheit' => $p['einheit'],
-                'ep' => round($p['ep'], 2), 'betrag' => LexofficeBeleg::betrag($p['menge'], $p['ep']), 'datum' => $p['datum'],
+                'kategorie' => $p['kategorie'], 'ep' => round($p['ep'], 2), 'betrag' => LexofficeBeleg::betrag($p['menge'], $p['ep']), 'datum' => $p['datum'],
                 'abgerechnet' => $p['abgerechnet'], 'imBeleg' => isset($inBeleg[$p['art'] . ':' . $p['id']]),
             ], $alle),
             'lineItems'  => array_map(static fn($li) => $li['type'] === 'custom'

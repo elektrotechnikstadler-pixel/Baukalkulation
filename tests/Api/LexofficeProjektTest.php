@@ -76,6 +76,7 @@ final class LexofficeProjektTest extends ApiTestCase
         $vorschau = $this->vorschau();
         $this->assertEquals(['netto' => 665.0, 'steuer' => 126.35, 'brutto' => 791.35], $vorschau['summen']);
         $this->assertSame(['Muster GmbH', 3], [$vorschau['projekt']['kunde'], count($vorschau['positionen'])]);
+        $this->assertSame(['', 'Geselle', ''], array_column($vorschau['positionen'], 'kategorie'), 'Kategorie für die Gruppierung im Dialog');
 
         $ergebnis = $this->assertOk($this->api->module('lexoffice', 'projekt_senden', ['baustelleId' => 1, 'auswahl' => ['belegart' => 'angebot']]));
         $this->assertSame(self::ANGEBOT, $ergebnis['lexId']);

@@ -165,7 +165,12 @@
     const a = v.auswahl;
     const sel = art => `<label>${ART_TITEL[art]}<select class="form-control" data-art="${art}">${DARSTELLUNG[art]
       .map(([w, t]) => `<option value="${w}" ${a[art] === w ? 'selected' : ''}>${h(t)}</option>`).join('')}</select></label>`;
-    const zeile = p => `<tr><td><input type="checkbox" data-pos="${h(p.art)}:${h(p.id)}" ${p.abgerechnet && a.nurOffene ? '' : 'checked'}></td>
+    // Nach „Zurück“ aus der Vorschau die vorige Auswahl behalten (Backend liefert je Art eine ID-Liste, null = Standard).
+    const angehakt = p => {
+      const ids = a.ausgewaehlt && a.ausgewaehlt[p.art];
+      return Array.isArray(ids) ? ids.includes(String(p.id)) : !(p.abgerechnet && a.nurOffene);
+    };
+    const zeile = p => `<tr><td><input type="checkbox" data-pos="${h(p.art)}:${h(p.id)}" data-gruppe="${h(p.art)}" data-kat="${h(p.art)}|${h(p.kategorie || '')}" ${angehakt(p) ? 'checked' : ''}></td>
       <td>${ART_TITEL[p.art]}</td><td>${h(p.bezeichnung)}</td><td style="text-align:right">${zahl(p.menge)} ${h(p.einheit)}</td>
       <td style="text-align:right">${euro(p.betrag)} €</td><td>${p.abgerechnet ? '<span class="lex-warn">abgerechnet</span>' : ''}</td></tr>`;
     karte.innerHTML = `<h3>An Lexware Office übertragen – ${h(v.projekt.name)}</h3>
@@ -191,11 +196,14 @@
         <label>Einleitung<textarea class="form-control" data-opt="einleitung" rows="2">${h(a.einleitung)}</textarea></label>
         <label>Schlusstext<textarea class="form-control" data-opt="schluss" rows="2">${h(a.schluss)}</textarea></label>
       </div>
+      ${v.positionen.length ? `<div class="lex-pos-aktionen"><button type="button" class="btn btn-ghost btn-sm" data-lex-alle="1">Alle auswählen</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-lex-alle="0">Alle abwählen</button><span class="lex-pos-zahl"></span></div>` : ''}
       <div style="max-height:32vh;overflow:auto;margin-top:8px"><table class="data-table"><thead><tr><th></th><th>Art</th><th>Position</th><th>Menge</th><th>Betrag</th><th></th></tr></thead>
-        <tbody>${v.positionen.map(zeile).join('') || '<tr><td colspan="6"><em>Keine Positionen im Projekt.</em></td></tr>'}</tbody></table></div>
+        <tbody>${positionenGruppiert(v.positionen, zeile) || '<tr><td colspan="6"><em>Keine Positionen im Projekt.</em></td></tr>'}</tbody></table></div>
       <div class="kunde-form-actions"><button class="btn btn-ghost btn-sm" data-lex-zu>Abbrechen</button>
         <button class="btn btn-primary btn-sm" data-lex-weiter>Vorschau</button></div>`;
     karte.querySelector('[data-lex-zu]').onclick = () => overlay.remove();
+    auswahlSteuerung(karte);
     const rechnungsart = karte.querySelector('[data-lex-rechnungsart]');
     karte.querySelectorAll('input[name="lexBelegart"]').forEach(r => { r.onchange = () => { rechnungsart.hidden = r.value !== 'rechnung'; }; });
     karte.querySelector('[data-lex-weiter]').onclick = async (ev) => {
@@ -214,6 +222,55 @@
       }
       vorschauZeigen(karte, overlay, baustelleId, auswahl, r.j, () => auswahlZeigen(karte, overlay, baustelleId, Object.assign({}, v, { auswahl: r.j.auswahl }), belege));
     };
+  }
+
+  // Positionen nach Art (Oberkategorie) und Kategorie gruppieren; jede Gruppe ist per Checkbox an-/abwählbar.
+  function positionenGruppiert(positionen, zeile) {
+    const arten = [];
+    const jeArt = {};
+    positionen.forEach(p => {
+      if (!jeArt[p.art]) { jeArt[p.art] = { kats: [], jeKat: {} }; arten.push(p.art); }
+      const g = jeArt[p.art];
+      const k = p.kategorie || '';
+      if (!g.jeKat[k]) { g.jeKat[k] = []; g.kats.push(k); }
+      g.jeKat[k].push(p);
+    });
+    return arten.map(art => {
+      const g = jeArt[art];
+      const mitKat = g.kats.length > 1 || g.kats[0] !== '';
+      const anzahl = g.kats.reduce((n, k) => n + g.jeKat[k].length, 0);
+      return `<tr class="lex-gruppe"><td><input type="checkbox" data-gruppe-alle="${h(art)}" aria-label="${h(ART_TITEL[art] || art)} an-/abwählen"></td>
+          <td colspan="5"><strong>${h(ART_TITEL[art] || art)}</strong> <small>(${anzahl})</small></td></tr>`
+        + g.kats.map(k => (mitKat ? `<tr class="lex-kat"><td><input type="checkbox" data-kat-alle="${h(art)}|${h(k)}" aria-label="${h(k || 'Ohne Kategorie')} an-/abwählen"></td>
+          <td colspan="5">${h(k || 'Ohne Kategorie')} <small>(${g.jeKat[k].length})</small></td></tr>` : '') + g.jeKat[k].map(zeile).join('')).join('');
+    }).join('');
+  }
+
+  function auswahlSteuerung(karte) {
+    const pos = () => [...karte.querySelectorAll('input[data-pos]')];
+    const setze = (box, liste) => {
+      const an = liste.filter(c => c.checked).length;
+      box.checked = liste.length > 0 && an === liste.length;
+      box.indeterminate = an > 0 && an < liste.length;
+    };
+    const aktualisieren = () => {
+      karte.querySelectorAll('input[data-gruppe-alle]').forEach(b => setze(b, pos().filter(c => c.dataset.gruppe === b.dataset.gruppeAlle)));
+      karte.querySelectorAll('input[data-kat-alle]').forEach(b => setze(b, pos().filter(c => c.dataset.kat === b.dataset.katAlle)));
+      const z = karte.querySelector('.lex-pos-zahl');
+      if (z) z.textContent = `${pos().filter(c => c.checked).length} von ${pos().length} ausgewählt`;
+    };
+    // onchange statt addEventListener: auswahlZeigen rendert dieselbe Karte nach „Zurück“ erneut.
+    karte.onchange = e => {
+      const t = e.target;
+      if (t.dataset.gruppeAlle !== undefined) pos().filter(c => c.dataset.gruppe === t.dataset.gruppeAlle).forEach(c => { c.checked = t.checked; });
+      else if (t.dataset.katAlle !== undefined) pos().filter(c => c.dataset.kat === t.dataset.katAlle).forEach(c => { c.checked = t.checked; });
+      else if (t.dataset.pos === undefined) return;
+      aktualisieren();
+    };
+    karte.querySelectorAll('[data-lex-alle]').forEach(b => {
+      b.onclick = () => { pos().forEach(c => { c.checked = b.dataset.lexAlle === '1'; }); aktualisieren(); };
+    });
+    aktualisieren();
   }
 
   function auswahlLesen(karte) {
@@ -474,4 +531,5 @@
   global.lexofficeAbschlagZeilen = lexofficeAbschlagZeilen;
   global.lexofficeSummenLaden = lexofficeSummenLaden;
   global.lexofficeBezahlt = lexofficeBezahlt;
+  global.lexofficeIntern = { positionenGruppiert, auswahlSteuerung };
 })(window);
