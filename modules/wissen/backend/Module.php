@@ -212,7 +212,7 @@ class Module extends AbstractModule
         foreach ($f['benutzer'] as $b) if (strcasecmp($b, $this->user()) === 0) return true;
         if ($f['gruppen']) {
             if ($this->meineGruppen === null) {
-                $st = $this->db->prepare('SELECT gruppen_id FROM gruppen_mitglieder WHERE username = ? COLLATE NOCASE');
+                $st = $this->db->prepare('SELECT gruppen_id FROM gruppen_mitglieder WHERE LOWER(username) = LOWER(?)');
                 $st->execute([$this->user()]);
                 $this->meineGruppen = array_fill_keys(array_map('intval', $st->fetchAll(\PDO::FETCH_COLUMN)), true);
             }
