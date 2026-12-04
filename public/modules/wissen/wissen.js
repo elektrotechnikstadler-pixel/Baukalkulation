@@ -1,4 +1,4 @@
-// MODULE_VERSION: 2
+// MODULE_VERSION: 3
 // ============================================================
 // Wissenssammlung – Frontend (v3.0.42)
 // ============================================================
@@ -19,6 +19,7 @@
     q: '', typ: '', kundeId: '', baustelleId: '', tag: '', kategorie: '', nurAllgemein: false,
     ki: false, kiBegriffe: [], timer: null, laeuft: 0,
     basisBereiche: [], basisAnzahl: 0, basisAus: lsLesen('bk_wissenBasisAus'),
+    filterOffen: (() => { try { return localStorage.getItem('bk_wissenFilterOffen') === '1'; } catch (e) { return false; } })(),
   };
   let freigabeOptionen = null;
 
@@ -175,12 +176,14 @@
             <label class="wi-ki-toggle" title="Die KI ergänzt Synonyme und Fachbegriffe (z. B. „FI“ → RCD, Fehlerstromschutzschalter)">
               <input type="checkbox" id="wiKi"${state.ki ? ' checked' : ''}> ✨ KI-Suche
             </label>
+            <button class="btn btn-sm wi-mehr-btn" data-wi="mehr-filter" aria-expanded="false" title="Kunde, Projekt, Kategorie, Schlagwörter">⚙️ Filter <span class="wi-filter-zahl hidden" id="wiFilterZahl"></span></button>
           </div>
           <div class="wi-chips" id="wiTypen">
             ${[['', 'Alle'], ['notiz', '📝 Notizen'], ['datei', '📄 Dokumente'], ['link', '🔗 Links'], ['basis', '📘 Grundlagen'], ['extern', '🔎 Andere Quellen']]
               .map(([v, l]) => `<button class="wi-chip${state.typ === v ? ' active' : ''}" data-typ="${v}">${l}</button>`).join('')}
           </div>
           <div class="wi-chips wi-basis-bereiche hidden" id="wiBasis" title="Grundlagen-Bereiche ein-/ausblenden (gilt nur für dich)"></div>
+          <div class="wi-mehr hidden" id="wiMehr">
           <div class="wi-selects">
             <select id="wiKunde" class="form-control">${optionen(kunden(), state.kundeId, 'Alle Kunden')}</select>
             <select id="wiBaustelle" class="form-control">${optionen(baustellen(state.kundeId), state.baustelleId, 'Alle Projekte')}</select>
@@ -189,6 +192,7 @@
             <button class="btn btn-sm" data-wi="reset" title="Filter zurücksetzen">✕ Filter</button>
           </div>
           <div class="wi-tags" id="wiTags"></div>
+          </div>
         </div>
         <div id="wiKiInfo" class="wi-ki-info hidden"></div>
         <div id="wiWeb" class="wi-web hidden"></div>
@@ -250,6 +254,18 @@
       laden();
     });
     view.addEventListener('click', aktion);
+    filterAufklappen(state.filterOffen);
+  }
+
+  function aktiveFilter() {
+    return [state.kundeId, state.baustelleId, state.kategorie, state.tag, state.nurAllgemein].filter(Boolean).length;
+  }
+  function filterAufklappen(offen) {
+    state.filterOffen = !!offen;
+    try { localStorage.setItem('bk_wissenFilterOffen', state.filterOffen ? '1' : ''); } catch (err) { /* privat */ }
+    document.getElementById('wiMehr')?.classList.toggle('hidden', !state.filterOffen);
+    const b = document.querySelector('[data-wi="mehr-filter"]');
+    if (b) { b.setAttribute('aria-expanded', String(state.filterOffen)); b.classList.toggle('active', state.filterOffen); }
   }
 
   // ── Laden / Suchen ──────────────────────────────────────────
@@ -295,6 +311,8 @@
   }
 
   function render() {
+    const fz = document.getElementById('wiFilterZahl');
+    if (fz) { const n = aktiveFilter(); fz.textContent = n; fz.classList.toggle('hidden', !n); }
     const kat = document.getElementById('wiKategorie');
     if (kat) {
       if (state.kategorie && !state.kategorien.includes(state.kategorie)) state.kategorien.push(state.kategorie);
@@ -445,6 +463,7 @@
         laden();
       }
       else if (a === 'web') webPanel();
+      else if (a === 'mehr-filter') filterAufklappen(!state.filterOffen);
       else if (a === 'ki-an') { state.ki = true; document.getElementById('wiKi').checked = true; laden(); }
       else if (a === 'reset') {
         Object.assign(state, { q: '', typ: '', kundeId: '', baustelleId: '', tag: '', kategorie: '', nurAllgemein: false });

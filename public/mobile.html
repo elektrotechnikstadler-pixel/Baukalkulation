@@ -2142,11 +2142,11 @@ function applyModuleSettings() {
     btnWi.style.display = wiAn ? '' : 'none';
     if (wiAn && !document.getElementById('wissenMobileAssets')) {
       const link = document.createElement('link');
-      link.rel = 'stylesheet'; link.href = 'modules/wissen/wissen.css?v=2';
+      link.rel = 'stylesheet'; link.href = 'modules/wissen/wissen.css?v=3';
       link.id = 'wissenMobileAssets';
       document.head.appendChild(link);
       const sc = document.createElement('script');
-      sc.src = 'modules/wissen/wissen.js?v=2';
+      sc.src = 'modules/wissen/wissen.js?v=3';
       document.body.appendChild(sc);
     }
     if (wiAn && !document.getElementById('wissenView')) {

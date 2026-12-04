@@ -37,6 +37,15 @@
 
 ---
 
+## In Vorbereitung
+
+### Behoben
+- **Dialoge nicht mehr durchsichtig:** „Dokument/Notiz/Link anlegen“ in der Wissenssammlung und der Speicherkonflikt-Dialog
+  lagen ohne Hintergrund über der Seite; alle Standard-Dialoge sind jetzt in hell und dunkel voll deckend (kein Glas-Effekt).
+- **Wissenssammlung:** Die Filterleiste bleibt nicht mehr am oberen Rand kleben und verdeckt auf Tablets/kleinen
+  Bildschirmen keine Einträge mehr; Kunde, Projekt, Kategorie und Schlagwörter liegen hinter **⚙️ Filter** (Zahl = aktive
+  Filter, Zustand wird gemerkt).
+
 ## v3.0.42 – Wissenssammlung (Grundlagen, Freigabe, mobil), Seitenleiste anpassbar, Mobil-Erfassung, VDE-Import
 
 ### Neues Modul: Wissenssammlung (📚)
