@@ -37,7 +37,7 @@
 
 ---
 
-## In Vorbereitung
+## v3.0.42 – Wissenssammlung (Grundlagen, Freigabe, mobil), Seitenleiste anpassbar, Mobil-Erfassung, VDE-Import
 
 ### Neues Modul: Wissenssammlung (📚)
 - Wissen als **Notiz**, **Dokument** (PDF, Bilder, Office … bis 20 MB, auch per Drag & Drop) oder **Link** ablegen –
