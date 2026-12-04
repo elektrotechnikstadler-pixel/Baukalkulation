@@ -87,6 +87,75 @@ final class WissenTest extends ApiTestCase
         $this->assertSame(404, $this->api->get('module', ['module' => 'wissen', 'sub' => 'datei', 'id' => $datei])->status);
     }
 
+    public function testTeilenAlsPdfUndPerEmail(): void
+    {
+        $this->aufbau();
+        $notiz = (int) $this->assertOk($this->api->module('wissen', 'save', [
+            'typ' => 'notiz', 'titel' => 'Zählerschrank: Hinweise', 'inhalt' => "Schlüssel liegt beim Hausmeister\n<b>kein HTML</b>", 'baustelleId' => 1,
+        ]))['id'];
+        $datei = (int) $this->assertOk($this->api->module('wissen', 'upload', ['dateiName' => 'plan.txt', 'data' => base64_encode('Inhalt des Plans')]))['id'];
+        $link = (int) $this->assertOk($this->api->module('wissen', 'save', ['typ' => 'link', 'titel' => 'Norm', 'url' => 'https://example.com/norm']))['id'];
+
+        // Notiz als PDF (inline bzw. als Anhang), Inhalt und Zuordnung im Text
+        $pdf = $this->api->get('module', ['module' => 'wissen', 'sub' => 'pdf', 'id' => $notiz]);
+        $this->assertSame(200, $pdf->status, $pdf->describe());
+        $this->assertSame('application/pdf', $pdf->header('content-type'));
+        $this->assertStringStartsWith('%PDF', $pdf->body);
+        $this->assertStringContainsString('Hinweise.pdf', (string) $pdf->header('content-disposition'));
+        $text = (new \Smalot\PdfParser\Parser())->parseContent($pdf->body)->getText();
+        foreach (['Zählerschrank', 'Hausmeister', '<b>kein HTML</b>', 'Haus Meier'] as $soll) {
+            $this->assertStringContainsString($soll, $text);
+        }
+        $this->assertStringStartsWith('attachment', (string) $this->api->get('module', ['module' => 'wissen', 'sub' => 'pdf', 'id' => $notiz, 'download' => 1])->header('content-disposition'));
+        $this->assertStatus(400, $this->api->get('module', ['module' => 'wissen', 'sub' => 'pdf', 'id' => $datei]));
+        $basisId = $this->liste(['typ' => 'basis'])['eintraege'][0]['id'];
+        $this->assertStringStartsWith('%PDF', $this->api->get('module', ['module' => 'wissen', 'sub' => 'pdf', 'id' => $basisId])->body);
+
+        // Nicht sichtbare Einträge lassen sich weder als PDF holen noch versenden
+        $privat = (int) $this->assertOk($this->api->module('wissen', 'save', ['titel' => 'Geheim', 'inhalt' => 'x', 'freigabe' => ['modus' => 'privat']]))['id'];
+        $azubi = $this->createActiveUser('azubi', $this->pw);
+        $this->assertStatus(404, $azubi->get('module', ['module' => 'wissen', 'sub' => 'pdf', 'id' => $privat]));
+
+        // E-Mail: ohne SMTP abgelehnt, mit SMTP inkl. Anhang zugestellt
+        $this->assertFalse($this->liste()['mailAktiv']);
+        $this->assertStatus(400, $this->api->module('wissen', 'teilen_mail', ['id' => $notiz, 'an' => 'kein-mail']));
+        $r = $this->api->module('wissen', 'teilen_mail', ['id' => $notiz, 'an' => 'kunde@example.com']);
+        $this->assertStringContainsString('nicht eingerichtet', (string) $this->assertStatus(400, $r)['error']);
+
+        $postfach = tempnam(sys_get_temp_dir(), 'bk-smtp-');
+        $proc = proc_open([PHP_BINARY, __DIR__ . '/../fixtures/smtp/fake-smtp.php', $postfach], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $this->assertIsResource($proc);
+        try {
+            $port = (int) trim((string) fgets($pipes[1]));
+            $this->assertGreaterThan(0, $port);
+            $this->assertOk($this->api->post('save_settings', [
+                'smtp_host' => '127.0.0.1', 'smtp_port' => (string) $port, 'smtp_security' => 'none',
+                'smtp_from_email' => 'buero@firma.de', 'smtp_from_name' => 'Firma Test',
+            ]));
+            $this->assertTrue($this->liste()['mailAktiv']);
+            $this->assertStatus(404, $azubi->module('wissen', 'teilen_mail', ['id' => $privat, 'an' => 'x@example.com']));
+
+            $this->assertOk($this->api->module('wissen', 'teilen_mail', ['id' => $datei, 'an' => 'kunde@example.com', 'nachricht' => 'Hallo <Kunde>']));
+            $this->assertOk($this->api->module('wissen', 'teilen_mail', ['id' => $notiz, 'an' => 'kunde@example.com', 'betreff' => "Info\r\nBcc: x@evil.test"]));
+            $this->assertOk($this->api->module('wissen', 'teilen_mail', ['id' => $link, 'an' => 'kunde@example.com']));
+            $mails = array_values(array_filter(explode("\n--ENDE--\n", (string) file_get_contents($postfach)), fn(string $m): bool => trim($m) !== ''));
+            $this->assertCount(3, $mails);
+            $this->assertStringContainsString('To: kunde@example.com', $mails[0]);
+            $this->assertStringContainsString('filename=plan.txt', $mails[0]);
+            $this->assertStringContainsString(base64_encode('Inhalt des Plans'), $mails[0]);
+            $this->assertStringContainsString('Hallo &lt;Kunde&gt;', $mails[0]);
+            $this->assertStringContainsString('Content-Type: application/pdf', $mails[1]);
+            $this->assertStringContainsString('Hinweise.pdf', $mails[1]);
+            $this->assertStringNotContainsString("\nBcc:", $mails[1], 'Kein Header-Einschleusen über den Betreff');
+            $this->assertStringContainsString('https://example.com/norm', $mails[2]);
+            $this->assertStringNotContainsString('Content-Disposition: attachment', $mails[2]);
+        } finally {
+            proc_terminate($proc);
+            proc_close($proc);
+            @unlink($postfach);
+        }
+    }
+
     public function testRechteUndProjektSichtbarkeit(): void
     {
         $this->aufbau();

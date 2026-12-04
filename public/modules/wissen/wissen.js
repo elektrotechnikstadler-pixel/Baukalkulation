@@ -1,4 +1,4 @@
-// MODULE_VERSION: 4
+// MODULE_VERSION: 5
 // ============================================================
 // Wissenssammlung – Frontend (v3.0.42)
 // ============================================================
@@ -392,6 +392,7 @@
       state.kategorien = res.kategorien || [];
       state.gesamt = res.gesamt || 0;
       state.basisAnzahl = res.basisAnzahl || 0;
+      if (typeof res.mailAktiv === 'boolean') state.mailAktiv = res.mailAktiv;
       if (res.basisBereiche) state.basisBereiche = res.basisBereiche;
       state.kiBegriffe = kiAktiv ? (res.begriffe || []) : [];
       state.extern = ext;
@@ -500,6 +501,7 @@
         <div class="wi-card-foot">
           <span>${e.typ === 'basis' ? 'Mitgeliefert – Angaben ohne Gewähr' : `${esc(e.erstelltVon)} · ${datum(e.geaendertAm || e.erstelltAm)}`}</span>
           <span class="wi-card-actions">
+            <button class="wi-icon-btn" data-wi="teilen" data-id="${esc(e.id)}" title="Teilen (WhatsApp, E-Mail …)" aria-label="Teilen">📤</button>
             ${e.typ === 'datei' ? `<a class="wi-icon-btn" href="${dateiUrl(e.id, true)}" title="Herunterladen">⬇</a>` : ''}
             ${e.typ === 'link' ? `<a class="wi-icon-btn" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="Öffnen">↗</a>` : ''}
             ${e.darfBearbeiten ? `<button class="wi-icon-btn" data-wi="bearbeiten" data-id="${e.id}" title="Bearbeiten">✏️</button>
@@ -557,6 +559,7 @@
       else if (a === 'neu-datei') dialog({ typ: 'datei' });
       else if (a === 'bearbeiten') dialog(finden());
       else if (a === 'oeffnen') oeffnen(finden());
+      else if (a === 'teilen') teilen(finden());
       else if (a === 'loeschen') loeschen(finden());
       else if (a === 'basis-zeigen') {
         state.typ = 'basis';
@@ -606,17 +609,124 @@
       ${e.url ? `<p><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.url)}</a></p>` : ''}
       <div class="wi-dialog-foot">
         <small>${basis ? 'Mitgeliefertes Grundlagenwissen – Herstellerangaben und aktuelle Normen haben Vorrang.' : `${esc(e.erstelltVon)} · ${datum(e.erstelltAm)}`}</small>
-        <span>${e.darfBearbeiten ? '<button class="btn" data-x="edit">✏️ Bearbeiten</button>' : ''}
+        <span><button class="btn" data-x="teilen" title="Als PDF teilen (WhatsApp, E-Mail …)">📤 Teilen</button>
+        ${e.darfBearbeiten ? '<button class="btn" data-x="edit">✏️ Bearbeiten</button>' : ''}
         ${basis && darf('canWriteWissen') ? '<button class="btn" data-x="kopie" title="Als eigene Notiz speichern und ergänzen">📝 Als eigene Notiz</button>' : ''}
         <button class="btn btn-primary" data-x="close">Schließen</button></span>
       </div>`, 640);
     ov.querySelector('[data-x="close"]').onclick = () => ov.remove();
     const ed = ov.querySelector('[data-x="edit"]');
     if (ed) ed.onclick = () => { ov.remove(); dialog(e); };
+    ov.querySelector('[data-x="teilen"]').onclick = () => teilen(e);
     const kp = ov.querySelector('[data-x="kopie"]');
     if (kp) kp.onclick = () => {
       ov.remove();
       dialog({ typ: 'notiz', titel: e.titel, inhalt: e.inhalt, kategorie: e.kategorie || e.bereichTitel, schlagwoerter: e.schlagwoerter });
+    };
+  }
+
+  // ── Teilen ──────────────────────────────────────────────────
+  // Dokumente werden als Originaldatei, Notizen/Grundlagen als PDF geteilt (System-Teilen-Dialog:
+  // WhatsApp, Mail …). Ohne Web-Share (z. B. Firefox/Linux): E-Mail über den App-SMTP oder Download.
+  function pdfUrl(id, download) {
+    return 'api.php?action=module&module=wissen&sub=pdf&id=' + encodeURIComponent(id) + (download ? '&download=1' : '');
+  }
+  function teilQuelle(e) {
+    if (e.typ === 'link') return null;
+    if (e.typ === 'datei') return { url: dateiUrl(e.id), download: dateiUrl(e.id, true), name: e.dateiOriginal || e.titel, mime: e.mime || 'application/octet-stream' };
+    const name = (String(e.titel || 'Wissen').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 120) || 'Wissen') + '.pdf';
+    return { url: pdfUrl(e.id), download: pdfUrl(e.id, true), name, mime: 'application/pdf' };
+  }
+  function kannDateiTeilen(name, mime) {
+    try {
+      return typeof navigator.share === 'function' && typeof navigator.canShare === 'function'
+        && navigator.canShare({ files: [new File([''], name, { type: mime })] });
+    } catch (err) { return false; }
+  }
+  function kundenEmail(e) {
+    if (!e.kundeId) return '';
+    const global = (typeof kundenData !== 'undefined' ? kundenData : []) || [];
+    const k = (global.length ? global : (kundenCache || [])).find(x => String(x.id) === String(e.kundeId));
+    return (k && (k.email || k.mail)) || '';
+  }
+
+  function teilen(e) {
+    if (!e) return;
+    const q = teilQuelle(e);
+    const nativ = q ? kannDateiTeilen(q.name, q.mime) : typeof navigator.share === 'function';
+    const mail = state.mailAktiv !== false;
+    const ov = overlay(`
+      <h3 style="margin-top:0">📤 Teilen</h3>
+      <div class="wi-teilen-was"><strong>${(TYP_INFO[e.typ] || TYP_INFO.notiz).icon} ${esc(e.titel)}</strong>
+        <small>${q ? (e.typ === 'datei' ? esc(q.name) : `wird als PDF geteilt: ${esc(q.name)}`) : esc(e.url)}</small></div>
+      <div class="wi-teilen-wege">
+        ${nativ ? `<button class="btn btn-primary" data-x="nativ"${q ? ' disabled' : ''}>📱 Teilen … <small>(WhatsApp, Mail, …)</small></button>` : ''}
+        ${mail ? '<button class="btn" data-x="mail">✉️ Per E-Mail aus der App</button>' : ''}
+        ${q ? '<button class="btn" data-x="laden">⬇ Herunterladen</button>' : '<button class="btn" data-x="kopieren">📋 Link kopieren</button>'}
+        ${!q ? `<a class="btn" href="https://wa.me/?text=${encodeURIComponent(e.titel + '\n' + e.url)}" target="_blank" rel="noopener noreferrer">💬 WhatsApp</a>` : ''}
+      </div>
+      <div class="wi-teilen-info" data-x="info">${nativ && q ? 'Wird vorbereitet …' : !nativ && q ? 'Direktes Teilen an Apps unterstützt dieser Browser nicht – bitte per E-Mail senden oder herunterladen und anhängen.' : ''}</div>
+      <form class="wi-form wi-teilen-mail hidden" data-x="mailform">
+        <label>An<input class="form-control" type="email" data-x="an" required placeholder="name@beispiel.de" value="${esc(kundenEmail(e))}"></label>
+        <label>Betreff<input class="form-control" data-x="betreff" maxlength="200" value="${esc(e.titel)}"></label>
+        <label>Nachricht <small>(optional)</small><textarea class="form-control" data-x="nachricht" rows="3"></textarea></label>
+        <div class="wi-dialog-foot"><span></span><button class="btn btn-primary" type="submit" data-x="senden">✉️ Senden</button></div>
+      </form>
+      <div class="wi-dialog-foot"><span></span><button class="btn" data-x="close">Schließen</button></div>`, 480);
+    ov.classList.add('wi-teilen');
+    const $ = k => ov.querySelector(`[data-x="${k}"]`);
+    const info = t => { $('info').textContent = t; };
+    $('close').onclick = () => ov.remove();
+    let datei = null;
+    // Datei vorab laden: navigator.share() braucht eine frische Nutzeraktion (iOS) – ein
+    // fetch zwischen Klick und share() würde dort scheitern.
+    if (nativ && q) {
+      fetch(q.url, { credentials: 'same-origin' })
+        .then(async r => {
+          if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('HTTP ' + r.status)); }
+          datei = new File([await r.blob()], q.name, { type: q.mime });
+          if (!navigator.canShare({ files: [datei] })) throw new Error('Diese Datei kann hier nicht direkt geteilt werden.');
+          $('nativ').disabled = false;
+          info('');
+        })
+        .catch(err => { info(err.message + ' – bitte per E-Mail senden oder herunterladen.'); $('nativ').remove(); });
+    }
+    if ($('nativ')) $('nativ').onclick = async () => {
+      try {
+        await navigator.share(q ? { files: [datei], title: e.titel } : { title: e.titel, text: e.titel, url: e.url });
+        ov.remove();
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        info('Teilen fehlgeschlagen: ' + err.message);
+      }
+    };
+    if ($('laden')) $('laden').onclick = () => {
+      const a = document.createElement('a');
+      a.href = q.download; a.download = q.name;
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    if ($('kopieren')) $('kopieren').onclick = async () => {
+      try { await navigator.clipboard.writeText(e.url); info('Link kopiert.'); } catch (err) { info(e.url); }
+    };
+    if ($('mail')) $('mail').onclick = async () => {
+      $('mailform').classList.remove('hidden');
+      await kundenSicherstellen();
+      if (!$('an').value) $('an').value = kundenEmail(e);
+      $('an').focus();
+    };
+    $('mailform').onsubmit = async ev => {
+      ev.preventDefault();
+      const btn = $('senden');
+      btn.disabled = true;
+      info('Wird gesendet …');
+      try {
+        await api('teilen_mail', { id: e.id, an: $('an').value.trim(), betreff: $('betreff').value.trim(), nachricht: $('nachricht').value });
+        notify('E-Mail gesendet.');
+        ov.remove();
+      } catch (err) {
+        info(err.message);
+        btn.disabled = false;
+      }
     };
   }
 
@@ -882,5 +992,5 @@
 
   window.showWissen = showWissen;
   window.hideWissen = hideWissen;
-  window.wissenModul = { show: showWissen, fuerProjekt: id => showWissen({ baustelleId: id }), kpTreffer };
+  window.wissenModul = { show: showWissen, fuerProjekt: id => showWissen({ baustelleId: id }), kpTreffer, teilen, teilQuelle };
 })();

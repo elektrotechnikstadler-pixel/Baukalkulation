@@ -117,6 +117,14 @@ body.dark-theme .wi-kp-liste { background: var(--surface, #1e293b); border-color
 body.dark-theme .wi-kp-item:hover, body.dark-theme .wi-kp-item.aktiv { background: #1e3a8a; }
 body.dark-theme .wi-aktiv-chip button { background: rgba(255, 255, 255, .15); }
 
+.wi-teilen-was { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; word-break: break-word; }
+.wi-teilen-was small { opacity: .7; }
+.wi-teilen-wege { display: flex; flex-direction: column; gap: 8px; }
+.wi-teilen-wege .btn { width: 100%; justify-content: center; text-align: center; padding: 10px 12px; }
+.wi-teilen-wege .btn small { opacity: .8; font-weight: normal; }
+.wi-teilen-info { min-height: 1.2em; margin: 8px 0; font-size: .84rem; opacity: .8; }
+.wi-teilen-mail { margin-top: 4px; }
+
 @media (max-width: 700px) {
   .wi-overlay { align-items: flex-end; }
   .wi-modal { width: 100%; max-height: 94vh; padding: 16px; border-radius: 14px 14px 0 0; }

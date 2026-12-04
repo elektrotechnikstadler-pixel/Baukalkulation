@@ -248,6 +248,7 @@
     .lw-item { border: 1px solid var(--grey-100); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
     .lw-titel { font-weight: 600; font-size: .92rem; }
     .lw-meta { font-size: .74rem; color: var(--grey-500); margin-top: 2px; }
+    .lw-teilen { float: right; margin: -2px 0 0 8px; border: 1px solid var(--grey-200); background: transparent; color: inherit; border-radius: 8px; padding: 3px 8px; font-size: .78rem; }
     .lw-inhalt { white-space: pre-wrap; word-break: break-word; font-size: .84rem; margin-top: 8px; max-height: 55vh; overflow: auto; }
     .lw-inhalt.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .76rem; word-break: normal; }
     .lw-hinweis { text-align: center; color: var(--grey-400); font-size: .85rem; padding: 24px 12px; }
@@ -1252,12 +1253,48 @@ function openLightWissen() {
     lightWissenLaden();
   });
   document.getElementById('lwListe').addEventListener('click', e => {
+    const tb = e.target.closest('[data-teilen]');
+    if (tb) { lightWissenTeilen(tb, lwTreffer[+tb.dataset.teilen]); return; }
     const it = e.target.closest('[data-i]');
     if (!it || e.target.closest('a')) return;
     const box = it.querySelector('.lw-inhalt');
     if (box) box.classList.toggle('hidden');
   });
   lightWissenLaden();
+}
+// Teilen: Dokumente als Originaldatei, Notizen/Grundlagen als PDF (Server), Links als URL.
+// iOS verlangt share() direkt in der Nutzeraktion – klappt das nach dem Laden nicht,
+// bleibt die Datei gemerkt und der zweite Tipp („Jetzt teilen“) teilt sofort.
+async function lightWissenTeilen(btn, e) {
+  if (!e) return;
+  const basis = 'api.php?action=module&module=wissen&sub=';
+  if (e.typ === 'link') {
+    if (navigator.share) { try { await navigator.share({ title: e.titel, url: e.url }); } catch (err) { /* abgebrochen */ } }
+    else window.open('https://wa.me/?text=' + encodeURIComponent(e.titel + '\n' + e.url), '_blank', 'noopener');
+    return;
+  }
+  const url = basis + (e.typ === 'datei' ? 'datei' : 'pdf') + '&id=' + encodeURIComponent(e.id);
+  const name = e.typ === 'datei' ? (e.dateiOriginal || e.titel)
+    : (String(e.titel || 'Wissen').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 120) || 'Wissen') + '.pdf';
+  const mime = e.typ === 'datei' ? (e.mime || 'application/octet-stream') : 'application/pdf';
+  let teilbar = false;
+  try { teilbar = !!(navigator.canShare && navigator.canShare({ files: [new File([''], name, { type: mime })] })); } catch (err) { /* nein */ }
+  if (!teilbar) { window.open(url + '&download=1', '_blank', 'noopener'); return; }
+  try {
+    if (!btn._datei) {
+      btn.disabled = true; btn.textContent = '⏳';
+      const r = await fetch(url, { credentials: 'same-origin' });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('HTTP ' + r.status)); }
+      btn._datei = new File([await r.blob()], name, { type: mime });
+    }
+    btn.disabled = false; btn.textContent = '📤 Teilen';
+    await navigator.share({ files: [btn._datei], title: e.titel });
+  } catch (err) {
+    btn.disabled = false;
+    if (err && err.name === 'NotAllowedError' && btn._datei) { btn.textContent = '📤 Jetzt teilen'; return; }
+    btn.textContent = '📤 Teilen';
+    if (!err || err.name !== 'AbortError') toast('Teilen fehlgeschlagen: ' + (err && err.message || ''), 'error');
+  }
 }
 function closeLightWissen() { document.getElementById('lightWissenSheet')?.remove(); }
 async function lightWissenLaden() {
@@ -1289,6 +1326,7 @@ async function lightWissenLaden() {
           e.baustelleName ? '🏗 ' + e.baustelleName : '', e.kategorie || ''].filter(Boolean).join(' · ');
         const ziel = e.typ === 'link' ? e.url : e.typ === 'datei' ? 'api.php?action=module&module=wissen&sub=datei&id=' + encodeURIComponent(e.id) : '';
         return `<div class="lw-item" data-i="${i}">
+          <button type="button" class="lw-teilen" data-teilen="${i}" aria-label="Teilen">📤 Teilen</button>
           <div class="lw-titel">${icon[e.typ] || '📝'} ${esc(e.titel)}</div>
           ${meta ? `<div class="lw-meta">${esc(meta)}</div>` : ''}
           ${ziel && /^(https?:|api\.php)/i.test(ziel) ? `<div class="lw-meta"><a href="${esc(ziel).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer">${e.typ === 'link' ? '↗ Link öffnen' : '📄 ' + esc(e.dateiOriginal || 'Dokument öffnen')}</a></div>` : ''}

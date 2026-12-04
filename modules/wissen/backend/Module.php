@@ -14,6 +14,10 @@ namespace App\Modules\Wissen;
 use App\Auth;
 use App\Core\AbstractModule;
 use App\Services\AuditService;
+use App\Services\BelegPdfService;
+use App\Services\Jobs\SmtpKonfig;
+use App\Services\MailConfigException;
+use App\Services\MailService;
 
 require_once __DIR__ . '/../WissenDatabase.php';
 
@@ -56,6 +60,8 @@ class Module extends AbstractModule
             case 'list':                 $this->requirePerm('canReadWissen');  $this->liste(); break;
             case 'get':                  $this->requirePerm('canReadWissen');  $this->holen(); break;
             case 'datei':                $this->requirePerm('canReadWissen');  $this->dateiAusliefern(); break;
+            case 'pdf':                  $this->requirePerm('canReadWissen');  $this->pdfAusliefern(); break;
+            case 'teilen_mail':          $this->requirePerm('canReadWissen');  Auth::requirePost(); $this->teilenMail(); break;
             case 'save':                 $this->requirePerm('canWriteWissen'); Auth::requirePost(); $this->speichern(); break;
             case 'delete':               $this->requirePerm('canWriteWissen'); Auth::requirePost(); $this->loeschen(); break;
             case 'upload':               $this->requirePerm('canWriteWissen'); Auth::requirePost(); $this->hochladen(); break;
@@ -362,7 +368,7 @@ class Module extends AbstractModule
         $extern     = filter_var($this->param('extern', false), FILTER_VALIDATE_BOOLEAN);
 
         $ergebnis = $this->suchen($q, is_array($begriffe) ? $begriffe : null, $typ, $kundeId, $baustelleId, $tag, $kategorie);
-        $out = ['ok' => true] + $ergebnis + ['basisBereiche' => $this->basisBereiche()];
+        $out = ['ok' => true] + $ergebnis + ['basisBereiche' => $this->basisBereiche(), 'mailAktiv' => self::mailAktiv(SmtpKonfig::laden($this->db))];
         if ($extern && $q !== '' && ($typ === '' || $typ === 'extern')) {
             $out['extern'] = $this->externeQuellen($q);
         }
@@ -792,6 +798,124 @@ class Module extends AbstractModule
         header('X-Content-Type-Options: nosniff');
         readfile($pfad);
         exit;
+    }
+
+    // ── Teilen (PDF / E-Mail) ────────────────────────────────
+    /** Sichtbaren Eintrag (auch Grundlagen „basis:…“) in Ausgabeform laden. */
+    private function teilEintrag(): array
+    {
+        $id = (string)$this->param('id', '');
+        if (str_starts_with($id, 'basis:')) {
+            foreach ($this->basisZeilen() as $b) {
+                if ($b['id'] === $id) return $this->ausgabe($b, self::schlagwoerter($b['schlagwoerter']), [], []);
+            }
+            \jsonOut(['error' => 'Eintrag nicht gefunden.'], 404);
+        }
+        $e = $this->eintragLaden((int)$id);
+        return $this->ausgabe($e, self::schlagwoerter($e['schlagwoerter']), $this->kundenNamen(), $this->namen('SELECT id, name AS n FROM baustellen'));
+    }
+
+    /** Dateiname ohne Pfad-/Steuerzeichen. */
+    private static function sichererName(string $name): string
+    {
+        $name = trim(preg_replace('/[\\\\\/:*?"<>|\x00-\x1f]+/u', ' ', $name) ?? '');
+        return mb_substr($name !== '' ? $name : 'Wissen', 0, 120);
+    }
+
+    /** HTML für das PDF einer Notiz / eines Links / eines Grundlagen-Eintrags. */
+    public static function pdfHtml(array $e, string $firma = ''): string
+    {
+        $h = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+        $meta = array_filter([
+            $e['typ'] === 'basis' ? 'Grundlagen · ' . ($e['bereichTitel'] ?? '') : '',
+            $e['kundeName'] !== '' ? 'Kunde: ' . $e['kundeName'] : '',
+            $e['baustelleName'] !== '' ? 'Projekt: ' . $e['baustelleName'] : '',
+            $e['kategorie'] !== '' ? 'Kategorie: ' . $e['kategorie'] : '',
+            $e['schlagwoerter'] ? 'Schlagwörter: ' . implode(', ', $e['schlagwoerter']) : '',
+        ]);
+        $stand = substr((string)($e['geaendertAm'] ?: $e['erstelltAm']), 0, 10);
+        $fuss = array_filter([$firma, $e['erstelltVon'] !== '' ? 'Erstellt von ' . $e['erstelltVon'] : '', $stand !== '' ? 'Stand ' . $stand : '']);
+        return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
+            . '@page{margin:18mm 16mm}body{font-family:"DejaVu Sans",sans-serif;font-size:10.5pt;color:#222}'
+            . 'h1{font-size:16pt;margin:0 0 6px}.meta{color:#666;font-size:9pt;margin-bottom:12px}'
+            . '.inhalt{white-space:pre-wrap;line-height:1.45}.url{margin:8px 0;word-wrap:break-word}'
+            . '.fuss{margin-top:18px;border-top:1px solid #ccc;padding-top:6px;color:#888;font-size:8pt}'
+            . '</style></head><body>'
+            . '<h1>' . $h((string)$e['titel']) . '</h1>'
+            . ($meta ? '<div class="meta">' . implode('<br>', array_map($h, $meta)) . '</div>' : '')
+            . ($e['url'] !== '' ? '<div class="url">Link: <a href="' . $h((string)$e['url']) . '">' . $h((string)$e['url']) . '</a></div>' : '')
+            . ($e['inhalt'] !== '' ? '<div class="inhalt">' . $h((string)$e['inhalt']) . '</div>' : '')
+            . ($e['typ'] === 'basis' ? '<p class="meta">Mitgeliefertes Grundlagenwissen – Angaben ohne Gewähr.</p>' : '')
+            . ($fuss ? '<div class="fuss">' . $h(implode(' · ', $fuss)) . '</div>' : '')
+            . '</body></html>';
+    }
+
+    /** @return array{0:string,1:string,2:string} [Bytes, Dateiname, MIME] des zu teilenden Inhalts */
+    private function teilInhalt(array $e): array
+    {
+        if ($e['typ'] === 'datei') {
+            $roh = $this->eintragLaden((int)$e['id']);
+            $pfad = $this->speicherOrdner() . basename((string)$roh['dateiName']);
+            if ($roh['dateiName'] === '' || !is_file($pfad)) \jsonOut(['error' => 'Datei nicht gefunden.'], 404);
+            $name = self::sichererName((string)$roh['dateiOriginal'] ?: (string)$roh['dateiName']);
+            return [(string)file_get_contents($pfad), $name, (string)$roh['mime'] ?: 'application/octet-stream'];
+        }
+        $firma = (string)(Auth::loadSettings($this->db)['firma_name'] ?? '');
+        try {
+            $pdf = (new BelegPdfService())->generatePdf(self::pdfHtml($e, $firma));
+        } catch (\Throwable $ex) {
+            error_log('[Wissen] PDF-Fehler: ' . $ex->getMessage());
+            \jsonOut(['error' => 'PDF konnte nicht erzeugt werden.'], 500);
+        }
+        return [$pdf, self::sichererName((string)$e['titel']) . '.pdf', 'application/pdf'];
+    }
+
+    private function pdfAusliefern(): void
+    {
+        $e = $this->teilEintrag();
+        if ($e['typ'] === 'datei') \jsonOut(['error' => 'Dokumente bitte direkt herunterladen.'], 400);
+        [$pdf, $name] = $this->teilInhalt($e);
+        $inline = !$this->param('download');
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . '; filename="' . str_replace(['"', "\r", "\n"], '', $name) . '"; filename*=UTF-8\'\'' . rawurlencode($name));
+        header('Content-Length: ' . strlen($pdf));
+        header('X-Content-Type-Options: nosniff');
+        echo $pdf;
+        exit;
+    }
+
+    /** @param array<string,string> $cfg */
+    private static function mailAktiv(array $cfg): bool
+    {
+        return trim($cfg['smtp_host'] ?? '') !== '' && trim($cfg['smtp_from_email'] ?? '') !== '';
+    }
+
+    /** Eintrag per E-Mail versenden: Dokument bzw. PDF als Anhang, Links im Text. */
+    private function teilenMail(): void
+    {
+        $an = trim((string)($this->body['an'] ?? ''));
+        if ($an === '' || !filter_var($an, FILTER_VALIDATE_EMAIL)) \jsonOut(['error' => 'Bitte eine gültige E-Mail-Adresse angeben.'], 400);
+        $cfg = SmtpKonfig::laden($this->db);
+        if (!self::mailAktiv($cfg)) \jsonOut(['error' => 'E-Mail-Versand ist nicht eingerichtet (Einstellungen → E-Mail/SMTP).'], 400);
+        $e = $this->teilEintrag();
+        $h = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+        $betreff = trim(mb_substr(str_replace(["\r", "\n"], ' ', (string)($this->body['betreff'] ?? '')), 0, 200)) ?: (string)$e['titel'];
+        $nachricht = trim(mb_substr((string)($this->body['nachricht'] ?? ''), 0, 5000));
+        $anhang = $e['typ'] === 'link' ? [null, null, 'application/pdf'] : $this->teilInhalt($e);
+        $html = ($nachricht !== '' ? '<p>' . nl2br($h($nachricht)) . '</p>' : '')
+            . ($e['typ'] === 'link' ? '<p><strong>' . $h((string)$e['titel']) . '</strong><br><a href="' . $h((string)$e['url']) . '">' . $h((string)$e['url']) . '</a></p>'
+                : '<p>Im Anhang: <strong>' . $h((string)$anhang[1]) . '</strong></p>')
+            . '<p style="color:#888">' . $h($cfg['smtp_from_name'] ?: $cfg['smtp_from_email']) . '</p>';
+        try {
+            MailService::send($cfg, $an, '', $betreff, $html, $anhang[0], $anhang[1], $anhang[2]);
+        } catch (MailConfigException $ex) {
+            \jsonOut(['error' => $ex->getMessage()], 400);
+        } catch (\RuntimeException $ex) {
+            error_log('[Wissen] Mailversand fehlgeschlagen: ' . $ex->getMessage());
+            \jsonOut(['error' => 'E-Mail konnte nicht gesendet werden. Bitte SMTP-Einstellungen prüfen.'], 502);
+        }
+        $this->audit('teilen_mail', 'Eintrag ' . $e['id'] . ' („' . $e['titel'] . '“) per E-Mail an ' . $an);
+        \jsonOut(['ok' => true]);
     }
 
     // ── KI (Gemini) ──────────────────────────────────────────

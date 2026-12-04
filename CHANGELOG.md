@@ -37,6 +37,17 @@
 
 ---
 
+## In Vorbereitung
+
+### Neu
+- **Wissenssammlung – direkt teilen (📤):** Dokumente, Notizen, Grundlagen und Links ohne Umweg verschicken – Desktop,
+  Mobil und Mobile-Light. „Teilen …“ öffnet den Teilen-Dialog des Geräts (WhatsApp, Mail …); Dokumente als Originaldatei,
+  Notizen/Grundlagen als serverseitig erzeugtes PDF. „Per E-Mail aus der App“ versendet über den SMTP-Server mit Anhang
+  (Kunden-E-Mail vorbelegt). Ohne Web-Share-Unterstützung: E-Mail oder Herunterladen. Neue Endpunkte `wissen/pdf` und
+  `wissen/teilen_mail` (nur sichtbare Einträge, Versand im Audit-Log).
+
+---
+
 ## v3.0.44 – Wissen: Kunde/Projekt-Filter, Lexware: Gruppen an-/abwählen
 
 ### Verbessert

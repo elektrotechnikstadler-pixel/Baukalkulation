@@ -13319,7 +13319,7 @@ function applyModuleSettings() {
   const _btnWissen = document.getElementById('btnWissen');
   if (_btnWissen) _btnWissen.style.display = _showWissen ? '' : 'none';
   if (_showWissen) {
-    loadOptionalModule('modules/wissen/wissen.js?v=4', 'modules/wissen/wissen.css?v=4', '📚 Wissenssammlung', 'btnWissen', 'showWissen', 'wissenView');
+    loadOptionalModule('modules/wissen/wissen.js?v=5', 'modules/wissen/wissen.css?v=5', '📚 Wissenssammlung', 'btnWissen', 'showWissen', 'wissenView');
   }
   applyDesktopMenuOrder();
 }
