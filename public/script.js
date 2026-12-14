@@ -25289,12 +25289,8 @@ function renderAuswertung() {
   awCharts = {};
 
   const currentYear = new Date().getFullYear();
-  const years = new Set();
-  // Collect all archived years for year dropdown (unfiltered)
   const archivedAll = awData.archives.filter(a => awProjektSelected('f:' + a.file));
-  archivedAll.forEach(a => { if(a.archivedAt){ years.add(new Date(a.archivedAt).getFullYear()); } });
-  years.add(currentYear);
-  const sortedYears = Array.from(years).sort();
+  const sortedYears = _awJahresAuswahl(archivedAll, awData.zeit, currentYear);
 
   // Build Kunde dropdown options from all visible data
   const kundeSet = new Map();
@@ -25460,6 +25456,22 @@ function renderAuswertungProjekte(projekte, tMat, tAz, tP, tAb, tGes, tGw, sorte
       </tbody></table>
       </div>
     </div>`;
+}
+
+// Jahre für die Jahresauswahl: Archivjahre, Jahre mit Stundenbuchungen und das laufende Jahr.
+// Ohne die Buchungsjahre wäre nach dem Jahreswechsel das Vorjahr nicht mehr wählbar,
+// sobald darin kein Projekt archiviert wurde.
+function _awJahresAuswahl(archive, zeit, currentYear) {
+  const years = new Set([currentYear]);
+  (archive || []).forEach(a => {
+    const y = a && a.archivedAt ? new Date(a.archivedAt).getFullYear() : NaN;
+    if (Number.isInteger(y)) years.add(y);
+  });
+  Object.values(zeit || {}).forEach(u => (u && u.entries || []).forEach(e => {
+    const y = parseInt(String(e && e.datum || '').slice(0, 4), 10);
+    if (y >= 2000 && y <= currentYear + 1) years.add(y);
+  }));
+  return Array.from(years).sort((a, b) => a - b);
 }
 
 function renderAuswertungMitarbeiter(currentYear, years) {

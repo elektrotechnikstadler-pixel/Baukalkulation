@@ -19,7 +19,7 @@ function funktion(quelle, name) {
 
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(['_jwStandardQuelljahr', '_jwFeiertagZielDatum', '_jwFeiertageZusammenfuehren'].map(n => funktion(app, n)).join('\n'), ctx);
+vm.runInContext(['_jwStandardQuelljahr', '_jwFeiertagZielDatum', '_jwFeiertageZusammenfuehren', '_awJahresAuswahl'].map(n => funktion(app, n)).join('\n'), ctx);
 
 test('Quell-Jahr: im Januar das abgelaufene Jahr, im Dezember das laufende', () => {
   assert.equal(ctx._jwStandardQuelljahr(new Date(2027, 0, 8)), 2026);
@@ -44,4 +44,14 @@ test('Feiertage zusammenführen: bereits gepflegte Ziel-Jahr-Einträge bleiben e
     { name: 'Brückentag', datum: '2027-05-07' },
     { name: 'Heiligabend', datum: '2027-12-24' },
   ]);
+});
+
+test('Auswertung-Jahresauswahl: Vorjahr bleibt nach dem Jahreswechsel wählbar, auch ohne Archiv', () => {
+  const zeit = {
+    monteur: { entries: [{ datum: '2026-11-03' }, { datum: '2026-12-22' }, { datum: '' }] },
+    azubi: { entries: [{ datum: '2025-09-01' }, { datum: '9999-01-01' }] },
+  };
+  assert.deepEqual([...ctx._awJahresAuswahl([], zeit, 2027)], [2025, 2026, 2027]);
+  assert.deepEqual([...ctx._awJahresAuswahl([{ archivedAt: '2024-05-02T10:00:00' }, {}], {}, 2027)], [2024, 2027]);
+  assert.deepEqual([...ctx._awJahresAuswahl(undefined, undefined, 2027)], [2027]);
 });

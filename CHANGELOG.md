@@ -46,6 +46,12 @@
   (Kunden-E-Mail vorbelegt). Ohne Web-Share-Unterstützung: E-Mail oder Herunterladen. Neue Endpunkte `wissen/pdf` und
   `wissen/teilen_mail` (nur sichtbare Einträge, Versand im Audit-Log).
 
+### Behoben
+- **Auswertung → Mitarbeiter, Jahresauswahl nach dem Jahreswechsel:** Die Auswahl enthielt nur das laufende Jahr und Jahre
+  mit archivierten Projekten. Wurde im Vorjahr kein Projekt archiviert, waren dessen Jahreswerte (Soll/Ist, Urlaub, Krank,
+  Gleitzeit) ab Januar nicht mehr wählbar. Jetzt erscheinen zusätzlich alle Jahre mit Stundenbuchungen.
+  Abwärtskompatibel: reine Anzeige, keine Daten- oder Schemaänderung.
+
 ---
 
 ## v3.0.44 – Wissen: Kunde/Projekt-Filter, Lexware: Gruppen an-/abwählen
