@@ -37,7 +37,7 @@
 
 ---
 
-## In Vorbereitung
+## v3.0.45 – Wissen teilen, Jahreswechsel-Auswertung, Sicherheitsupdates
 
 ### Neu
 - **Wissenssammlung – direkt teilen (📤):** Dokumente, Notizen, Grundlagen und Links ohne Umweg verschicken – Desktop,
