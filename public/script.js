@@ -2352,13 +2352,18 @@ window.addEventListener('resize', () => {
 // ============================================================
 // v2.0.1: Sidebar resizable (Drag-Handle, persist localStorage)
 // ============================================================
+// Obergrenze der Seitenleiste: 60 % der Fensterbreite, mindestens 520 px.
+function _sidebarMaxBreite(fensterBreite) {
+  return Math.max(520, Math.round((fensterBreite || 0) * 0.6));
+}
+
 function initSidebarResize() {
   const sb = document.getElementById('appSidebar');
   if (!sb || sb.querySelector('.sidebar-resize-handle')) return;
   try {
     const saved = parseInt(localStorage.getItem('bk_sidebarWidth') || '0', 10);
-    if (saved >= 220 && saved <= 520) {
-      document.documentElement.style.setProperty('--sidebar-width', saved + 'px');
+    if (saved >= 220) {
+      document.documentElement.style.setProperty('--sidebar-width', Math.min(saved, _sidebarMaxBreite(window.innerWidth)) + 'px');
     }
   } catch (e) {}
   const handle = document.createElement('div');
@@ -2367,7 +2372,7 @@ function initSidebarResize() {
   sb.appendChild(handle);
 
   let dragging = false, startX = 0, startW = 0;
-  const MIN = 220, MAX = 520;
+  const MIN = 220;
 
   handle.addEventListener('mousedown', (e) => {
     if (window.innerWidth <= 1024) return;
@@ -2382,7 +2387,8 @@ function initSidebarResize() {
     if (!dragging) return;
     let w = startW + (e.clientX - startX);
     if (w < MIN) w = MIN;
-    if (w > MAX) w = MAX;
+    const max = _sidebarMaxBreite(window.innerWidth);
+    if (w > max) w = max;
     document.documentElement.style.setProperty('--sidebar-width', w + 'px');
   });
   window.addEventListener('mouseup', () => {

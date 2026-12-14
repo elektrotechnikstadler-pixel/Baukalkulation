@@ -237,7 +237,7 @@ header h1 {
 .sidebar-resize-handle {
   position: absolute;
   top: 0;
-  right: -3px;
+  right: 0; /* innerhalb der Leiste – overflow:hidden würde sonst die Hälfte abschneiden */
   width: 6px;
   height: 100%;
   cursor: col-resize;

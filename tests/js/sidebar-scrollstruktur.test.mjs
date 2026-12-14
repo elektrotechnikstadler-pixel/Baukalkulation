@@ -70,3 +70,15 @@ test('Projektbereich behält Mindesthöhe und delegiert Scrollen an die Liste', 
     '.baustellen-list muss als eigener Scrollcontainer fungieren',
   );
 });
+test('Seitenleiste: Obergrenze wächst mit der Fensterbreite (nicht mehr fest 520 px)', async () => {
+  const vm = await import('node:vm');
+  const start = scriptJs.indexOf('function _sidebarMaxBreite(');
+  assert.ok(start >= 0, '_sidebarMaxBreite fehlt');
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(scriptJs.slice(start, scriptJs.indexOf('\n}\n', start) + 2), ctx);
+  assert.equal(ctx._sidebarMaxBreite(1920), 1152);
+  assert.equal(ctx._sidebarMaxBreite(2560), 1536);
+  assert.equal(ctx._sidebarMaxBreite(800), 520);
+  assert.doesNotMatch(scriptJs, /MAX = 520/);
+});

@@ -35,6 +35,13 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
+## In Vorbereitung
+
+### Geändert
+- **Seitenleiste breiter ziehbar:** Die Obergrenze lag fest bei 520 px, jetzt bei 60 % der Fensterbreite (mindestens
+  520 px). Der Zieh-Griff am rechten Rand ist vollständig greifbar (war zur Hälfte abgeschnitten). Abwärtskompatibel:
+  gespeicherte Breiten bleiben erhalten.
+
 ---
 
 ## v3.0.45 – Wissen teilen, Jahreswechsel-Auswertung, Sicherheitsupdates
