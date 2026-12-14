@@ -52,6 +52,11 @@
   Gleitzeit) ab Januar nicht mehr wählbar. Jetzt erscheinen zusätzlich alle Jahre mit Stundenbuchungen.
   Abwärtskompatibel: reine Anzeige, keine Daten- oder Schemaänderung.
 
+### Sicherheit
+- Abhängigkeiten mit neuen Sicherheitshinweisen aktualisiert: PHPMailer 6.12 → 7.5 (Header-/Adress-Injection, ReDoS),
+  smalot/pdfparser 2.13 → 2.15 (DoS bei präparierten PDFs), masterminds/html5 2.11 → 2.13 (über dompdf).
+  PHPMailer 7 ändert nur `setLanguage()`/`lang()` auf statisch – in der App nicht verwendet; Mailversand per Test geprüft.
+
 ---
 
 ## v3.0.44 – Wissen: Kunde/Projekt-Filter, Lexware: Gruppen an-/abwählen

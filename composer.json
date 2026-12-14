@@ -15,9 +15,9 @@
         "ext-zip": "*",
         "dompdf/dompdf": "^3.0",
         "horstoeko/zugferd": "^1.0",
-        "phpmailer/phpmailer": "^6.0",
+        "phpmailer/phpmailer": "^7.4",
         "robmorgan/phinx": "^0.16",
-        "smalot/pdfparser": "^2.0",
+        "smalot/pdfparser": "^2.15",
         "symfony/console": "^7.0"
     },
     "autoload": {
