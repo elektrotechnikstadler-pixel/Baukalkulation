@@ -1267,6 +1267,13 @@ body.is-offline header {
   flex: 0 1 var(--sidebar-menu-height, auto);
   max-height: none;
 }
+/* Projekte füllen nur den Rest (Basis 0 statt Listenhöhe) – sonst schrumpft
+   der Flex-Algorithmus das Menü mit und es bleiben nur ~3 Zeilen. */
+@media (min-width: 1025px) {
+  .sidebar-scrollable:has(> .sidebar-section-menu.has-custom-height) > .sidebar-section-projekte:not(:has(> .sidebar-collapse-body.collapsed)) {
+    flex-basis: 0;
+  }
+}
 .sidebar-section-menu:has(> .sidebar-collapse-body.collapsed) {
   flex: 0 0 auto;
 }

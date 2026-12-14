@@ -42,6 +42,11 @@
   520 px). Der Zieh-Griff am rechten Rand ist vollständig greifbar (war zur Hälfte abgeschnitten). Abwärtskompatibel:
   gespeicherte Breiten bleiben erhalten.
 
+### Behoben
+- **Seitenleiste – Menühöhe:** Das Menü ließ sich über den Trenner nur auf etwa 3 Zeilen vergrößern, weil die
+  Projektliste es zusammendrückte. Jetzt wächst es bis zur Mindesthöhe der Projektliste (bei 768 px Fensterhöhe
+  rund 11 Zeilen). Abwärtskompatibel: gespeicherte Höhen bleiben erhalten.
+
 ---
 
 ## v3.0.45 – Wissen teilen, Jahreswechsel-Auswertung, Sicherheitsupdates

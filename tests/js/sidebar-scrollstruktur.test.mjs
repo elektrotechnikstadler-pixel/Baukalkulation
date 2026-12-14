@@ -82,3 +82,10 @@ test('Seitenleiste: Obergrenze wächst mit der Fensterbreite (nicht mehr fest 52
   assert.equal(ctx._sidebarMaxBreite(800), 520);
   assert.doesNotMatch(scriptJs, /MAX = 520/);
 });
+test('Seitenleiste: gezogene Menühöhe wird nicht von der Projektliste zusammengedrückt', () => {
+  // Projekte mit flex-basis:auto (= volle Listenhöhe) ließen das Menü auf ~3 Zeilen schrumpfen.
+  assert.match(
+    styleCss,
+    /\.sidebar-section-menu\.has-custom-height\)\s*>\s*\.sidebar-section-projekte:not\(:has\(>\s*\.sidebar-collapse-body\.collapsed\)\)\s*\{[^}]*flex-basis:\s*0;/s,
+  );
+});
