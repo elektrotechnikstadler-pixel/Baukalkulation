@@ -35,7 +35,7 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## In Vorbereitung
+## v3.0.47 – Ist/Soll-Übersicht mobil, Stundenmail an Mitarbeiter, Datei teilen mobil
 
 ### Neu
 - **Mobil/Mobil-Light: Ist/Soll-Übersicht in der Stundenerfassung.** Woche und Monat (bis heute bzw. gestern) mit Ist,
