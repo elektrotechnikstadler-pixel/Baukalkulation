@@ -27,7 +27,7 @@ test('Mobil: Wissen-Button lädt das Modul und wird beim Ansichtswechsel ausgebl
   const html = await lesen('public/mobile.html');
   assert.match(html, /id="btnWissenMobile"[^>]*onclick="closeOverflowMenu\(\);showWissenMobile\(\)"/);
   assert.match(html, /s\.modul_wissen === true && \(typeof canDo !== 'function' \|\| canDo\('canReadWissen'\)\)/);
-  assert.match(html, /function showWissenMobile\(\)[\s\S]*?window\.showWissen\(\)/);
+  assert.match(html, /function showWissenMobile\((opts)?\)[\s\S]*?window\.showWissen\((opts)?\)/);
   assert.match(html, /function hideMobileModuleBar\(\)[\s\S]*?window\.hideWissen\?\.\(\)[\s\S]*?showList\(\)/);
   assert.match(html, /function showView\(id\)[\s\S]*?getElementById\('wissenView'\)\?\.classList\.add\('hidden'\)/);
   const script = await lesen('public/script.js');

@@ -3044,6 +3044,7 @@ function renderDetail() {
         <div id="baustelleFilesGrid" class="baustelle-files-grid">
           <p class="hint-text" style="padding:20px;text-align:center">Dateien werden geladen ...</p>
         </div>
+        <div id="baustelleWissenVerknuepft"></div>
       </div>
     </section>` : ''}
 
@@ -13325,7 +13326,7 @@ function applyModuleSettings() {
   const _btnWissen = document.getElementById('btnWissen');
   if (_btnWissen) _btnWissen.style.display = _showWissen ? '' : 'none';
   if (_showWissen) {
-    loadOptionalModule('modules/wissen/wissen.js?v=5', 'modules/wissen/wissen.css?v=5', '📚 Wissenssammlung', 'btnWissen', 'showWissen', 'wissenView');
+    loadOptionalModule('modules/wissen/wissen.js?v=6', 'modules/wissen/wissen.css?v=6', '📚 Wissenssammlung', 'btnWissen', 'showWissen', 'wissenView');
   }
   applyDesktopMenuOrder();
 }
@@ -15372,9 +15373,16 @@ async function loadBaustelleFiles() {
       }
     }
     grid.innerHTML = tabHtml + bodyHtml;
+    wissenVerknuepftZeigen(document.getElementById('baustelleWissenVerknuepft'), { baustelleId: b.id, kundeId: b.kundeId || null });
   } catch(e) {
     grid.innerHTML = '<p class="hint-text" style="padding:20px;text-align:center">Fehler beim Laden.</p>';
   }
+}
+
+// Mit Projekt/Kunde verknüpfte Einträge der Wissenssammlung (nur bei aktivem Modul + Leserecht)
+function wissenVerknuepftZeigen(el, ziel, opts) {
+  if (!el || !window.wissenModul || typeof window.wissenModul.verknuepfte !== 'function') return;
+  window.wissenModul.verknuepfte(el, ziel, opts);
 }
 
 function setDocCategory(baustelleId, cat) {
@@ -24151,6 +24159,7 @@ function openKundeForm(id) {
 
       // Archivierte Projekte werden asynchron nachgeladen
       bsHtml += '<div id="kundeArchivProjekte"></div>';
+      bsHtml += '<div id="kfWissen"></div>';
 
       const kundeRe = (rechnungenData||[]).filter(r => r.kundeId === kunde.id);
       const rechnungen = kundeRe.filter(r => r.typ === 'rechnung');
@@ -24185,6 +24194,9 @@ function openKundeForm(id) {
   </div>`;
   document.body.appendChild(overlay);
   if (kunde && typeof lexofficeKundeBadge === 'function') lexofficeKundeBadge(kunde.id, document.getElementById('kfLexoffice'));
+  if (kunde) wissenVerknuepftZeigen(document.getElementById('kfWissen'), { kundeId: kunde.id }, {
+    onAlle: () => { closeKundeForm(); window.showWissen({ kundeId: kunde.id }); },
+  });
   // Load archived projects for this customer
   if (kunde) {
     fetch('api.php?action=list_archive').then(r=>r.json()).then(j=>{

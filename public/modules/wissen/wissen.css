@@ -62,7 +62,7 @@
 .wi-web-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
 .wi-modal { width: 96%; max-height: 90vh; overflow-y: auto; box-sizing: border-box; padding: 20px 22px; background: var(--surface, #fff); color: var(--text, #1d1d1f); border: 1px solid var(--border, #e0e0e0); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
-.wi-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.4); }
+.wi-overlay { position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.4); }
 .wi-mehr { display: flex; flex-direction: column; gap: 10px; }
 .wi-mehr-btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 .wi-mehr-btn.active { border-color: var(--primary, #2563eb); color: var(--primary, #2563eb); }
@@ -141,3 +141,14 @@ body.dark-theme .wi-aktiv-chip button { background: rgba(255, 255, 255, .15); }
   .wi-kp { flex-basis: 100%; max-width: none; }
   .wi-extern-zeile { flex-direction: column; align-items: stretch; }
 }
+
+/* Verknüpfte Einträge im Kundenstamm / Projekt */
+.wi-vk { margin-top: 14px; border-top: 1px solid var(--border, #e0e0e0); padding-top: 12px; }
+.wi-vk-kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.wi-vk-kopf h4 { margin: 0; font-size: .85rem; color: var(--primary, var(--blue, #00B4D8)); }
+.wi-vk-kopf span { display: flex; gap: 6px; }
+.wi-vk-zeile { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border, #eee); }
+.wi-vk-titel { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 4px; border: none; background: none; color: inherit; font: inherit; font-size: .85rem; font-weight: 600; text-align: left; cursor: pointer; overflow: hidden; }
+.wi-vk-titel small { font-weight: 400; font-size: .72rem; color: var(--text-secondary, #888); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.wi-vk-titel:hover { color: var(--primary, var(--blue, #00B4D8)); }
+.wi-vk-leer { margin: 0; font-size: .82rem; color: var(--text-secondary, #888); }

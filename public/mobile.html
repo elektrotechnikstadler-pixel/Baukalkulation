@@ -1918,6 +1918,7 @@
 
 <script src="sollzeit.js?v=233"></script>
 <script src="datei-anzeige.js?v=2"></script>
+<script src="datei-teilen.js?v=1"></script>
 <script>
 // ============================================================
 // API-BASED PERSISTENCE  (Synology NAS)
@@ -2142,11 +2143,11 @@ function applyModuleSettings() {
     btnWi.style.display = wiAn ? '' : 'none';
     if (wiAn && !document.getElementById('wissenMobileAssets')) {
       const link = document.createElement('link');
-      link.rel = 'stylesheet'; link.href = 'modules/wissen/wissen.css?v=5';
+      link.rel = 'stylesheet'; link.href = 'modules/wissen/wissen.css?v=6';
       link.id = 'wissenMobileAssets';
       document.head.appendChild(link);
       const sc = document.createElement('script');
-      sc.src = 'modules/wissen/wissen.js?v=5';
+      sc.src = 'modules/wissen/wissen.js?v=6';
       document.body.appendChild(sc);
     }
     if (wiAn && !document.getElementById('wissenView')) {
@@ -2282,13 +2283,13 @@ function hideMobileModuleBar() {
 }
 
 // Wissenssammlung auf Mobile (Desktop-Modul, mobile Darstellung per CSS)
-function showWissenMobile() {
+function showWissenMobile(opts) {
   VIEWS.forEach(v => document.getElementById(v)?.classList.add('hidden'));
   const doShow = () => {
     VIEWS.forEach(v => document.getElementById(v)?.classList.add('hidden'));
     if (typeof window.showWissen !== 'function') { showToast('Wissenssammlung wird geladen …'); return; }
     showMobileModuleBar('📚 Wissen');
-    window.showWissen();
+    window.showWissen(opts);
   };
   if (typeof window.showWissen === 'function') doShow();
   else setTimeout(doShow, 400);
@@ -2885,23 +2886,9 @@ function showToast(msg) {
   setTimeout(() => el.classList.remove('show'), 2200);
 }
 
-// v2.0.1: zentraler Datei-Open (Phase E erweitert das auf Blob+Download für iOS-PWA)
-async function mobileOpenFile(url, fileName) {
-  try {
-    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
-      // PWA-Modus: Blob laden + downloaden, weil window.open in PWA blockt
-      const r = await fetch(url, { credentials: 'same-origin' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const blob = await r.blob();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = fileName || 'datei';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      return;
-    }
-  } catch (e) { /* fall through */ }
+// Zentraler Datei-Open: iOS-PWA-taugliche Logik liegt in datei-teilen.js (bkDateiOeffnen).
+function mobileOpenFile(url, fileName) {
+  if (typeof bkDateiOeffnen === 'function') return bkDateiOeffnen({ url, name: fileName });
   window.open(url, '_blank');
 }
 
@@ -6246,6 +6233,10 @@ async function loadDateienMobile() {
   const b = getBaustelle();
   if (!b) return;
   const sv = document.getElementById('dateienScrollView');
+  if (!sv.dataset.dateiKlick) {
+    sv.dataset.dateiKlick = '1';
+    sv.addEventListener('click', mDateiKlick);
+  }
   sv.innerHTML = '<div class="empty-state"><div class="icon">' + ico('hourglass','ico-2xl') + '</div><h3>Lade Dateien …</h3></div>';
   try {
     const r = await fetch('api.php?action=list_files&baustelleId=' + b.id);
@@ -6274,11 +6265,13 @@ async function loadDateienMobile() {
 
     const filtered = (active==='Alle') ? allFiles : allFiles.filter(f=>f.category===active);
     if (filtered.length === 0) {
-      sv.innerHTML = tabs + '<div class="empty-state"><div class="icon">' + ico('paperclip','ico-2xl') + '</div><h3>Keine Dateien</h3></div>';
+      sv.innerHTML = tabs + '<div class="empty-state"><div class="icon">' + ico('paperclip','ico-2xl') + '</div><h3>Keine Dateien</h3></div>' + mWissenPlatzhalter();
+      mWissenLaden(b);
       return;
     }
     let html = tabs + '<div class="section-label">Dateien</div>';
-    filtered.forEach(f => {
+    window._mDateienListe = filtered.map(f => Object.assign({}, f, { baustelleId: b.id }));
+    filtered.forEach((f, i) => {
       const sizeKb = (f.size / 1024).toFixed(0);
       const sizeStr = f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : sizeKb + ' KB';
       const shortName = bkDateiAnzeigeName(f);
@@ -6286,14 +6279,14 @@ async function loadDateienMobile() {
       const catBadge = `<span style="display:inline-block;padding:1px 6px;background:var(--grey-100,#eee);border-radius:8px;font-size:.65rem;color:#555;margin-right:4px">${esc(f.category)}</span>`;
       if (f.isImage) {
         html += `<div class="card" style="margin-bottom:8px;padding:0;overflow:hidden">
-          <img src="${url}" style="width:100%;max-height:200px;object-fit:cover;display:block" loading="lazy"
-               onclick="mobileOpenFile('${url.replace(/'/g,"\\'")}','${esc(f.name)}')">
+          <img src="${url}" style="width:100%;max-height:200px;object-fit:cover;display:block;cursor:pointer" loading="lazy"
+               data-mdatei="${i}" alt="${esc(shortName)}">
           <div style="padding:10px 14px;display:flex;align-items:center;justify-content:space-between">
             <div style="min-width:0;overflow:hidden">
-              <div style="font-weight:600;font-size:0.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(f.name)}">${catBadge}${esc(shortName)}</div>
+              <div data-mdatei="${i}" style="font-weight:600;font-size:0.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" title="${esc(f.name)}">${catBadge}${esc(shortName)}</div>
               <div style="font-size:0.72rem;color:var(--grey-400)">${sizeStr} · ${f.modified}</div>
             </div>
-            <button onclick="deleteFileMobile('${esc(f.name)}','${esc(f.category)}')" style="background:none;border:none;font-size:1.1rem;color:var(--danger);cursor:pointer">${ico('trash')}</button>
+            <button data-mdatei-del="${i}" style="background:none;border:none;font-size:1.1rem;color:var(--danger);cursor:pointer">${ico('trash')}</button>
           </div>
         </div>`;
       } else {
@@ -6302,17 +6295,46 @@ async function loadDateienMobile() {
           <div class="list-row">
             <div class="list-row-icon">${ext === 'PDF' ? ico('file','ico-lg') : ico('paperclip','ico-lg')}</div>
             <div class="list-row-body">
-              <div class="list-row-title" onclick="mobileOpenFile('${url.replace(/'/g,"\\'")}','${esc(f.name)}')" style="cursor:pointer;color:var(--blue)" title="${esc(f.name)}">${catBadge}${esc(shortName)}</div>
+              <div class="list-row-title" data-mdatei="${i}" style="cursor:pointer;color:var(--blue)" title="${esc(f.name)}">${catBadge}${esc(shortName)}</div>
               <div class="list-row-sub">${sizeStr} · ${f.modified}</div>
             </div>
-            <button onclick="deleteFileMobile('${esc(f.name)}','${esc(f.category)}')" style="background:none;border:none;font-size:1.1rem;color:var(--danger);cursor:pointer">${ico('trash')}</button>
+            <button data-mdatei-del="${i}" style="background:none;border:none;font-size:1.1rem;color:var(--danger);cursor:pointer">${ico('trash')}</button>
           </div>
         </div>`;
       }
     });
-    sv.innerHTML = html;
+    sv.innerHTML = html + mWissenPlatzhalter();
+    mWissenLaden(b);
   } catch(e) {
     sv.innerHTML = '<div class="empty-state"><h3>Fehler beim Laden.</h3></div>';
+  }
+}
+
+// Tipp auf Datei/Foto: Aktionsblatt Öffnen · Teilen (WhatsApp, Mail …) · Herunterladen · Löschen
+function mDateiKlick(ev) {
+  const del = ev.target.closest('[data-mdatei-del]');
+  const t = del || ev.target.closest('[data-mdatei]');
+  if (!t) return;
+  const f = (window._mDateienListe || [])[+(del ? del.dataset.mdateiDel : t.dataset.mdatei)];
+  if (!f) return;
+  if (del) { deleteFileMobile(f.name, f.category); return; }
+  const url = `api.php?action=download_file&baustelleId=${f.baustelleId}&category=${encodeURIComponent(f.category)}&fileName=${encodeURIComponent(f.name)}`;
+  const groesse = f.size > 1048576 ? (f.size / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.round(f.size / 1024) + ' KB';
+  const aktionen = (typeof canDo !== 'function' || canDo('canWrite' + f.category))
+    ? [{ label: '🗑 Löschen', gefahr: true, onClick: () => deleteFileMobile(f.name, f.category) }] : [];
+  bkDateiAktionen({ url, name: f.name, info: `${f.category} · ${groesse} · ${f.modified || ''}`, aktionen });
+}
+
+// Mit dem Projekt (oder dessen Kunden) verknüpfte Einträge der Wissenssammlung
+function mWissenPlatzhalter() {
+  return window.wissenModul && typeof window.wissenModul.verknuepfte === 'function' ? '<div id="mWissenVerknuepft" style="margin-top:14px"></div>' : '';
+}
+function mWissenLaden(b) {
+  const el = document.getElementById('mWissenVerknuepft');
+  if (el && window.wissenModul && typeof window.wissenModul.verknuepfte === 'function') {
+    window.wissenModul.verknuepfte(el, { baustelleId: b.id, kundeId: b.kundeId || null }, {
+      onAlle: () => { if (typeof showWissenMobile === 'function') showWissenMobile({ baustelleId: b.id }); },
+    });
   }
 }
 

@@ -1,4 +1,4 @@
-// MODULE_VERSION: 5
+// MODULE_VERSION: 6
 // ============================================================
 // Wissenssammlung – Frontend (v3.0.42)
 // ============================================================
@@ -593,7 +593,12 @@
   function oeffnen(e) {
     if (!e) return;
     if (e.typ === 'link') { window.open(e.url, '_blank', 'noopener'); return; }
-    if (e.typ === 'datei') { window.open(dateiUrl(e.id), '_blank', 'noopener'); return; }
+    if (e.typ === 'datei') {
+      // iOS-App: window.open ist dort blockiert → gemeinsamer Helfer (datei-teilen.js)
+      if (typeof window.bkDateiOeffnen === 'function') window.bkDateiOeffnen({ url: dateiUrl(e.id), download: dateiUrl(e.id, true), name: e.dateiOriginal || e.titel, mime: e.mime });
+      else window.open(dateiUrl(e.id), '_blank', 'noopener');
+      return;
+    }
     const basis = e.typ === 'basis';
     const ov = overlay(`
       <h3 style="margin-top:0">${basis ? esc(e.bereichIcon || '📘') : '📝'} ${esc(e.titel)}</h3>
@@ -758,8 +763,8 @@
     const neu = !e.id;
     const typ = e.typ;
     const t = TYP_INFO[typ];
-    const vorKunde = neu ? state.kundeId : (e.kundeId || '');
-    const vorBau = neu ? state.baustelleId : (e.baustelleId || '');
+    const vorKunde = neu ? String(e.kundeId || state.kundeId || '') : (e.kundeId || '');
+    const vorBau = neu ? String(e.baustelleId || state.baustelleId || '') : (e.baustelleId || '');
     const ov = overlay(`
       <h3 style="margin-top:0">${t.icon} ${t.label} ${neu ? 'anlegen' : 'bearbeiten'}</h3>
       <div class="wi-form">
@@ -890,7 +895,8 @@
           notify('Gespeichert.');
         }
         ov.remove();
-        laden();
+        if (document.getElementById('wiListe')) laden();
+        if (typeof e._nachher === 'function') e._nachher();
       } catch (err) {
         $('info').textContent = '';
         btn.disabled = false;
@@ -990,7 +996,59 @@
     if (view && !view.classList.contains('hidden') && view.contains(ev.target)) ev.preventDefault();
   });
 
+  // ── Verknüpfte Einträge im Kundenstamm / Projekt ────────────
+  // ziel = { kundeId } oder { baustelleId, kundeId? }. Im Projekt erscheinen die Einträge des
+  // Projekts und die allgemeinen Einträge seines Kunden (ohne die anderer Projekte).
+  function verknuepfteFiltern(eintraege, ziel) {
+    const bid = ziel.baustelleId ? String(ziel.baustelleId) : '';
+    if (!bid) return eintraege;
+    return eintraege.filter(e => String(e.baustelleId || '') === bid || (ziel.kundeId && !e.baustelleId));
+  }
+  async function verknuepfte(el, ziel, opts) {
+    if (!el || !ziel || (!ziel.kundeId && !ziel.baustelleId)) return;
+    opts = opts || {};
+    el.innerHTML = '';
+    let liste;
+    try {
+      const filter = ziel.kundeId ? { kundeId: ziel.kundeId } : { baustelleId: ziel.baustelleId };
+      const res = await api('list', filter);
+      if (typeof res.mailAktiv === 'boolean') state.mailAktiv = res.mailAktiv;
+      liste = verknuepfteFiltern(res.eintraege || [], ziel);
+    } catch (err) { return; /* ohne Leserecht/offline: Abschnitt bleibt leer */ }
+    const schreiben = darf('canWriteWissen');
+    const zeile = (e, i) => {
+      const info = [(TYP_INFO[e.typ] || TYP_INFO.notiz).label, e.kategorie,
+        !ziel.baustelleId && e.baustelleName ? '🏗 ' + e.baustelleName : '',
+        ziel.baustelleId && !e.baustelleId ? '👤 Kunde' : '', datum(e.geaendertAm || e.erstelltAm)].filter(Boolean).join(' · ');
+      return `<div class="wi-vk-zeile">
+        <button type="button" class="wi-vk-titel" data-vk="oeffnen" data-i="${i}">${(TYP_INFO[e.typ] || TYP_INFO.notiz).icon} ${esc(e.titel)}<small>${esc(info)}</small></button>
+        <button type="button" class="wi-icon-btn" data-vk="teilen" data-i="${i}" title="Teilen (WhatsApp, E-Mail …)" aria-label="Teilen">📤</button>
+      </div>`;
+    };
+    el.innerHTML = `<div class="wi-vk">
+      <div class="wi-vk-kopf"><h4>📚 Wissenssammlung (${liste.length})</h4>
+        <span>${schreiben ? '<button type="button" class="btn btn-sm" data-vk="neu">+ Dokument</button>' : ''}
+        <button type="button" class="btn btn-sm" data-vk="alle">Alle anzeigen →</button></span></div>
+      ${liste.length ? liste.slice(0, 50).map(zeile).join('') : `<p class="wi-vk-leer">Keine verknüpften Notizen, Dokumente oder Links.</p>`}
+    </div>`;
+    el.onclick = ev => {
+      const t = ev.target.closest('[data-vk]');
+      if (!t) return;
+      const e = liste[+t.dataset.i];
+      const art = t.dataset.vk;
+      if (art === 'oeffnen') oeffnen(e);
+      else if (art === 'teilen') teilen(e);
+      else if (art === 'neu') {
+        kundenSicherstellen().then(() => dialog({ typ: 'datei', kundeId: ziel.kundeId || '', baustelleId: ziel.baustelleId || '',
+          _nachher: () => verknuepfte(el, ziel, opts) }));
+      } else if (art === 'alle') {
+        if (typeof opts.onAlle === 'function') opts.onAlle();
+        else showWissen(ziel.baustelleId ? { baustelleId: ziel.baustelleId } : { kundeId: ziel.kundeId });
+      }
+    };
+  }
+
   window.showWissen = showWissen;
   window.hideWissen = hideWissen;
-  window.wissenModul = { show: showWissen, fuerProjekt: id => showWissen({ baustelleId: id }), kpTreffer, teilen, teilQuelle };
+  window.wissenModul = { show: showWissen, fuerProjekt: id => showWissen({ baustelleId: id }), kpTreffer, teilen, teilQuelle, verknuepfte, verknuepfteFiltern };
 })();

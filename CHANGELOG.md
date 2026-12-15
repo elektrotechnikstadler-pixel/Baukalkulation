@@ -37,6 +37,21 @@
 
 ## In Vorbereitung
 
+### Neu
+- **Wissenssammlung im Kundenstamm und im Projekt:** Mit einem Kunden bzw. Projekt verknüpfte Notizen, Dokumente und
+  Links erscheinen jetzt im Kundenformular (inkl. Einträge seiner Projekte) und im Projekt unter „Dateien & Fotos“
+  (Projekt-Einträge und allgemeine Einträge des Kunden) – am Desktop und mobil. Je Eintrag Öffnen und 📤 Teilen,
+  dazu „+ Dokument“ (Kunde/Projekt vorbelegt) und „Alle anzeigen →“ (Wissenssammlung gefiltert).
+- **Mobil: Dateien teilen:** Ein Tipp auf eine Projektdatei bzw. ein Foto öffnet ein Aktionsblatt mit
+  👁 Öffnen, 📤 Teilen … (WhatsApp, Mail … – als Originaldatei, wie in der Wissenssammlung), ⬇ Herunterladen und Löschen.
+
+### Behoben
+- **Mobil: hochgeladene Dateien ließen sich z. T. nicht öffnen.** In der iPhone-App (Homescreen) ist `window.open`
+  blockiert, und der bisherige Download startete erst nach dem Laden – außerhalb des Fingertipps. Bilder und PDFs
+  öffnen jetzt in einer App-eigenen Ansicht, andere Dateien als Download direkt im Fingertipp; im Browser und in der
+  Android-App weiterhin im neuen Tab. Gilt auch für Dokumente der Wissenssammlung. Zudem brach ein Apostroph im
+  Dateinamen den Aufruf (Öffnen/Löschen) – die Liste übergibt keine Dateinamen mehr in `onclick`-Texten.
+
 ### Geändert
 - **Seitenleiste breiter ziehbar:** Die Obergrenze lag fest bei 520 px, jetzt bei 60 % der Fensterbreite (mindestens
   520 px). Der Zieh-Griff am rechten Rand ist vollständig greifbar (war zur Hälfte abgeschnitten). Abwärtskompatibel:
@@ -46,6 +61,10 @@
 - **Seitenleiste – Menühöhe:** Das Menü ließ sich über den Trenner nur auf etwa 3 Zeilen vergrößern, weil die
   Projektliste es zusammendrückte. Jetzt wächst es bis zur Mindesthöhe der Projektliste (bei 768 px Fensterhöhe
   rund 11 Zeilen). Abwärtskompatibel: gespeicherte Höhen bleiben erhalten.
+
+Abwärtskompatibilität Wissen/Dateien: keine Schema- oder API-Änderung; die neuen Abschnitte nutzen den bestehenden
+Endpunkt `wissen/list` (Filter Kunde/Projekt) und erscheinen nur bei aktivem Modul und Leserecht. Die neue Datei
+`public/datei-teilen.js` wird vom Service Worker mitgecacht.
 
 ---
 
