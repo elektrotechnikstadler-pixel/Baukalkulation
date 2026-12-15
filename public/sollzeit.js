@@ -371,7 +371,117 @@
     return `${formatHours(stunden)}/Tag (${labels})`;
   }
 
+  // Ist/Soll-Prüfung über einen Zeitraum – gleiche Regeln wie App\Services\IstSollPruefung (PHP):
+  // fehlend = Soll-Tag ohne Buchung (kein Feiertag); abweichung = gebuchter Tag mit Ist ≠ Soll,
+  // außer er enthält Gleitzeit/Abwesend/Sonstiges (erklärte Differenz).
+  const ERKLAERTE_TYPEN = ['gleitzeit', 'abwesend', 'sonstig'];
+  function bkIstSollPruefung(entries, user, von, bis, options) {
+    const result = { von, bis, soll: 0, ist: 0, diff: 0, fehlend: [], abweichung: [] };
+    if (!localDateFromKey(von) || !localDateFromKey(bis) || von > bis) return result;
+    const customTypen = options && Array.isArray(options.customTypen) ? options.customTypen : [];
+    const customFeiertage = options ? options.customFeiertage : undefined;
+    const username = user && typeof user === 'object' ? user.username : null;
+    const istJeTag = new Map();
+    const erklaert = new Set();
+    (Array.isArray(entries) ? entries : []).forEach(entry => {
+      if (!entry || typeof entry !== 'object' || entry._virtual) return;
+      if (username && entry.username !== undefined && entry.username !== username) return;
+      const datum = typeof entry.datum === 'string' ? entry.datum : '';
+      if (datum < von || datum > bis) return;
+      istJeTag.set(datum, (istJeTag.get(datum) || 0) + bkIstStundenEintrag(user, entry, customTypen));
+      if (ERKLAERTE_TYPEN.includes(entry.typ)) erklaert.add(datum);
+    });
+    const feiertagCache = {};
+    let soll = 0, ist = 0;
+    for (let datum = von; datum !== null && datum <= bis; datum = addDaysKey(datum, 1)) {
+      const jahr = Number(datum.slice(0, 4));
+      if (!feiertagCache[jahr]) feiertagCache[jahr] = bkFeiertage(jahr, customFeiertage);
+      const tagesSoll = bkTagesSoll(user, datum);
+      soll += tagesSoll;
+      if (!istJeTag.has(datum)) {
+        if (tagesSoll > 0 && feiertagCache[jahr].has(datum)) ist += tagesSoll;
+        else if (tagesSoll > 0) result.fehlend.push(datum);
+        continue;
+      }
+      const tagesIst = istJeTag.get(datum);
+      ist += tagesIst;
+      const diff = roundLikePhp(tagesIst - tagesSoll);
+      if (Math.abs(diff) >= 0.01 && !erklaert.has(datum)) {
+        result.abweichung.push({ datum, soll: roundLikePhp(tagesSoll), ist: roundLikePhp(tagesIst), diff });
+      }
+    }
+    result.soll = roundLikePhp(soll);
+    result.ist = roundLikePhp(ist);
+    result.diff = roundLikePhp(ist - soll);
+    return result;
+  }
+
+  // Übersicht für die Mobile-Stundenerfassung: laufende Woche und laufender Monat jeweils bis
+  // heute – heute zählt erst mit, sobald dafür gebucht wurde (sonst bis gestern).
+  function bkIstSollUebersicht(entries, user, options) {
+    const heute = options && localDateFromKey(options.heute) ? options.heute : todayKey();
+    const username = user && typeof user === 'object' ? user.username : null;
+    const heuteGebucht = (Array.isArray(entries) ? entries : []).some(e => e && !e._virtual && e.datum === heute
+      && (!username || e.username === undefined || e.username === username));
+    const bis = heuteGebucht ? heute : addDaysKey(heute, -1);
+    const wt = isoWeekday(heute);
+    const wocheVon = addDaysKey(heute, -(wt - 1));
+    const monatVon = heute.slice(0, 8) + '01';
+    return {
+      heute,
+      bis,
+      woche: bkIstSollPruefung(entries, user, wocheVon, bis, options),
+      monat: bkIstSollPruefung(entries, user, monatVon, bis, options),
+    };
+  }
+
+  // HTML-Karte „Ist / Soll“ für mobile.html und mobile_light.html (identische Darstellung).
+  function bkIstSollKarteHtml(uebersicht) {
+    const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const h = n => (Number(n) || 0).toFixed(2).replace('.', ',') + ' h';
+    const vz = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + h(Math.abs(n));
+    const tagDe = d => ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][isoWeekday(d)] + ' ' + d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
+    const w = uebersicht.woche, m = uebersicht.monat;
+    const zeile = (label, z) => {
+      const ok = Math.abs(z.diff) < 0.01;
+      const farbe = ok ? '#28A745' : '#FF3B30';
+      return `<div class="bk-istsoll-zeile" style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(128,128,128,.18)">
+        <div style="flex:1;font-weight:600;font-size:.86rem">${esc(label)}</div>
+        <div style="font-size:.82rem;text-align:right;line-height:1.25">Ist ${h(z.ist)}<br><span style="opacity:.7">Soll ${h(z.soll)}</span></div>
+        <div style="min-width:78px;text-align:right;font-weight:700;color:${farbe}">${ok ? '✓ ' : ''}${vz(z.diff)}</div>
+      </div>`;
+    };
+    const fehlend = m.fehlend.slice();
+    w.fehlend.forEach(d => { if (!fehlend.includes(d)) fehlend.push(d); });
+    const abw = m.abweichung.slice();
+    w.abweichung.forEach(a => { if (!abw.some(x => x.datum === a.datum)) abw.push(a); });
+    fehlend.sort(); abw.sort((a, b) => a.datum.localeCompare(b.datum));
+    const befunde = fehlend.length + abw.length;
+    const ok = befunde === 0 && Math.abs(w.diff) < 0.01 && Math.abs(m.diff) < 0.01;
+    const kopf = ok
+      ? '<span style="color:#28A745">✓ Ist = Soll</span>'
+      : `<span style="color:#FF3B30">⚠ ${befunde ? befunde + ' Tag(e) prüfen' : 'Ist ≠ Soll'}</span>`;
+    let liste = '';
+    if (befunde) {
+      liste = `<details class="bk-istsoll-details" style="margin-top:6px"><summary style="cursor:pointer;font-size:.82rem;font-weight:600">Tage anzeigen</summary><ul style="margin:6px 0 0;padding-left:18px;font-size:.82rem">`
+        + fehlend.map(d => `<li>${tagDe(d)} – keine Buchung</li>`).join('')
+        + abw.map(a => `<li>${tagDe(a.datum)} – Ist ${h(a.ist)} / Soll ${h(a.soll)} (${vz(a.diff)})</li>`).join('')
+        + '</ul></details>';
+    }
+    const bisText = uebersicht.bis === uebersicht.heute ? 'bis heute' : 'bis gestern';
+    return `<div class="bk-istsoll-karte" style="border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--surface,#fff);border:1px solid rgba(128,128,128,.25)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
+        <div style="font-weight:700">Ist / Soll <span style="font-weight:400;font-size:.78rem;opacity:.7">(${bisText})</span></div>
+        <div style="font-weight:700;font-size:.88rem">${kopf}</div>
+      </div>
+      ${zeile('Woche', w)}${zeile('Monat', m)}${liste}
+    </div>`;
+  }
+
   global.bkTagesSoll = bkTagesSoll;
+  global.bkIstSollKarteHtml = bkIstSollKarteHtml;
+  global.bkIstSollPruefung = bkIstSollPruefung;
+  global.bkIstSollUebersicht = bkIstSollUebersicht;
   global.bkIstStundenEintrag = bkIstStundenEintrag;
   global.bkGespeicherteStunden = bkGespeicherteStunden;
   global.bkFeiertage = bkFeiertage;

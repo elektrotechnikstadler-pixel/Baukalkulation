@@ -12006,6 +12006,42 @@ function renderAllgemeinSettings(view, s) {
   </div>
 
   <div class="vw-karte" data-bereich="zeiterfassung" style="padding:20px;border-top:1px solid #e0e0e0">
+    <h2 style="font-size:1rem;margin-bottom:16px">👷 Stundenauswertung an Mitarbeiter per E-Mail</h2>
+    <div style="border:1px solid #e0e0e0;border-radius:8px;padding:16px;background:#fafafa">
+      <p style="font-size:.82rem;color:#555;margin-bottom:12px">Jeder Mitarbeiter erhält seine persönliche Stundenauswertung (Ist/Soll laufende Woche und laufender Monat, Stand Vortag, Tagesübersicht als PDF) an die E-Mail-Adresse aus der Benutzerverwaltung. Im Text stehen fehlende Buchungen (Soll-Tag ohne Eintrag), fehlerhafte Buchungen und Tage mit Ist ≠ Soll. Mitarbeiter ohne E-Mail werden übersprungen.</p>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:10px">
+        <input type="checkbox" id="erMaMailAktiv" onchange="saveErinnerungSettings()">
+        <span style="font-size:.9rem;font-weight:600">Mitarbeiter-Stundenmail aktivieren</span>
+      </label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:10px">
+        <div><label style="font-size:.78rem;color:#666;display:block;margin-bottom:2px">Zyklus</label>
+          <select id="erMaMailZyklus" class="form-control" style="font-size:.85rem;width:100%" onchange="maMailZyklusUi();saveErinnerungSettings()">
+            <option value="taeglich">Täglich (Mo–Fr)</option><option value="woechentlich">Wöchentlich</option><option value="monatlich">Monatlich</option>
+          </select></div>
+        <div id="erMaMailWochentagWrap"><label style="font-size:.78rem;color:#666;display:block;margin-bottom:2px">Wochentag</label>
+          <select id="erMaMailWochentag" class="form-control" style="font-size:.85rem;width:100%" onchange="saveErinnerungSettings()">
+            <option value="1">Montag</option><option value="2">Dienstag</option><option value="3">Mittwoch</option><option value="4">Donnerstag</option><option value="5">Freitag</option><option value="6">Samstag</option><option value="7">Sonntag</option>
+          </select></div>
+        <div id="erMaMailMonatstagWrap"><label style="font-size:.78rem;color:#666;display:block;margin-bottom:2px">Am Tag des Monats</label>
+          <input type="number" id="erMaMailMonatstag" class="form-control" min="1" max="28" style="font-size:.85rem;width:100%" onchange="saveErinnerungSettings()"></div>
+        <div><label style="font-size:.78rem;color:#666;display:block;margin-bottom:2px">Uhrzeit</label>
+          <input type="time" id="erMaMailUhrzeit" class="form-control" style="font-size:.85rem;width:100%" onchange="saveErinnerungSettings()"></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:12px">
+        <input type="checkbox" id="erMaMailNurFehler" onchange="saveErinnerungSettings()">
+        <span style="font-size:.85rem">Nur senden, wenn fehlende/fehlerhafte Buchungen oder Ist ≠ Soll vorliegen</span>
+      </label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="erMaMailUser" class="form-control" style="font-size:.85rem;max-width:240px"><option value="">Alle Mitarbeiter</option></select>
+        <button class="btn btn-secondary btn-sm" onclick="maMailVorschau()">👁 Vorschau</button>
+        <button class="btn btn-secondary btn-sm" onclick="maMailJetztSenden()">▶ Jetzt senden (Stand gestern)</button>
+      </div>
+      <div id="erMaMailVorschau" style="display:none;margin-top:12px;border:1px solid #ddd;border-radius:6px;background:#fff;padding:12px;max-height:420px;overflow:auto"></div>
+      <p style="font-size:.75rem;color:#888;margin-top:6px">⏱ Läuft automatisch über den Planer (jede Minute); je Mitarbeiter höchstens eine Mail pro Zyklus, verpasste Termine werden nachgeholt.</p>
+    </div>
+  </div>
+
+  <div class="vw-karte" data-bereich="zeiterfassung" style="padding:20px;border-top:1px solid #e0e0e0">
     <h2 style="font-size:1rem;margin-bottom:6px">🗓️ Jahreswechsel-Assistent</h2>
     <p style="font-size:.85rem;color:#555;margin-bottom:12px">Urlaubstage für das neue Jahr übernehmen, Gleitzeit-Überträge buchen und betriebliche Feiertage ins neue Jahr kopieren.</p>
     <button class="btn btn-secondary" onclick="openJahreswechselModal()">🗓️ Jahreswechsel-Assistent öffnen</button>
@@ -22058,6 +22094,16 @@ async function loadErinnerungSettings() {
     if (inpSa)  inpSa.value   = s.stundenauswertung_email_empfaenger || '';
     if (tagSa)  tagSa.value   = s.stundenauswertung_email_tag || 1;
     if (timeSa) timeSa.value  = s.stundenauswertung_email_uhrzeit || '07:00';
+
+    const setVal = (id, v, prop = 'value') => { const el = document.getElementById(id); if (el) el[prop] = v; };
+    setVal('erMaMailAktiv', s.ma_stundenmail_aktiv === true, 'checked');
+    setVal('erMaMailZyklus', s.ma_stundenmail_zyklus || 'woechentlich');
+    setVal('erMaMailWochentag', String(s.ma_stundenmail_wochentag || 1));
+    setVal('erMaMailMonatstag', s.ma_stundenmail_monatstag || 1);
+    setVal('erMaMailUhrzeit', s.ma_stundenmail_uhrzeit || '07:00');
+    setVal('erMaMailNurFehler', s.ma_stundenmail_nur_bei_fehlern === true, 'checked');
+    maMailZyklusUi();
+    maMailUserListeLaden();
   } catch(e) {}
 }
 
@@ -22083,7 +22129,8 @@ async function saveErinnerungSettings() {
       body: JSON.stringify({ stunden_aktiv, material_aktiv, material_uhrzeit,
         backup_email_aktiv, backup_email_empfaenger, backup_email_zyklus, backup_email_uhrzeit,
         backup_email_passwort, backup_email_max_mb,
-        stundenauswertung_email_aktiv, stundenauswertung_email_empfaenger, stundenauswertung_email_tag, stundenauswertung_email_uhrzeit })
+        stundenauswertung_email_aktiv, stundenauswertung_email_empfaenger, stundenauswertung_email_tag, stundenauswertung_email_uhrzeit,
+        ...maMailFormularWerte() })
     });
     const j = await r.json();
     if (j.error) { showNotification(j.error, 'error'); return; }
@@ -22093,6 +22140,74 @@ async function saveErinnerungSettings() {
   } catch(e) {
     showNotification('Fehler beim Speichern', 'error');
   }
+}
+
+// ── Stundenauswertung an Mitarbeiter (Verwaltung → Allgemein) ──
+// Nur Felder senden, die im DOM existieren – sonst behält der Server die bisherigen Werte.
+function maMailFormularWerte() {
+  const out = {};
+  const el = id => document.getElementById(id);
+  if (el('erMaMailAktiv')) out.ma_stundenmail_aktiv = el('erMaMailAktiv').checked;
+  if (el('erMaMailZyklus')) out.ma_stundenmail_zyklus = el('erMaMailZyklus').value;
+  if (el('erMaMailWochentag')) out.ma_stundenmail_wochentag = parseInt(el('erMaMailWochentag').value) || 1;
+  if (el('erMaMailMonatstag')) out.ma_stundenmail_monatstag = parseInt(el('erMaMailMonatstag').value) || 1;
+  if (el('erMaMailUhrzeit')) out.ma_stundenmail_uhrzeit = el('erMaMailUhrzeit').value || '07:00';
+  if (el('erMaMailNurFehler')) out.ma_stundenmail_nur_bei_fehlern = el('erMaMailNurFehler').checked;
+  return out;
+}
+
+function maMailZyklusUi() {
+  const z = document.getElementById('erMaMailZyklus')?.value || 'woechentlich';
+  const wt = document.getElementById('erMaMailWochentagWrap');
+  const mt = document.getElementById('erMaMailMonatstagWrap');
+  if (wt) wt.style.display = z === 'woechentlich' ? '' : 'none';
+  if (mt) mt.style.display = z === 'monatlich' ? '' : 'none';
+}
+
+async function maMailUserListeLaden() {
+  const sel = document.getElementById('erMaMailUser');
+  if (!sel || currentRole !== 'admin') return;
+  try {
+    const r = await fetch('api.php?action=list_users');
+    const j = await r.json();
+    const users = (j.users || []).filter(u => u.role !== 'admin' && u.showInZeitverwaltung !== false && u.showInZeitverwaltung !== 0);
+    const alt = sel.value;
+    sel.innerHTML = '<option value="">Alle Mitarbeiter</option>' + users.map(u =>
+      `<option value="${esc(u.username)}">${esc(u.username)}</option>`).join('');
+    sel.value = alt;
+  } catch (e) { /* Liste optional */ }
+}
+
+async function maMailVorschau() {
+  const box = document.getElementById('erMaMailVorschau');
+  const sel = document.getElementById('erMaMailUser');
+  const username = sel?.value || sel?.options?.[1]?.value || '';
+  if (!box) return;
+  if (!username) { showNotification('Kein Mitarbeiter vorhanden.', 'error'); return; }
+  box.style.display = '';
+  box.textContent = 'Lädt …';
+  try {
+    const r = await fetch('api.php?action=ma_stundenmail_vorschau&username=' + encodeURIComponent(username));
+    const j = await r.json();
+    if (!j.ok) { box.textContent = j.error || 'Fehler.'; return; }
+    const b = j.bericht;
+    box.innerHTML = `<div style="font-size:.78rem;color:#666;margin-bottom:8px">An: ${esc(b.email || '— keine E-Mail hinterlegt —')} · Betreff: ${esc(b.betreff)}</div>` + b.html;
+  } catch (e) { box.textContent = 'Fehler: ' + e.message; }
+}
+
+async function maMailJetztSenden() {
+  const username = document.getElementById('erMaMailUser')?.value || '';
+  if (!confirm(username ? `Stundenauswertung jetzt an ${username} senden?` : 'Stundenauswertung jetzt an alle Mitarbeiter mit E-Mail senden?')) return;
+  showNotification('Stundenauswertungen werden gesendet …', 'info');
+  try {
+    const r = await fetch('api.php?action=ma_stundenmail_senden', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) });
+    const j = await r.json();
+    if (j.error) { showNotification(j.error, 'error'); return; }
+    const teile = [`${(j.gesendet || []).length} gesendet`];
+    if ((j.uebersprungen || []).length) teile.push(`${j.uebersprungen.length} übersprungen (${j.uebersprungen.map(u => u.username + ': ' + u.grund).join('; ')})`);
+    if ((j.fehler || []).length) teile.push(`${j.fehler.length} Fehler (${j.fehler.map(u => u.username + ': ' + u.grund).join('; ')})`);
+    showNotification(teile.join(' · '), j.ok ? 'success' : 'error');
+  } catch (e) { showNotification('Fehler: ' + e.message, 'error'); }
 }
 
 async function triggerStundenErinnerung() {

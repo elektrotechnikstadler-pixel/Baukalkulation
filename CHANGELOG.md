@@ -37,6 +37,16 @@
 
 ## In Vorbereitung
 
+### Neu
+- **Mobil/Mobil-Light: Ist/Soll-Übersicht in der Stundenerfassung.** Woche und Monat (bis heute bzw. gestern) mit Ist,
+  Soll und Differenz; „✓ Ist = Soll“ oder Liste der fehlenden/abweichenden Tage.
+- **Stundenauswertung an Mitarbeiter per E-Mail** (Verwaltung → Allgemein): je Mitarbeiter an die E-Mail aus der
+  Benutzerverwaltung, Zyklus täglich/wöchentlich/monatlich, Tag und Uhrzeit einstellbar, optional nur bei Fehlern.
+  Mailtext nennt fehlende Buchungen, Abweichungen Ist ≠ Soll und fehlerhafte Buchungen; PDF im Anhang. Versand über den
+  minütlichen Planer (keine Cron-Änderung), bis zu 3 Versuche je Periode. Admin: Vorschau und „Jetzt senden“.
+- Kompatibilität: neue Einstellungen sind standardmäßig aus, keine Datenbankmigration; ältere Clients setzen die
+  neuen Werte beim Speichern nicht zurück.
+
 ### Behoben
 - **Mobil: Datei teilen blieb bei „Teilen wird vorbereitet …“ stehen.** Kam die Datei nicht vollständig an (große
   Fotos/PDFs über langsame Mobil- oder Remote-Verbindung, Proxy hält die Verbindung offen), wartete der Dialog endlos

@@ -1916,7 +1916,7 @@
 <!-- ============ Toast ============ -->
 <div class="toast" id="toast"></div>
 
-<script src="sollzeit.js?v=233"></script>
+<script src="sollzeit.js?v=234"></script>
 <script src="datei-anzeige.js?v=2"></script>
 <script src="datei-teilen.js?v=2"></script>
 <script src="pdf-umbruch.js?v=1"></script>
@@ -4905,7 +4905,9 @@ function renderStundenerfassung() {
   const urlaubJahr = bkUrlaubsanspruch({ urlaubstageProJahr: seMobileUrlaubProJahr }, year);
   const urlaubGenommen = bkUrlaubTage(zeitEntries, year);
 
-  let html = `
+  // Ist/Soll-Übersicht Woche + Monat (Mitarbeiter prüft selbst, ob Ist = Soll)
+  const istSoll = bkIstSollUebersicht(zeitEntries, seMobileUser, { customTypen: appSettings.ze_custom_typen, customFeiertage: appSettings.custom_feiertage });
+  let html = bkIstSollKarteHtml(istSoll) + `
     <div class="kpi-strip" style="margin-bottom:10px;flex-wrap:wrap;gap:6px">
       <div class="kpi-tile accent-yellow" style="flex:1;min-width:46%">
         <div class="kpi-tile-label">Ist ${getMonthName(now.getMonth())}</div>

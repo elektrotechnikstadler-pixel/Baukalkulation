@@ -380,6 +380,42 @@ class AdminActions
         jsonOut(['ok' => $code === 0, 'output' => implode("\n", $output)]);
     }
 
+    /** ma_stundenmail_senden – persönliche Stundenauswertung jetzt an alle/einen Mitarbeiter senden (Stichtag = gestern). */
+    public function maStundenmailSenden(): void
+    {
+        Auth::requireRole('admin');
+        Auth::requirePost();
+        $username = trim((string)($this->body['username'] ?? ''));
+        $liste = \App\Services\MitarbeiterStundenMail::empfaenger($this->db, $username !== '' ? $username : null);
+        if ($liste === []) {
+            jsonOut(['error' => 'Kein passender Mitarbeiter mit Zeiterfassung gefunden.'], 404);
+        }
+        $stichtag = (new \DateTimeImmutable('yesterday'))->format('Y-m-d');
+        $ergebnis = \App\Services\MitarbeiterStundenMail::versenden($this->db, $liste, $stichtag);
+        jsonOut(['ok' => $ergebnis['fehler'] === [], 'stichtag' => $stichtag] + $ergebnis);
+    }
+
+    /** ma_stundenmail_vorschau – Mailinhalt eines Mitarbeiters ohne Versand (Stichtag = gestern oder ?stichtag=). */
+    public function maStundenmailVorschau(): void
+    {
+        Auth::requireRole('admin', 'master');
+        $username = trim((string)($_GET['username'] ?? $this->body['username'] ?? ''));
+        $liste = $username !== '' ? \App\Services\MitarbeiterStundenMail::empfaenger($this->db, $username) : [];
+        if ($liste === []) {
+            jsonOut(['error' => 'Mitarbeiter nicht gefunden.'], 404);
+        }
+        $stichtag = (string)($_GET['stichtag'] ?? $this->body['stichtag'] ?? '');
+        $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $stichtag);
+        if (!$d instanceof \DateTimeImmutable || $d->format('Y-m-d') !== $stichtag) {
+            $stichtag = (new \DateTimeImmutable('yesterday'))->format('Y-m-d');
+        }
+        $row = $this->db->query('SELECT data FROM settings WHERE id = 1')->fetch();
+        $settings = $row ? (json_decode((string)$row['data'], true) ?? []) : [];
+        $bericht = \App\Services\MitarbeiterStundenMail::bericht($this->db, $settings, $liste[0], $stichtag);
+        unset($bericht['tage']);
+        jsonOut(['ok' => true, 'bericht' => $bericht]);
+    }
+
     public function loadErinnerungSettings(): void
     {
         Auth::requireRole('admin', 'master');
@@ -400,6 +436,12 @@ class AdminActions
             'stundenauswertung_email_tag'        => 1,
             'stundenauswertung_email_uhrzeit'    => '07:00',
             'backup_email_max_mb'                => 20,
+            'ma_stundenmail_aktiv'               => false,
+            'ma_stundenmail_zyklus'              => 'woechentlich',
+            'ma_stundenmail_wochentag'           => 1,
+            'ma_stundenmail_monatstag'           => 1,
+            'ma_stundenmail_uhrzeit'             => '07:00',
+            'ma_stundenmail_nur_bei_fehlern'     => false,
         ];
         $merged = array_merge($defaults, $settings);
         // Das Passwort verlässt den Server nie, nur ob eines gesetzt ist.
@@ -453,6 +495,25 @@ class AdminActions
             'stundenauswertung_email_uhrzeit'    => $this->body['stundenauswertung_email_uhrzeit'] ?? '07:00',
             'backup_email_passwort'              => $backupPw,
             'backup_email_max_mb'                => max(1, min(100, (int)($this->body['backup_email_max_mb'] ?? $old['backup_email_max_mb'] ?? 20))),
+        ];
+        // Fehlende Schlüssel behalten den bisherigen Wert (ältere Clients senden sie nicht mit).
+        $ma = [];
+        foreach (['aktiv', 'zyklus', 'wochentag', 'monatstag', 'uhrzeit', 'nur_bei_fehlern'] as $k) {
+            $key = 'ma_stundenmail_' . $k;
+            if (array_key_exists($key, $this->body)) {
+                $ma[$key] = $this->body[$key];
+            } elseif (array_key_exists($key, $old)) {
+                $ma[$key] = $old[$key];
+            }
+        }
+        $maCfg = \App\Services\MitarbeiterStundenMail::einstellungen($ma);
+        $newSettings += [
+            'ma_stundenmail_aktiv'           => $maCfg['aktiv'],
+            'ma_stundenmail_zyklus'          => $maCfg['zyklus'],
+            'ma_stundenmail_wochentag'       => $maCfg['wochentag'],
+            'ma_stundenmail_monatstag'       => $maCfg['monatstag'],
+            'ma_stundenmail_uhrzeit'         => $maCfg['uhrzeit'],
+            'ma_stundenmail_nur_bei_fehlern' => $maCfg['nurBeiFehlern'],
         ];
         $json = json_encode($newSettings, JSON_UNESCAPED_UNICODE);
         $this->db->prepare("INSERT INTO erinnerung_settings (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data")

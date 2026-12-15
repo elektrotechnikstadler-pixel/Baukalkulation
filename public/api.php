@@ -430,6 +430,8 @@ $routes = [
     'trigger_stundenauswertung_email' => ['App\\Handlers\\AdminActions',       'triggerStundenauswertungEmail'],
     'load_erinnerung_settings'     => ['App\\Handlers\\AdminActions',          'loadErinnerungSettings'],
     'save_erinnerung_settings'     => ['App\\Handlers\\AdminActions',          'saveErinnerungSettings'],
+    'ma_stundenmail_senden'        => ['App\\Handlers\\AdminActions',          'maStundenmailSenden'],
+    'ma_stundenmail_vorschau'      => ['App\\Handlers\\AdminActions',          'maStundenmailVorschau'],
 
     // Katalog / Datanorm / Metallzuschlag
     'datanorm_reindex'             => ['App\\Handlers\\CatalogActions',        'datanormReindex'],

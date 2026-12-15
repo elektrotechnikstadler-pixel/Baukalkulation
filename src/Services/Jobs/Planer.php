@@ -134,6 +134,11 @@ final class Planer
             return \App\Modules\Lexoffice\LexofficeJob::lauf($db, $jetzt);
         });
 
+        // 5c. Persönliche Stundenauswertung je Mitarbeiter per E-Mail (Zyklus/Uhrzeit aus Verwaltung → Allgemein)
+        $schritt('ma_stundenmail', function () use ($db, $jetzt) {
+            return \App\Services\MitarbeiterStundenMail::lauf($db, $jetzt);
+        });
+
         // 6. Speicherplatz (höchstens einmal je Stunde, nur bei Zustandswechsel protokolliert)
         $schritt('speicherplatz', function () use ($db, $jetzt): void {
             $this->speicherplatzPruefen($db, $jetzt);

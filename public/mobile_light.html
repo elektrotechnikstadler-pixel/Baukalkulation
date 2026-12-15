@@ -306,6 +306,7 @@
           <div class="tages-info-value" id="lightTagesSoll">– h</div>
         </div>
       </div>
+      <div id="lightIstSoll"></div>
       <button class="home-btn" onclick="showForm()">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         Stunden eintragen
@@ -402,7 +403,7 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="sollzeit.js?v=233"></script>
+<script src="sollzeit.js?v=234"></script>
 <script>
 // ── State ──────────────────────────────────────────────────
 let currentUser = '';
@@ -1208,6 +1209,12 @@ function renderLightTagesInfo() {
   sollEl.textContent = heuteSoll.toFixed(2) + ' h';
   sollEl.style.color = (heuteIst >= heuteSoll && heuteSoll > 0) ? '#28A745' : (heuteSoll === 0 ? '' : '#FF3B30');
   strip.style.display = 'flex';
+  const istSollEl = document.getElementById('lightIstSoll');
+  if (istSollEl) {
+    istSollEl.innerHTML = lightZeitLoaded
+      ? bkIstSollKarteHtml(bkIstSollUebersicht(zeitEntries, lightSollUser, { customTypen: appSettings.ze_custom_typen, customFeiertage: appSettings.custom_feiertage }))
+      : '';
+  }
 }
 
 function toast(msg, type) {

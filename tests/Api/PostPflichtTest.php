@@ -84,7 +84,7 @@ final class PostPflichtTest extends ApiTestCase
         // AdminActions
         'set_permissions', 'save_settings', 'upload_logo', 'save_storage_paths', 'update_start',
         // Erinnerungen (AdminActions)
-        'save_erinnerung_settings',
+        'save_erinnerung_settings', 'ma_stundenmail_senden',
         // CatalogActions
         'datanorm_upload', 'metallzuschlag_set', 'ai_scan_material', 'ai_list_models',
         // OciActions
@@ -124,7 +124,7 @@ final class PostPflichtTest extends ApiTestCase
         'load_gruppen', 'load_gruppen_for_user', 'export_kunde', 'list_dienstleister',
         'list_rechnungen', 'download_file', 'get_permissions', 'load_settings', 'get_logo',
         'get_storage_paths', 'browse_directory', 'download_audit_log', 'system_info',
-        'update_status', 'erinnerung_log', 'load_erinnerung_settings', 'datanorm_search',
+        'update_status', 'erinnerung_log', 'load_erinnerung_settings', 'ma_stundenmail_vorschau', 'datanorm_search',
         'metallzuschlag_get', 'hicad_list', 'material_top_used', 'export_inform_csv',
         'subunternehmer_report', 'generate_zugferd', 'render_beleg_pdf', 'oci_list_lieferanten',
         'load_kunden_namen',

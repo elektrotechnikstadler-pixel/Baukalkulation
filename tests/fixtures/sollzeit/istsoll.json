@@ -1,0 +1,64 @@
+{
+  "_hinweis": "Gemeinsame Fälle für App\\Services\\IstSollPruefung (PHP) und bkIstSollPruefung (public/sollzeit.js) – beide müssen identische Ergebnisse liefern.",
+  "faelle": [
+    {
+      "name": "Woche mit fehlendem Tag, Abweichung, erklärter Gleitzeit, Feiertag und Wochenendarbeit",
+      "mitarbeiter": { "sollstundenTag": 8, "arbeitstage": "1,2,3,4,5" },
+      "von": "2025-04-14",
+      "bis": "2025-04-20",
+      "entries": [
+        { "datum": "2025-04-14", "typ": "arbeit", "stunden": 8 },
+        { "datum": "2025-04-16", "typ": "arbeit", "stunden": 6 },
+        { "datum": "2025-04-17", "typ": "arbeit", "stunden": 4 },
+        { "datum": "2025-04-17", "typ": "gleitzeit", "stunden": 0 },
+        { "datum": "2025-04-19", "typ": "arbeit", "stunden": 3 },
+        { "datum": "2025-04-25", "typ": "arbeit", "stunden": 9 }
+      ],
+      "expected": {
+        "soll": 40, "ist": 29, "diff": -11,
+        "fehlend": ["2025-04-15"],
+        "abweichung": [
+          { "datum": "2025-04-16", "soll": 8, "ist": 6, "diff": -2 },
+          { "datum": "2025-04-19", "soll": 0, "ist": 3, "diff": 3 }
+        ]
+      }
+    },
+    {
+      "name": "Halber Urlaubstag plus 4 h Arbeit, Krank und Urlaub ergeben Ist = Soll",
+      "mitarbeiter": { "sollstundenTag": 8, "arbeitstage": "1,2,3,4,5" },
+      "von": "2025-03-03",
+      "bis": "2025-03-05",
+      "entries": [
+        { "datum": "2025-03-03", "typ": "urlaub", "stunden": 4, "tagesanteil": 0.5 },
+        { "datum": "2025-03-03", "typ": "arbeit", "stunden": 4 },
+        { "datum": "2025-03-04", "typ": "krank", "stunden": 8 },
+        { "datum": "2025-03-05", "typ": "urlaub", "stunden": 8 }
+      ],
+      "expected": { "soll": 24, "ist": 24, "diff": 0, "fehlend": [], "abweichung": [] }
+    },
+    {
+      "name": "Sollzeit je Wochentag (Fr 6 h) und Jahreswechsel mit Neujahr",
+      "mitarbeiter": { "sollzeitJeWochentag": true, "sollstundenMo": 8, "sollstundenDi": 8, "sollstundenMi": 8, "sollstundenDo": 8, "sollstundenFr": 6, "sollstundenSa": 0, "sollstundenSo": 0 },
+      "von": "2025-12-29",
+      "bis": "2026-01-02",
+      "entries": [
+        { "datum": "2025-12-29", "typ": "arbeit", "stunden": 8 },
+        { "datum": "2025-12-30", "typ": "arbeit", "stunden": 8.5 },
+        { "datum": "2026-01-02", "typ": "arbeit", "stunden": 6 }
+      ],
+      "expected": {
+        "soll": 38, "ist": 30.5, "diff": -7.5,
+        "fehlend": ["2025-12-31"],
+        "abweichung": [ { "datum": "2025-12-30", "soll": 8, "ist": 8.5, "diff": 0.5 } ]
+      }
+    },
+    {
+      "name": "Leerer Zeitraum (von nach bis)",
+      "mitarbeiter": { "sollstundenTag": 8, "arbeitstage": "1,2,3,4,5" },
+      "von": "2025-04-15",
+      "bis": "2025-04-14",
+      "entries": [ { "datum": "2025-04-14", "typ": "arbeit", "stunden": 8 } ],
+      "expected": { "soll": 0, "ist": 0, "diff": 0, "fehlend": [], "abweichung": [] }
+    }
+  ]
+}
