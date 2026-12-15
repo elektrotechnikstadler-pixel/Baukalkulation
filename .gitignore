@@ -20,3 +20,11 @@
 
 # Testläufe unter Linux erzeugen Pfade mit Backslash (tests\tmp\…)
 tests\\tmp*
+
+# Datenschutz: echte Sicherungen und Datenbanken nie committen (Test-Fixtures liegen unter tests/)
+baukalkulation_backup_*.zip
+/*.zip
+/*.sqlite
+/*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
