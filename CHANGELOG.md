@@ -35,6 +35,17 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
+## v3.0.48 – Stundenmail: Altbestand-Mitarbeiter, Vereinfachungen
+
+### Behoben
+- **Stundenmail an Mitarbeiter:** Benutzer aus älteren Datenbeständen ohne Wert bei „In Zeitverwaltung anzeigen“
+  (NULL) wurden übersprungen; sie gelten jetzt als sichtbar und erhalten die Mail.
+
+### Geändert
+- Ist/Soll-Prüfung intern vereinfacht (keine Doppelberechnung im Mailbericht, Mobile-Karte nutzt einen
+  Gesamtzeitraum). Ergebnisse unverändert.
+- Kompatibilität: keine Migration, keine Schemaänderung; Update von 3.0.46/3.0.47 ohne Datenverlust.
+
 ## v3.0.47 – Ist/Soll-Übersicht mobil, Stundenmail an Mitarbeiter, Datei teilen mobil
 
 ### Neu
