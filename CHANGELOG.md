@@ -35,6 +35,17 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
+## In Vorbereitung
+
+### Behoben
+- **Mobil: Datei teilen blieb bei „Teilen wird vorbereitet …“ stehen.** Kam die Datei nicht vollständig an (große
+  Fotos/PDFs über langsame Mobil- oder Remote-Verbindung, Proxy hält die Verbindung offen), wartete der Dialog endlos
+  und „Teilen“ blieb gesperrt. Jetzt: Fortschritt in MB, Laden endet bei erreichter Dateigröße, nach 30 s ohne Daten
+  Abbruch mit „Teilen erneut versuchen“; „Teilen“ ist sofort tippbar (nach dem Laden ein zweiter Tipp – iOS erlaubt
+  das Teilen nur direkt im Fingertipp). Gilt ebenso für die Wissenssammlung.
+
+Abwärtskompatibilität: nur Oberfläche, keine Daten-, Schema- oder API-Änderung.
+
 ## v3.0.46 – PDF-Seitenumbrüche, Dateien mobil teilen, Wissen in Kunde/Projekt
 
 ### Neu

@@ -119,6 +119,72 @@
     } catch (e) { return false; }
   }
 
+  // "1,2 von 8,4 MB" bzw. "1,2 MB" (Größe unbekannt)
+  function bkDateiFortschritt(n, gesamt) {
+    const mb = x => (x / 1048576).toFixed(1).replace('.', ',');
+    return gesamt > 0 ? `${mb(Math.min(n, gesamt))} von ${mb(gesamt)} MB` : `${mb(n)} MB`;
+  }
+
+  // Lädt eine Datei für navigator.share() vor.
+  // - bricht ab, wenn stillstandMs lang keine Daten kommen (sonst hing „wird vorbereitet“ endlos),
+  // - endet, sobald die angekündigte Content-Length erreicht ist – auch wenn ein Proxy die
+  //   Verbindung danach offen hält,
+  // - meldet den Fortschritt (große Fotos/PDFs über langsame Mobil- oder Remote-Verbindungen).
+  async function bkDateiVorladen(url, name, mime, opt) {
+    opt = opt || {};
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    let uhr = null, zeitAus = false, stopp, leserOffen = null;
+    // Zeitlimit greift auch, wenn ein Stream den Abbruch ignoriert
+    const zeitlimit = new Promise((_, nein) => { stopp = nein; });
+    zeitlimit.catch(() => {});
+    const wach = () => {
+      clearTimeout(uhr);
+      uhr = setTimeout(() => {
+        zeitAus = true;
+        if (ctrl) ctrl.abort();
+        stopp(new Error('Zeitüberschreitung'));
+      }, opt.stillstandMs || 30000);
+    };
+    const mitLimit = p => Promise.race([p, zeitlimit]);
+    wach();
+    try {
+      const r = await mitLimit(global.fetch(url, { credentials: 'same-origin', signal: ctrl ? ctrl.signal : undefined }));
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        throw new Error(j.error || ('HTTP ' + r.status));
+      }
+      const h = k => (r.headers && r.headers.get(k)) || '';
+      const gesamt = h('Content-Encoding') ? 0 : (parseInt(h('Content-Length'), 10) || 0);
+      let blob;
+      if (r.body && typeof r.body.getReader === 'function') {
+        const leser = leserOffen = r.body.getReader();
+        const teile = [];
+        let n = 0;
+        for (;;) {
+          const { done, value } = await mitLimit(leser.read());
+          if (done) break;
+          teile.push(value);
+          n += value.length;
+          wach();
+          if (opt.fortschritt) opt.fortschritt(n, gesamt);
+          if (gesamt && n >= gesamt) { leser.cancel().catch(() => {}); break; }
+        }
+        blob = new Blob(teile);
+      } else {
+        blob = await mitLimit(r.blob());
+      }
+      return new File([blob], name, { type: bkDateiMime(name, mime || h('Content-Type') || blob.type) });
+    } catch (e) {
+      if (zeitAus) {
+        if (leserOffen) leserOffen.cancel().catch(() => {});
+        throw new Error('Zeitüberschreitung beim Laden der Datei');
+      }
+      throw e;
+    } finally {
+      clearTimeout(uhr);
+    }
+  }
+
   // Aktionsblatt: Öffnen · Teilen … · Herunterladen (+ optionale Zusatzaktionen).
   // o = { url, download?, name, mime?, info?, aktionen?: [{ label, onClick, gefahr? }] }
   function bkDateiAktionen(o) {
@@ -132,7 +198,7 @@
       <h3>${esc(name)}</h3>${o.info ? `<small>${esc(o.info)}</small>` : ''}
       <div class="bk-dt-wege">
         <button type="button" class="prim" data-x="oeffnen">👁 Öffnen</button>
-        ${teilbar ? '<button type="button" data-x="teilen" disabled>📤 Teilen … <small>(WhatsApp, Mail, …)</small></button>' : ''}
+        ${teilbar ? '<button type="button" data-x="teilen">📤 Teilen … <small>(WhatsApp, Mail, …)</small></button>' : ''}
         <button type="button" data-x="laden">⬇ Herunterladen</button>
         ${(o.aktionen || []).map((a, i) => `<button type="button" data-akt="${i}"${a.gefahr ? ' class="gefahr"' : ''}>${esc(a.label)}</button>`).join('')}
       </div>
@@ -156,22 +222,37 @@
       b.onclick = () => { zu(); o.aktionen[+b.dataset.akt].onClick(); };
     });
     if (teilbar) {
-      fetch(o.url, { credentials: 'same-origin' })
-        .then(async r => {
-          if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('HTTP ' + r.status)); }
-          const blob = await r.blob();
-          datei = new File([blob], name, { type: bkDateiMime(name, o.mime || blob.type) });
-          if (!global.navigator.canShare({ files: [datei] })) throw new Error('Diese Datei kann hier nicht direkt geteilt werden.');
+      const knopf = $('teilen');
+      let laeuft = null, wartet = false;
+      const laden = () => {
+        datei = null;
+        knopf.innerHTML = '📤 Teilen … <small>(WhatsApp, Mail, …)</small>';
+        info('Teilen wird vorbereitet …');
+        laeuft = bkDateiVorladen(o.url, name, o.mime, {
+          fortschritt: (n, gesamt) => { if (ov.isConnected && !datei) info('Teilen wird vorbereitet … ' + bkDateiFortschritt(n, gesamt)); },
+        }).then(f => {
+          if (!global.navigator.canShare({ files: [f] })) throw new Error('Diese Datei kann hier nicht direkt geteilt werden.');
+          datei = f;
           if (!ov.isConnected) return;
-          $('teilen').disabled = false;
-          info('');
-        })
-        .catch(err => {
+          info(wartet ? 'Datei bereit – bitte nochmals auf „Teilen“ tippen.' : '');
+          wartet = false;
+        }).catch(err => {
           if (!ov.isConnected) return;
-          info(err.message + ' – bitte herunterladen und anhängen.');
-          $('teilen')?.remove();
+          laeuft = null;
+          info((err && err.message || 'Fehler') + ' – bitte erneut versuchen oder herunterladen.');
+          knopf.textContent = '🔄 Teilen erneut versuchen';
         });
-      $('teilen').onclick = async () => {
+      };
+      laden();
+      knopf.disabled = false;
+      knopf.onclick = async () => {
+        if (!datei) {
+          // Noch nicht geladen: weiter laden; iOS erlaubt share() danach nur mit erneutem Tipp.
+          if (!laeuft) laden();
+          wartet = true;
+          info('Datei wird noch geladen – danach erneut auf „Teilen“ tippen …');
+          return;
+        }
         try {
           await global.navigator.share({ files: [datei], title: name });
           zu();
@@ -189,4 +270,6 @@
   global.bkDateiOeffnenModus = bkDateiOeffnenModus;
   global.bkDateiOeffnen = bkDateiOeffnen;
   global.bkDateiAktionen = bkDateiAktionen;
+  global.bkDateiVorladen = bkDateiVorladen;
+  global.bkDateiFortschritt = bkDateiFortschritt;
 })(window);

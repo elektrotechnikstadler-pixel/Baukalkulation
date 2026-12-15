@@ -1918,7 +1918,7 @@
 
 <script src="sollzeit.js?v=233"></script>
 <script src="datei-anzeige.js?v=2"></script>
-<script src="datei-teilen.js?v=1"></script>
+<script src="datei-teilen.js?v=2"></script>
 <script src="pdf-umbruch.js?v=1"></script>
 <script>
 // ============================================================
@@ -2144,11 +2144,11 @@ function applyModuleSettings() {
     btnWi.style.display = wiAn ? '' : 'none';
     if (wiAn && !document.getElementById('wissenMobileAssets')) {
       const link = document.createElement('link');
-      link.rel = 'stylesheet'; link.href = 'modules/wissen/wissen.css?v=6';
+      link.rel = 'stylesheet'; link.href = 'modules/wissen/wissen.css?v=7';
       link.id = 'wissenMobileAssets';
       document.head.appendChild(link);
       const sc = document.createElement('script');
-      sc.src = 'modules/wissen/wissen.js?v=6';
+      sc.src = 'modules/wissen/wissen.js?v=7';
       document.body.appendChild(sc);
     }
     if (wiAn && !document.getElementById('wissenView')) {

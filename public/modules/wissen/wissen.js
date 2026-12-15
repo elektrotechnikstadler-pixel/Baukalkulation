@@ -686,15 +686,23 @@
     // Datei vorab laden: navigator.share() braucht eine frische Nutzeraktion (iOS) – ein
     // fetch zwischen Klick und share() würde dort scheitern.
     if (nativ && q) {
-      fetch(q.url, { credentials: 'same-origin' })
-        .then(async r => {
+      // bkDateiVorladen (datei-teilen.js): Zeitlimit + Fortschritt, sonst hing „Wird vorbereitet …“ endlos.
+      const vorladen = typeof window.bkDateiVorladen === 'function'
+        ? window.bkDateiVorladen(q.url, q.name, q.mime, {
+          fortschritt: (n, g) => { if (!datei) info('Wird vorbereitet … ' + window.bkDateiFortschritt(n, g)); },
+        })
+        : fetch(q.url, { credentials: 'same-origin' }).then(async r => {
           if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('HTTP ' + r.status)); }
-          datei = new File([await r.blob()], q.name, { type: q.mime });
-          if (!navigator.canShare({ files: [datei] })) throw new Error('Diese Datei kann hier nicht direkt geteilt werden.');
+          return new File([await r.blob()], q.name, { type: q.mime });
+        });
+      vorladen
+        .then(f => {
+          if (!navigator.canShare({ files: [f] })) throw new Error('Diese Datei kann hier nicht direkt geteilt werden.');
+          datei = f;
           $('nativ').disabled = false;
           info('');
         })
-        .catch(err => { info(err.message + ' – bitte per E-Mail senden oder herunterladen.'); $('nativ').remove(); });
+        .catch(err => { info(err.message + ' – bitte per E-Mail senden oder herunterladen.'); $('nativ')?.remove(); });
     }
     if ($('nativ')) $('nativ').onclick = async () => {
       try {

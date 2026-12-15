@@ -89,3 +89,54 @@ test('Kundenstamm und Projekt binden die verknüpften Wissens-Einträge ein', ()
   assert.match(desktop, /wissenVerknuepftZeigen\(document\.getElementById\('baustelleWissenVerknuepft'\), \{ baustelleId: b\.id/);
   assert.match(mobile, /window\.wissenModul\.verknuepfte\(el, \{ baustelleId: b\.id/);
 });
+
+// Antwort mit Stream: liefert die Teile und bleibt danach ggf. hängen (wie ein Proxy, der die Verbindung offen hält)
+function antwort(teile, { laenge, haengen = false, status = 200 } = {}) {
+  let i = 0;
+  return {
+    ok: status < 400, status,
+    headers: { get: k => (k === 'Content-Length' && laenge != null ? String(laenge) : '') },
+    json: async () => ({ error: 'Datei nicht gefunden.' }),
+    body: {
+      getReader: () => ({
+        read: () => (i < teile.length
+          ? Promise.resolve({ done: false, value: new Uint8Array(teile[i++]) })
+          : (haengen ? new Promise(() => {}) : Promise.resolve({ done: true }))),
+        cancel: async () => {},
+      }),
+    },
+  };
+}
+
+function ladeMitFetch(fetchFn) {
+  const { ctx } = lade();
+  Object.assign(ctx, { fetch: fetchFn, setTimeout, clearTimeout, AbortController, Blob, File, Uint8Array });
+  return ctx;
+}
+
+test('Vorladen: endet bei erreichter Content-Length, auch wenn die Verbindung offen bleibt', async () => {
+  const ctx = ladeMitFetch(async () => antwort([5, 5], { laenge: 10, haengen: true }));
+  const schritte = [];
+  const f = await ctx.bkDateiVorladen('x', 'Plan.pdf', null, { fortschritt: (n, g) => schritte.push([n, g]), stillstandMs: 2000 });
+  assert.equal(f.size, 10);
+  assert.equal(f.type, 'application/pdf');
+  assert.deepEqual(schritte, [[5, 10], [10, 10]]);
+});
+
+test('Vorladen: Zeitüberschreitung statt endlosem „wird vorbereitet“', async () => {
+  const ctx = ladeMitFetch(async () => antwort([3], { haengen: true }));
+  await assert.rejects(ctx.bkDateiVorladen('x', 'a.jpg', null, { stillstandMs: 50 }), /Zeitüberschreitung/);
+});
+
+test('Vorladen: Serverfehler wird gemeldet', async () => {
+  const ctx = ladeMitFetch(async () => antwort([], { status: 404 }));
+  await assert.rejects(ctx.bkDateiVorladen('x', 'a.jpg'), /Datei nicht gefunden/);
+  assert.equal(ctx.bkDateiFortschritt(1572864, 8808038), '1,5 von 8,4 MB');
+  assert.equal(ctx.bkDateiFortschritt(1572864, 0), '1,5 MB');
+});
+
+test('Teilen-Knopf ist sofort bedienbar; Wissenssammlung nutzt dasselbe Vorladen', () => {
+  assert.doesNotMatch(helfer, /data-x="teilen" disabled/);
+  assert.match(helfer, /erneut versuchen/);
+  assert.match(wissen, /window\.bkDateiVorladen\(q\.url/);
+});
