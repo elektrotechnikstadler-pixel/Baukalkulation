@@ -35,7 +35,7 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## In Vorbereitung
+## v3.0.46 – PDF-Seitenumbrüche, Dateien mobil teilen, Wissen in Kunde/Projekt
 
 ### Neu
 - **Wissenssammlung im Kundenstamm und im Projekt:** Mit einem Kunden bzw. Projekt verknüpfte Notizen, Dokumente und
