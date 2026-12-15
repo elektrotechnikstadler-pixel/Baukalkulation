@@ -222,6 +222,16 @@ final class MitarbeiterStundenMailTest extends TestCase
         self::assertSame([], $this->gesendet);
     }
 
+    public function testEmpfaengerOhneSichtbarkeitsWertGeltenAlsSichtbar(): void
+    {
+        $this->db->exec("INSERT INTO users (username, email, showInZeitverwaltung) VALUES ('altbestand', 'a@example.org', NULL)");
+
+        $namen = array_column(MitarbeiterStundenMail::empfaenger($this->db), 'username');
+
+        self::assertContains('altbestand', $namen);
+        self::assertNotContains('versteckt', $namen);
+    }
+
     public function testVersendenMeldetMitarbeiterOhneEmailAlsUebersprungen(): void
     {
         $r = MitarbeiterStundenMail::versenden($this->db, MitarbeiterStundenMail::empfaenger($this->db), '2025-04-21', false, $this->sender());

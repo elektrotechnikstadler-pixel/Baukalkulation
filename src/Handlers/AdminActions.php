@@ -409,8 +409,7 @@ class AdminActions
         if (!$d instanceof \DateTimeImmutable || $d->format('Y-m-d') !== $stichtag) {
             $stichtag = (new \DateTimeImmutable('yesterday'))->format('Y-m-d');
         }
-        $row = $this->db->query('SELECT data FROM settings WHERE id = 1')->fetch();
-        $settings = $row ? (json_decode((string)$row['data'], true) ?? []) : [];
+        $settings = \App\Services\MitarbeiterStundenMail::settings($this->db);
         $bericht = \App\Services\MitarbeiterStundenMail::bericht($this->db, $settings, $liste[0], $stichtag);
         unset($bericht['tage']);
         jsonOut(['ok' => true, 'bericht' => $bericht]);

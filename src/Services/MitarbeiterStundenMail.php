@@ -90,7 +90,7 @@ final class MitarbeiterStundenMail
         $stmt = $db->prepare(
             'SELECT username, kuerzel, email, sollstundenTag, sollTageWoche, arbeitstage, sollzeitJeWochentag,
                     sollstundenMo, sollstundenDi, sollstundenMi, sollstundenDo, sollstundenFr, sollstundenSa, sollstundenSo
-               FROM users WHERE role != ? AND showInZeitverwaltung != 0 ORDER BY LOWER(username)'
+               FROM users WHERE role != ? AND COALESCE(showInZeitverwaltung, 1) != 0 ORDER BY LOWER(username)'
         );
         $stmt->execute(['admin']);
         $liste = [];
@@ -156,7 +156,7 @@ final class MitarbeiterStundenMail
             'fehlend' => $gesamt['fehlend'],
             'abweichung' => $gesamt['abweichung'],
             'fehlerhaft' => $fehlerhaft,
-            'tage' => self::tagesliste($user, $entries, $von, $bis, $feiertage, $customTypen, $namen),
+            'tage' => self::tagesliste($user, $entries, $gesamt, $feiertage, $customTypen, $namen),
         ];
         $bericht['anzahlBefunde'] = count($bericht['fehlend']) + count($bericht['abweichung']) + count($fehlerhaft);
         $firma = (string)($settings['firma_name'] ?? 'Baukalkulation');
@@ -257,13 +257,12 @@ final class MitarbeiterStundenMail
     /** @param array<string,mixed> $bericht */
     public static function pdf(array $bericht, string $firma): string
     {
-        $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         $rows = '';
         foreach ($bericht['tage'] as $t) {
             $farbe = $t['hinweis'] === '' ? '' : ' style="background:#FDECEA"';
-            $rows .= '<tr' . $farbe . '><td>' . $h($t['wochentag'] . ' ' . self::datumDe($t['datum'])) . '</td>'
+            $rows .= '<tr' . $farbe . '><td>' . self::esc($t['wochentag'] . ' ' . self::datumDe($t['datum'])) . '</td>'
                 . '<td class="num">' . self::h2($t['soll']) . '</td><td class="num">' . self::h2($t['ist']) . '</td>'
-                . '<td class="num">' . self::vz($t['diff']) . '</td><td>' . $h($t['buchungen']) . '</td><td>' . $h($t['hinweis']) . '</td></tr>';
+                . '<td class="num">' . self::vz($t['diff']) . '</td><td>' . self::esc($t['buchungen']) . '</td><td>' . self::esc($t['hinweis']) . '</td></tr>';
         }
         $html = '<html><head><meta charset="utf-8"><style>'
             . 'body{font-family:DejaVu Sans,Arial,sans-serif;font-size:10px;color:#1a1a2e}h1{font-size:15px;margin:0 0 2px}'
@@ -271,8 +270,8 @@ final class MitarbeiterStundenMail
             . 'th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#00B4D8;color:#fff}'
             . 'td.num,th.num{text-align:right;white-space:nowrap}thead{display:table-header-group}tr{page-break-inside:avoid}'
             . '</style></head><body>'
-            . '<h1>Stundenauswertung ' . $h($bericht['username']) . '</h1>'
-            . '<h2>' . $h($firma) . ' · Stand ' . self::datumDe((string)$bericht['stichtag']) . ' · erstellt am ' . date('d.m.Y') . '</h2>'
+            . '<h1>Stundenauswertung ' . self::esc($bericht['username']) . '</h1>'
+            . '<h2>' . self::esc($firma) . ' · Stand ' . self::datumDe((string)$bericht['stichtag']) . ' · erstellt am ' . date('d.m.Y') . '</h2>'
             . self::summenTabelle($bericht)
             . '<table><thead><tr><th>Tag</th><th class="num">Soll</th><th class="num">Ist</th><th class="num">+/-</th><th>Buchungen</th><th>Hinweis</th></tr></thead>'
             . '<tbody>' . $rows . '</tbody></table>'
@@ -293,19 +292,18 @@ final class MitarbeiterStundenMail
     /** @param array<string,mixed> $bericht */
     private static function mailHtml(array $bericht, string $firma): string
     {
-        $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         $status = $bericht['anzahlBefunde'] === 0
             ? '<p style="color:#2E7D32;font-weight:700">✔ Alle Buchungen vollständig – Ist entspricht dem Soll.</p>'
             : '<p style="color:#C62828;font-weight:700">⚠ Bitte prüfen: ' . (int)$bericht['anzahlBefunde'] . ' fehlende oder fehlerhafte Buchung(en).</p>';
         return '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1a1a2e">'
-            . '<p>Hallo ' . $h($bericht['username']) . ',</p>'
+            . '<p>Hallo ' . self::esc($bericht['username']) . ',</p>'
             . '<p>hier Ihre Stundenauswertung mit Stand ' . self::datumDe((string)$bericht['stichtag']) . '.</p>'
             . $status
             . self::summenTabelle($bericht)
             . self::befundListenHtml($bericht)
             . '<p>Bitte fehlende oder fehlerhafte Buchungen in der Stundenerfassung nachtragen bzw. korrigieren. '
             . 'Die Tagesübersicht finden Sie im PDF-Anhang.</p>'
-            . '<p style="color:#888;font-size:12px">Automatische Nachricht von ' . $h($firma) . '.</p></div>';
+            . '<p style="color:#888;font-size:12px">Automatische Nachricht von ' . self::esc($firma) . '.</p></div>';
     }
 
     /** @param array<string,mixed> $bericht */
@@ -315,7 +313,7 @@ final class MitarbeiterStundenMail
         $monat = self::MONATE[(int)substr((string)$bericht['monat']['von'], 5, 2)] . ' ' . substr((string)$bericht['monat']['von'], 0, 4);
         $zeile = static function (string $label, array $z): string {
             $ok = abs((float)$z['diff']) < 0.01;
-            return '<tr><td style="padding:4px 8px;border:1px solid #ccc">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8')
+            return '<tr><td style="padding:4px 8px;border:1px solid #ccc">' . self::esc($label)
                 . '</td><td style="padding:4px 8px;border:1px solid #ccc;text-align:right">' . self::h2($z['ist'])
                 . '</td><td style="padding:4px 8px;border:1px solid #ccc;text-align:right">' . self::h2($z['soll'])
                 . '</td><td style="padding:4px 8px;border:1px solid #ccc;text-align:right;font-weight:700;color:' . ($ok ? '#2E7D32' : '#C62828') . '">'
@@ -334,7 +332,6 @@ final class MitarbeiterStundenMail
     /** @param array<string,mixed> $bericht */
     private static function befundListenHtml(array $bericht): string
     {
-        $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         $out = '';
         if ($bericht['fehlend'] !== []) {
             $out .= '<p style="margin:10px 0 4px;font-weight:700">Fehlende Buchungen (' . count($bericht['fehlend']) . '):</p><ul style="margin:0 0 8px">';
@@ -346,8 +343,8 @@ final class MitarbeiterStundenMail
         if ($bericht['fehlerhaft'] !== []) {
             $out .= '<p style="margin:10px 0 4px;font-weight:700">Fehlerhafte Buchungen (' . count($bericht['fehlerhaft']) . '):</p><ul style="margin:0 0 8px">';
             foreach ($bericht['fehlerhaft'] as $f) {
-                $out .= '<li>' . self::datumDe($f['datum']) . ($f['projekt'] !== '' ? ' · ' . $h($f['projekt']) : '') . ' · ' . self::h2($f['stunden'])
-                    . ' – ' . $h($f['meldung']) . ' (' . $h($f['code']) . ')</li>';
+                $out .= '<li>' . self::datumDe($f['datum']) . ($f['projekt'] !== '' ? ' · ' . self::esc($f['projekt']) : '') . ' · ' . self::h2($f['stunden'])
+                    . ' – ' . self::esc($f['meldung']) . ' (' . self::esc($f['code']) . ')</li>';
             }
             $out .= '</ul>';
         }
@@ -364,25 +361,22 @@ final class MitarbeiterStundenMail
 
     /**
      * @param list<array<string,mixed>> $entries
+     * @param array{von:string,bis:string,fehlend:list<string>,abweichung:list<array{datum:string,soll:float,ist:float,diff:float}>} $pruefung
      * @param array<string,string> $feiertage
      * @param array<int|string,mixed> $customTypen
      * @param array<int,array{name:string,blocked:list<string>}> $namen
      * @return list<array{datum:string,wochentag:string,soll:float,ist:float,diff:float,buchungen:string,hinweis:string}>
      */
-    private static function tagesliste(array $user, array $entries, string $von, string $bis, array $feiertage, array $customTypen, array $namen): array
+    private static function tagesliste(array $user, array $entries, array $pruefung, array $feiertage, array $customTypen, array $namen): array
     {
         $jeTag = [];
         foreach ($entries as $e) {
             $jeTag[(string)$e['datum']][] = $e;
         }
-        $pruefung = IstSollPruefung::zeitraum($user, $entries, $von, $bis, $feiertage, $customTypen);
         $fehlend = array_flip($pruefung['fehlend']);
-        $abw = [];
-        foreach ($pruefung['abweichung'] as $a) {
-            $abw[$a['datum']] = true;
-        }
+        $abw = array_flip(array_column($pruefung['abweichung'], 'datum'));
         $liste = [];
-        for ($t = new \DateTimeImmutable($von); $t->format('Y-m-d') <= $bis; $t = $t->modify('+1 day')) {
+        for ($t = new \DateTimeImmutable($pruefung['von']); $t->format('Y-m-d') <= $pruefung['bis']; $t = $t->modify('+1 day')) {
             $d = $t->format('Y-m-d');
             $soll = Sollzeit::tagesSoll($user, $d);
             $tagEntries = $jeTag[$d] ?? [];
@@ -478,20 +472,29 @@ final class MitarbeiterStundenMail
         };
     }
 
-    /** @return array<string,mixed> */
-    private static function settings(\PDO $db): array
+    /** @return array<string,mixed> settings-Zeile (Firma, Feiertage, Custom-Typen) */
+    public static function settings(\PDO $db): array
     {
-        $row = $db->query('SELECT data FROM settings WHERE id = 1')->fetch();
-        $s = $row ? json_decode((string)$row['data'], true) : [];
-        return is_array($s) ? $s : [];
+        return self::jsonZeile($db, 'settings');
     }
 
     /** @return array<string,mixed> */
     public static function erinnerungSettings(\PDO $db): array
     {
-        $row = $db->query('SELECT data FROM erinnerung_settings WHERE id = 1')->fetch();
+        return self::jsonZeile($db, 'erinnerung_settings');
+    }
+
+    /** @return array<string,mixed> */
+    private static function jsonZeile(\PDO $db, string $tabelle): array
+    {
+        $row = $db->query('SELECT data FROM ' . $tabelle . ' WHERE id = 1')->fetch();
         $s = $row ? json_decode((string)$row['data'], true) : [];
         return is_array($s) ? $s : [];
+    }
+
+    private static function esc(mixed $v): string
+    {
+        return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     }
 
     /** @return array<string,mixed> */

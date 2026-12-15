@@ -432,6 +432,8 @@
       bis,
       woche: bkIstSollPruefung(entries, user, wocheVon, bis, options),
       monat: bkIstSollPruefung(entries, user, monatVon, bis, options),
+      // Befundliste über Woche ∪ Monat (wie Prüfzeitraum der Mitarbeiter-Stundenmail)
+      gesamt: bkIstSollPruefung(entries, user, wocheVon < monatVon ? wocheVon : monatVon, bis, options),
     };
   }
 
@@ -451,11 +453,7 @@
         <div style="min-width:78px;text-align:right;font-weight:700;color:${farbe}">${ok ? '✓ ' : ''}${vz(z.diff)}</div>
       </div>`;
     };
-    const fehlend = m.fehlend.slice();
-    w.fehlend.forEach(d => { if (!fehlend.includes(d)) fehlend.push(d); });
-    const abw = m.abweichung.slice();
-    w.abweichung.forEach(a => { if (!abw.some(x => x.datum === a.datum)) abw.push(a); });
-    fehlend.sort(); abw.sort((a, b) => a.datum.localeCompare(b.datum));
+    const { fehlend, abweichung: abw } = uebersicht.gesamt;
     const befunde = fehlend.length + abw.length;
     const ok = befunde === 0 && Math.abs(w.diff) < 0.01 && Math.abs(m.diff) < 0.01;
     const kopf = ok
