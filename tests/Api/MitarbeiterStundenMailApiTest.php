@@ -92,7 +92,7 @@ final class MitarbeiterStundenMailApiTest extends ApiTestCase
         [$code, $out] = $this->server->runCli('bin/console', ['system:planer']);
 
         self::assertSame(0, $code, $out);
-        $status = json_decode((string)file_get_contents($this->server->dataPath('ma_stundenmail_status.json')), true);
+        $status = json_decode((string) file_get_contents($this->server->dataPath('ma_stundenmail_status.json')), true);
         self::assertSame('M' . date('Y-m'), $status['schluessel']);
         self::assertSame(1, $status['versuche']['monteur'], 'SMTP fehlt in Tests → Fehlversuch, Wiederholung später');
         self::assertTrue($status['erledigt']['ohnemail']);

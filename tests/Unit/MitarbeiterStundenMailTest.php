@@ -73,7 +73,7 @@ final class MitarbeiterStundenMailTest extends TestCase
     private function aprilVollstaendig(): void
     {
         for ($t = new \DateTimeImmutable('2025-04-01'); $t->format('Y-m-d') <= '2025-04-17'; $t = $t->modify('+1 day')) {
-            if ((int)$t->format('N') <= 5) {
+            if ((int) $t->format('N') <= 5) {
                 $this->buchung($t->format('Y-m-d'), 'arbeit', 8);
             }
         }
@@ -186,7 +186,7 @@ final class MitarbeiterStundenMailTest extends TestCase
         MitarbeiterStundenMail::lauf($this->db, new \DateTimeImmutable('2025-04-22 08:00'), $this->sender(), $this->statusDatei);
 
         self::assertSame([], $this->gesendet);
-        $status = json_decode((string)file_get_contents($this->statusDatei), true);
+        $status = json_decode((string) file_get_contents($this->statusDatei), true);
         self::assertTrue($status['erledigt']['monteur']);
     }
 

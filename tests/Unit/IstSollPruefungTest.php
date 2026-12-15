@@ -14,7 +14,7 @@ final class IstSollPruefungTest extends TestCase
     /** @return array<string,array{0:array<string,mixed>}> */
     public static function faelle(): array
     {
-        $json = json_decode((string)file_get_contents(__DIR__ . '/../fixtures/sollzeit/istsoll.json'), true);
+        $json = json_decode((string) file_get_contents(__DIR__ . '/../fixtures/sollzeit/istsoll.json'), true);
         $out = [];
         foreach ($json['faelle'] as $fall) {
             $out[$fall['name']] = [$fall];
@@ -26,7 +26,7 @@ final class IstSollPruefungTest extends TestCase
     #[DataProvider('faelle')]
     public function testGemeinsameFaelle(array $fall): void
     {
-        $feiertage = Feiertage::fuerJahr((int)substr($fall['von'], 0, 4)) + Feiertage::fuerJahr((int)substr($fall['bis'], 0, 4));
+        $feiertage = Feiertage::fuerJahr((int) substr($fall['von'], 0, 4)) + Feiertage::fuerJahr((int) substr($fall['bis'], 0, 4));
 
         $r = IstSollPruefung::zeitraum($fall['mitarbeiter'], $fall['entries'], $fall['von'], $fall['bis'], $feiertage);
 
