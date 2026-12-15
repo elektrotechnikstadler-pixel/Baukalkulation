@@ -41,7 +41,7 @@
             "foto_ai_available"
         ],
         "vde0100": [
-            "ping", "protokoll_delete", "protokoll_save_pruefdatum", "protokoll_pdf",
+            "ping", "protokoll_delete", "protokoll_save_pruefdatum",
             "template_list", "template_save", "template_delete", "template_insert"
         ]
     },

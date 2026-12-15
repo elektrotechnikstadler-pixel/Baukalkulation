@@ -1,7 +1,7 @@
 // ============================================================
 // Baukalkulation – Service Worker (PWA Offline Support)
 // ============================================================
-const CACHE_VERSION = 'bk-es-v294';
+const CACHE_VERSION = 'bk-es-v295';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -20,7 +20,8 @@ const PRECACHE_URLS = [
   './kalkulation-summen.js?v=2',
   './datei-anzeige.js?v=2',
   './datei-teilen.js?v=1',
-  './script.min.js?v=279',
+  './pdf-umbruch.js?v=1',
+  './script.min.js?v=280',
   './dist/core.js?v=100',
   './manifest.json',
   './icons/icon-512.png',

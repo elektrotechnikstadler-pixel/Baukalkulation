@@ -253,7 +253,7 @@ class BelegPdfService
         $betragsZeile = function (string $nr, array $p, string $zusatz, string $klasse) use ($h, $fmt, $rabNote): string {
             return '<tr' . ($klasse !== '' ? ' class="' . $klasse . '"' : '') . '>'
                 . '<td class="c-nr">' . $h($nr) . '</td>'
-                . '<td class="c-bez">' . $h($p['bezeichnung'] ?? $p['beschreibung'] ?? '') . $zusatz . $rabNote($p) . '</td>'
+                . '<td class="c-bez">' . nl2br($h($p['bezeichnung'] ?? $p['beschreibung'] ?? '')) . $zusatz . $rabNote($p) . '</td>'
                 . '<td class="c-num">' . $fmt($p['menge'] ?? $p['anzahl'] ?? 0) . '</td>'
                 . '<td class="c-ein">' . $h($p['einheit'] ?? '') . '</td>'
                 . '<td class="c-num">' . $fmt($p['einzelpreis'] ?? $p['ep'] ?? 0) . '</td>'

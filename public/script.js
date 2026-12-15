@@ -7463,14 +7463,13 @@ function _generateBaustellePDF(html, name) {
   const container = document.createElement('div');
   container.innerHTML = html;
   document.body.appendChild(container);
-  html2pdf().set({
+  html2pdf().set(bkPdfVorbereiten(container, {
     margin: [15, 10, 15, 10],
     filename: `Baustelle_${name.replace(/[^a-zA-Z0-9———————_-]/g,'_')}_${new Date().toISOString().slice(0,10)}.pdf`,
     image: { type: 'jpeg', quality: 0.95 },
     html2canvas: { scale: 2 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-  }).from(container).save().then(() => { document.body.removeChild(container); });
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  })).from(container).save().then(() => { document.body.removeChild(container); });
 }
 
 function fmtNum(v) {
@@ -7936,14 +7935,13 @@ function _generateOvPDF(html, isKunde) {
   const container = document.createElement('div');
   container.innerHTML = html;
   document.body.appendChild(container);
-  html2pdf().set({
+  html2pdf().set(bkPdfVorbereiten(container, {
     margin: [12, 10, 12, 10],
     filename: `Uebersicht_${isKunde ? 'Kunde' : 'Intern'}_${new Date().toISOString().slice(0,10)}.pdf`,
     image: { type: 'jpeg', quality: 0.95 },
     html2canvas: { scale: 2 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-  }).from(container).save().then(() => { document.body.removeChild(container); });
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+  })).from(container).save().then(() => { document.body.removeChild(container); });
 }
 
 // ============================================================
@@ -9272,6 +9270,8 @@ async function omPrintBestellschein(baustelleId) {
     .footer .sig { width: 45%; }
     .sig-line { border-top: 1pt solid #333; margin-top: 18mm; padding-top: 2mm; font-size: 8pt; color: #555; }
     .kontakt { font-size: 7.5pt; color: #888; text-align: center; margin-top: 8mm; }
+    /* Druck: Zeilen nicht teilen, Überschriften beim Inhalt halten, Tabellenkopf je Seite */
+    tr, img { break-inside: avoid; page-break-inside: avoid; } h1, h2, h3, .section-title { break-after: avoid; page-break-after: avoid; } thead { display: table-header-group; }
   </style></head><body>
   <div class="page">
     <div class="header">
@@ -10012,6 +10012,8 @@ async function exportBautagebuch() {
   tr:nth-child(even) td { background: #fafafa; }
   .footer { margin-top: 30px; font-size: 0.8rem; color: #999; border-top: 1px solid #ddd; padding-top: 10px; }
   @media print { body { margin: 20px; } }
+  /* Druck: Zeilen nicht teilen, Überschriften beim Inhalt halten, Tabellenkopf je Seite */
+  tr, img { break-inside: avoid; page-break-inside: avoid; } h1, h2, h3, .section-title { break-after: avoid; page-break-after: avoid; } thead { display: table-header-group; }
 </style></head><body>
 <h1>Bautagebuch - ${esc(b.name)}</h1>
 <h2>Kalenderwoche ${getWeekNumber()} - Exportiert am ${new Date().toLocaleDateString('de-DE')}</h2>
@@ -10063,6 +10065,8 @@ function printBautagebuchPDF() {
   tr:nth-child(even) td { background: #fafafa; }
   .footer { margin-top: 30px; font-size: 0.8rem; color: #999; border-top: 1px solid #ddd; padding-top: 10px; }
   @media print { body { margin: 20px; } }
+  /* Druck: Zeilen nicht teilen, Überschriften beim Inhalt halten, Tabellenkopf je Seite */
+  tr, img { break-inside: avoid; page-break-inside: avoid; } h1, h2, h3, .section-title { break-after: avoid; page-break-after: avoid; } thead { display: table-header-group; }
 </style></head><body>
 <h1>\uD83D\uDCD3 Bautagebuch - ${esc(b.name)}</h1>
 <h2>Kalenderwoche ${getWeekNumber()} - Exportiert am ${new Date().toLocaleDateString('de-DE')}</h2>
@@ -11437,6 +11441,7 @@ function printSubunternehmerReport() {
   w.document.write('th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;}');
   w.document.write('th{background:#F3E5F5;font-weight:600;}');
   w.document.write('td.num,.num{text-align:right;}');
+  w.document.write('tr, img { break-inside: avoid; page-break-inside: avoid; } h1, h2, h3, .section-title { break-after: avoid; page-break-after: avoid; } thead { display: table-header-group; }');
   w.document.write('</style></head><body>');
   w.document.write(html);
   w.document.write('</body></html>');
@@ -13298,7 +13303,7 @@ function applyModuleSettings() {
 
   // ── Optionale Module dynamisch laden ─────────────────────
   if (s.modul_din1090 !== false && (typeof canDo !== 'function' || canDo('canReadDin1090'))) {
-    loadOptionalModule('modules/din1090/din1090.js?v=58', 'modules/din1090/din1090.css?v=58', '🏗️ DIN EN 1090', 'btnDin1090', 'showDin1090', 'din1090View');
+    loadOptionalModule('modules/din1090/din1090.js?v=59', 'modules/din1090/din1090.css?v=59', '🏗️ DIN EN 1090', 'btnDin1090', 'showDin1090', 'din1090View');
   }
   if (s.modul_aufmass === true && (typeof canDo !== 'function' || canDo('canReadAufmass'))) {
     loadOptionalModule('modules/aufmass/aufmass.js?v=55', 'modules/aufmass/aufmass.css?v=55', '📏 Aufmaß', 'btnAufmass', 'showAufmass', 'aufmassView');
@@ -17058,6 +17063,8 @@ function exportSeDesktopPDF() {
     .section-title { font-size: 12px; font-weight: 700; margin: 14px 0 6px; color: #48484A; }
     .buchung { background: #FFF3E0; font-style: italic; }
     @media print { body { margin: 10mm; } }
+    /* Druck: Zeilen nicht teilen, Überschriften beim Inhalt halten, Tabellenkopf je Seite */
+    tr, img { break-inside: avoid; page-break-inside: avoid; } h1, h2, h3, .section-title { break-after: avoid; page-break-after: avoid; } thead { display: table-header-group; }
   </style></head><body>
   <h1>Arbeitszeiten ${esc(currentUser)} - ${year}</h1>
   <h2>Erstellt am ${new Date().toLocaleDateString('de-DE')} - Soll: ${esc(sollBeschreibung)}</h2>`;
@@ -18232,6 +18239,8 @@ function exportStundenauswertungPDF() {
     .section-title { font-size: 12px; font-weight: 700; margin: 14px 0 6px; color: #48484A; border-bottom: 1px solid #E8E8ED; padding-bottom: 4px; }
     .buchung { background: #FFF3E0; }
     @media print { body { margin: 10mm; } .pagebreak { page-break-before: always; } }
+    /* Druck: Zeilen nicht teilen, Überschriften beim Inhalt halten, Tabellenkopf je Seite */
+    tr, img { break-inside: avoid; page-break-inside: avoid; } h1, h2, h3, .section-title { break-after: avoid; page-break-after: avoid; } thead { display: table-header-group; }
   </style></head><body>
   <h1>Stundenauswertung</h1>
   <h2>Zeitraum: ${filterFrom || '01.01.'+referenceYear} - ${filterTo || new Date().toLocaleDateString('de-DE')} - Erstellt am ${new Date().toLocaleDateString('de-DE')}</h2>`;
@@ -23279,6 +23288,8 @@ function printTagesbericht() {
   printWin.document.write('th{background:#FDE8EC;font-weight:600;}');
   printWin.document.write('td.num,.num{text-align:right;}');
   printWin.document.write('tfoot td{font-weight:700;background:#FDE8EC;}');
+  // Summenzeile (tfoot) nicht auf jeder Druckseite wiederholen, Zeilen/Überschriften nicht trennen
+  printWin.document.write('tfoot{display:table-row-group;}thead{display:table-header-group;}tr,.sig-block{break-inside:avoid;}h2{break-after:avoid;}');
   printWin.document.write('.empty-hint{color:#999;font-style:italic;padding:8px 0;}');
   printWin.document.write('.meta{color:#666;font-size:13px;margin-bottom:16px;}');
   printWin.document.write('.sig-block{margin-top:32px;border-top:1px solid #999;padding-top:16px;}');
@@ -23309,6 +23320,7 @@ function getTbPrintStyles() {
     + 'th{background:#FDE8EC;font-weight:600;}'
     + 'td.num,.num{text-align:right;}'
     + 'tfoot td{font-weight:700;background:#FDE8EC;}'
+    + 'tfoot{display:table-row-group;}thead{display:table-header-group;}tr,.sig-block{break-inside:avoid;}h2{break-after:avoid;}'
     + '.empty-hint{color:#999;font-style:italic;padding:8px 0;}'
     + '.meta{color:#666;font-size:13px;margin-bottom:16px;}'
     + '.sig-block{margin-top:32px;border-top:1px solid #999;padding-top:16px;}'
@@ -23374,14 +23386,13 @@ async function exportTagesberichtPDF() {
   const title = isRange ? 'Baubericht' : 'Tagesbericht';
   const datumStr = isRange ? datumVon + '_' + datumBis : datumVon;
   try {
-    await html2pdf().set({
+    await html2pdf().set(bkPdfVorbereiten(container, {
       margin: [10, 10, 10, 10],
       filename: title + '_' + b.name.replace(/[^a-zA-Z0-9———————_\- ]/gu, '_') + '_' + datumStr + '.pdf',
       image: { type: 'jpeg', quality: 0.95 },
       html2canvas: { scale: 2, useCORS: true },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-    }).from(container).save();
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    })).from(container).save();
   } catch(e) {
     alert('PDF-Export fehlgeschlagen: ' + e.message);
   } finally {
@@ -23426,11 +23437,10 @@ async function saveTagesbericht() {
     if (logoB64) { const le = container.querySelector('.tb-logo'); if (le) le.src = logoB64; }
     await ensureHtml2Pdf();
     document.body.appendChild(container);
-    const pdfBlob = await html2pdf().set({
+    const pdfBlob = await html2pdf().set(bkPdfVorbereiten(container, {
       margin: [10, 10, 10, 10], image: { type: 'jpeg', quality: 0.95 },
-      html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-    }).from(container).outputPdf('blob');
+      html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    })).from(container).outputPdf('blob');
     container.remove();
     const reader = new FileReader();
     pdfBase64 = await new Promise(resolve => {
@@ -25655,6 +25665,7 @@ function printAuswertungKaufmaennisch() {
   td:first-child{text-align:left;font-weight:600}
   .pos{color:#198754} .neg{color:#dc3545}
   @media print{body{margin:10mm}}
+  tr,.kpi-row{break-inside:avoid;page-break-inside:avoid} thead{display:table-header-group}
 </style></head><body>
 <h1>Kaufmännische Auswertung</h1><div class="sub">Stand: ${now} - ${projekte.length} Projekte</div>
 <div class="kpi-row">
@@ -25710,6 +25721,7 @@ function printAuswertungMitarbeiter() {
   td:first-child{text-align:left;font-weight:600}
   .pos{color:#198754} .neg{color:#dc3545}
   @media print{body{margin:10mm}}
+  tr,.kpi-row{break-inside:avoid;page-break-inside:avoid} thead{display:table-header-group}
 </style></head><body>
 <h1>Mitarbeiter-Auswertung ${year}${bisHeuteLabel}</h1><div class="sub">Stand: ${now} - ${users.length} Mitarbeiter</div>
 <table><thead><tr><th style="text-align:left">Mitarbeiter</th><th>Soll (h)${bisHeuteLabel}</th><th>Ist (h)${bisHeuteLabel}</th><th>+/- (h)${bisHeuteLabel}</th><th>Urlaub</th><th>Urlaub Rest</th><th>Krank</th><th>Gleitzeitkonto</th></tr></thead><tbody>

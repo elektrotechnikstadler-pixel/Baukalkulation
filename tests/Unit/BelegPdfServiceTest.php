@@ -84,6 +84,15 @@ final class BelegPdfServiceTest extends TestCase
         $this->assertMatchesRegularExpression('/\.page-footer\s*\{[^}]*bottom:\s*-\d+mm/', $html);
     }
 
+    public function testZeilenumbruecheInBezeichnungWerdenUebernommen(): void
+    {
+        $pos = [['id' => 'a', 'posTyp' => 'normal', 'bezeichnung' => "Kabel NYM\nverlegt <im> Rohr", 'menge' => 1, 'einheit' => 'm', 'einzelpreis' => 1]];
+        $html = (new BelegPdfService())->buildHtml(['nummer' => 'R-1'], $pos, null, self::SETTINGS, 'rechnung');
+
+        $this->assertStringContainsString('Kabel NYM<br />', $html);
+        $this->assertStringContainsString('verlegt &lt;im&gt; Rohr', $html);
+    }
+
     public function testZugferdXmlStimmtMitSichtbarerSummeUeberein(): void
     {
         $pdf = (new ZugferdService())->generate(

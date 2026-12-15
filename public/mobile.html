@@ -1919,6 +1919,7 @@
 <script src="sollzeit.js?v=233"></script>
 <script src="datei-anzeige.js?v=2"></script>
 <script src="datei-teilen.js?v=1"></script>
+<script src="pdf-umbruch.js?v=1"></script>
 <script>
 // ============================================================
 // API-BASED PERSISTENCE  (Synology NAS)
@@ -2215,11 +2216,11 @@ function applyModuleSettings() {
       btnDin.style.display = '';
       if (!document.getElementById('din1090MobileAssets')) {
         const link = document.createElement('link');
-        link.rel = 'stylesheet'; link.href = 'modules/din1090/din1090.css?v=58';
+        link.rel = 'stylesheet'; link.href = 'modules/din1090/din1090.css?v=59';
         link.id = 'din1090MobileAssets';
         document.head.appendChild(link);
         const sc = document.createElement('script');
-        sc.src = 'modules/din1090/din1090.js?v=58';
+        sc.src = 'modules/din1090/din1090.js?v=59';
         document.body.appendChild(sc);
       }
       if (!document.getElementById('din1090View')) {
@@ -2911,19 +2912,22 @@ async function mobilePrintHtml(html, fileName) {
         document.head.appendChild(s);
       });
     }
+    // Unsichtbarer Träger: html2pdf klont den Container samt Inline-Stil – Positionierung daher nur außen
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-99999px;top:0;';
     const container = document.createElement('div');
     container.innerHTML = html;
-    container.style.cssText = 'position:fixed;left:-99999px;top:0;background:#fff;width:800px;';
-    document.body.appendChild(container);
-    const blob = await html2pdf().set({
+    container.style.background = '#fff';
+    host.appendChild(container);
+    document.body.appendChild(host);
+    const blob = await html2pdf().set(bkPdfVorbereiten(container, {
       margin: [10,10,10,10],
       filename: (fileName || 'export') + '.pdf',
       image: { type:'jpeg', quality: 0.92 },
       html2canvas: { scale: 2, useCORS: true },
-      jsPDF: { unit:'mm', format:'a4', orientation:'portrait' },
-      pagebreak: { mode:['avoid-all','css','legacy'] }
-    }).from(container).outputPdf('blob');
-    container.remove();
+      jsPDF: { unit:'mm', format:'a4', orientation:'portrait' }
+    })).from(container).outputPdf('blob');
+    host.remove();
     const pdfName = (fileName || 'export') + '.pdf';
     // Web Share API (iOS/Android native Share-Sheet)
     if (navigator.canShare && navigator.canShare({ files: [new File([blob], pdfName, { type: 'application/pdf' })] })) {
@@ -5549,6 +5553,8 @@ function exportSeMobilePDF() {
     .section-title { font-size: 12px; font-weight: 700; margin: 14px 0 6px; color: #48484A; }
     .buchung { background: #FFF3E0; font-style: italic; }
     @media print { body { margin: 10mm; } }
+    /* Druck: Zeilen nicht teilen, Überschriften beim Inhalt halten, Tabellenkopf je Seite */
+    tr, img { break-inside: avoid; page-break-inside: avoid; } h1, h2, h3, .section-title { break-after: avoid; page-break-after: avoid; } thead { display: table-header-group; }
   </style></head><body>
   <h1>Arbeitszeiten ${esc(currentUser)} – ${year}</h1>
   <h2>Erstellt am ${new Date().toLocaleDateString('de-DE')} · Soll: ${esc(sollBeschreibung)}</h2>`;
@@ -7216,6 +7222,8 @@ function exportSaAuswertungPDFMobile() {
     .section-title { font-size: 13px; font-weight: 700; margin: 16px 0 8px; color: #48484A; page-break-before: auto; }
     .buchung { background: #FFF3E0; font-style: italic; }
     @media print { body { margin: 10mm; } .page-break { page-break-before: always; } }
+    /* Druck: Zeilen nicht teilen, Überschriften beim Inhalt halten, Tabellenkopf je Seite */
+    tr, img { break-inside: avoid; page-break-inside: avoid; } h1, h2, h3, .section-title { break-after: avoid; page-break-after: avoid; } thead { display: table-header-group; }
   </style></head><body>
   <h1>Stundenauswertung ${year}</h1>
   <h2>Erstellt am ${new Date().toLocaleDateString('de-DE')} · Baukalkulation</h2>`;
@@ -8309,14 +8317,13 @@ async function exportTagesberichtMobilePDF() {
   const title = isRange ? 'Baubericht' : 'Tagesbericht';
   const datumStr = isRange ? datumVon + '_' + datumBis : datumVon;
   try {
-    await html2pdf().set({
+    await html2pdf().set(bkPdfVorbereiten(container, {
       margin: [10, 10, 10, 10],
       filename: title + '_' + b.name.replace(/[^a-zA-Z0-9äöüÄÖÜß_\- ]/gu, '_') + '_' + datumStr + '.pdf',
       image: { type: 'jpeg', quality: 0.95 },
       html2canvas: { scale: 2, useCORS: true },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-    }).from(container).save();
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    })).from(container).save();
     showToast('✓ PDF erstellt');
   } catch(e) {
     showToast('PDF-Export fehlgeschlagen');
@@ -8379,11 +8386,10 @@ async function saveTagesberichtMobile() {
       });
     }
     document.body.appendChild(container);
-    const pdfBlob = await html2pdf().set({
+    const pdfBlob = await html2pdf().set(bkPdfVorbereiten(container, {
       margin: [10, 10, 10, 10], image: { type: 'jpeg', quality: 0.95 },
-      html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-    }).from(container).outputPdf('blob');
+      html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    })).from(container).outputPdf('blob');
     container.remove();
     const reader = new FileReader();
     pdfBase64 = await new Promise(resolve => {

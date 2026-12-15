@@ -1453,7 +1453,7 @@
   // ═════════════════════════════════════════════════════════════
   //  PROTOKOLL PDF EXPORT
   // ═════════════════════════════════════════════════════════════
-  window.din1090ExportPDF = async function () {
+  window.din1090ExportPDF = async function (opts = {}) {
     if (!din1090CurrentProject) return;
     const pid = din1090CurrentProject.id;
     din1090Notify('Protokoll wird erstellt…');
@@ -1573,31 +1573,33 @@
       </div>
     </div>`;
 
-    // PDF erzeugen via html2pdf
-    function doPDF() {
-      const container = document.createElement('div');
-      container.innerHTML = html;
-      document.body.appendChild(container);
-      html2pdf().set({
+    // PDF erzeugen via html2pdf (lokale Bibliothek – CDN ist per CSP gesperrt)
+    if (typeof html2pdf === 'undefined') {
+      await new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = 'lib/html2pdf.bundle.min.js';
+        sc.onload = resolve;
+        sc.onerror = () => reject(new Error('html2pdf konnte nicht geladen werden.'));
+        document.head.appendChild(sc);
+      });
+    }
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.appendChild(container);
+    try {
+      const worker = html2pdf().set(bkPdfVorbereiten(container, {
         margin: [12, 10, 12, 10],
         filename: 'DIN_EN_1090_' + p.bezeichnung.replace(/[^a-zA-Z0-9äöüÄÖÜß_-]/g, '_') + '_' + new Date().toISOString().slice(0, 10) + '.pdf',
         image: { type: 'jpeg', quality: 0.95 },
         html2canvas: { scale: 2 },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-      }).from(container).save().then(() => {
-        document.body.removeChild(container);
-        din1090Notify('Protokoll PDF erstellt.', 'success');
-      });
-    }
-
-    if (typeof html2pdf === 'undefined') {
-      const s = document.createElement('script');
-      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
-      s.onload = doPDF;
-      document.head.appendChild(s);
-    } else {
-      doPDF();
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+      })).from(container);
+      // E-Mail: dasselbe Protokoll als Base64 (früher leeres PDF aus unsichtbarem Container)
+      if (opts.alsBase64) return (await worker.outputPdf('datauristring')).split(',')[1];
+      await worker.save();
+      din1090Notify('Protokoll PDF erstellt.', 'success');
+    } finally {
+      container.remove();
     }
   };
 
@@ -1618,31 +1620,10 @@
     if (typeof openEmailDialog !== 'function') { din1090Notify('E-Mail-Funktion nicht verfügbar.'); return; }
 
     openEmailDialog(defaultTo, subject, async (to, subj) => {
-      // PDF als base64 über html2pdf erzeugen
-      async function buildBase64() {
-        const p = r.project;
-        const esc = din1090Esc;
-        // Minimal-HTML für die E-Mail-PDF (gleiche Inhalte wie ExportPDF, aber kompakt)
-        const container = document.createElement('div');
-        container.style.display = 'none';
-        container.innerHTML = document.querySelector('#din1090View')?.innerHTML || `<p>${p.bezeichnung}</p>`;
-        document.body.appendChild(container);
-        return new Promise((resolve, reject) => {
-          html2pdf().set({
-            margin: [12, 10, 12, 10],
-            image: { type: 'jpeg', quality: 0.9 },
-            html2canvas: { scale: 1.5 },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-          }).from(container).outputPdf('datauristring').then(uri => {
-            document.body.removeChild(container);
-            resolve(uri.split(',')[1]);  // base64-Teil
-          }).catch(reject);
-        });
-      }
-
       async function doSend() {
-        const b64 = await buildBase64();
         try {
+          const b64 = await window.din1090ExportPDF({ alsBase64: true });
+          if (!b64) throw new Error('PDF konnte nicht erzeugt werden.');
           const resp = await fetch('api.php?action=send_din1090', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ pdf_base64: b64, to, subject: subj }),
@@ -1650,17 +1631,10 @@
           const j = await resp.json();
           if (j.ok) din1090Notify('E-Mail gesendet.', 'success');
           else din1090Notify('Fehler: ' + (j.error || 'Unbekannter Fehler'), 'error');
-        } catch (e) { din1090Notify('Netzwerkfehler: ' + e.message, 'error'); }
+        } catch (e) { din1090Notify('Fehler: ' + e.message, 'error'); }
       }
 
-      if (typeof html2pdf === 'undefined') {
-        const s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
-        s.onload = doSend;
-        document.head.appendChild(s);
-      } else {
-        await doSend();
-      }
+      await doSend();
     });
   };
 

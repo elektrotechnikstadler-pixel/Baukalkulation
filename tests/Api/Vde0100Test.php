@@ -284,4 +284,40 @@ final class Vde0100Test extends ApiTestCase
         $this->assertEquals(25, $v['rcd'][0]['messung_rcd_id']);
         $this->assertSame(0.55, $v['sicherungenDirekt'][0]['messung_zs']);
     }
+
+    public function testPdfZeigtAlleStromkreiseOhneLeereSeiten(): void
+    {
+        $a = $this->anlage();
+        $namen = ['Küche', 'Herd'];
+        foreach ([1, 2] as $f) {
+            $rcd = (int) $this->assertOk($this->api->module('vde0100', 'rcd_save', ['verteilerId' => $a['v'], 'bezeichnung' => "FI-Gruppe$f", 'nennfehlerstrom' => 30]))['id'];
+            for ($i = 1; $i <= 24; $i++) {
+                $namen[] = $n = sprintf('Kreis%d-%02d', $f, $i);
+                $this->assertOk($this->api->module('vde0100', 'sicherung_save', ['rcdId' => $rcd, 'bezeichnung' => $n, 'nennstrom' => 16]));
+            }
+        }
+        for ($i = 1; $i <= 12; $i++) {
+            $namen[] = $n = sprintf('Direkt-%02d', $i);
+            $this->assertOk($this->api->module('vde0100', 'sicherung_save', ['rcdId' => null, 'verteilerId' => $a['v'], 'bezeichnung' => $n]));
+        }
+
+        $pdf = $this->api->module('vde0100', 'protokoll_pdf', ['id' => $a['p']]);
+        $this->assertStringStartsWith('%PDF', $pdf->body, $pdf->describe());
+        $doc = (new \Smalot\PdfParser\Parser())->parseContent($pdf->body);
+        $text = $doc->getText();
+        // Vor dem Fix lagen Zeilen auf Folgeseiten unter dem fixierten Kopf bzw. fehlten ganz,
+        // und ganze Verteilerblöcke mit page-break-inside:avoid erzeugten leere Seiten.
+        foreach ($namen as $n) {
+            $this->assertStringContainsString($n, $text, "Stromkreis $n fehlt im PDF");
+        }
+        foreach ($doc->getPages() as $nr => $seite) {
+            $this->assertGreaterThan(200, strlen(trim($seite->getText())), 'Seite ' . ($nr + 1) . ' ist (fast) leer');
+            // A4 = 842 pt hoch; der Kopf belegt die oberen 35 mm (≈ 99 pt) → Zeilen müssen darunter liegen.
+            foreach ($seite->getDataTm() as [$tm, $txt]) {
+                if (preg_match('/^(Kreis|Direkt-)/', trim($txt))) {
+                    $this->assertLessThan(743, (float) $tm[5], "„{$txt}“ liegt auf Seite " . ($nr + 1) . ' unter dem Kopf');
+                }
+            }
+        }
+    }
 }

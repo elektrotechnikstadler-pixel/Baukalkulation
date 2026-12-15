@@ -2079,15 +2079,23 @@ class Module extends AbstractModule
 
         // ── Messtabellen ──────────────────────────────────────
         $tabellen = '';
+        $vorspann = '<div class="sec-head">Messergebnisse</div>';
         foreach ($gebRows as $g) {
+            // Überschriften (Gebäude, Verteiler) werden mit der ersten Abgangsgruppe in einen
+            // umbruchgeschützten Block gelegt – so bleiben sie nie allein am Seitenende stehen.
+            // Ganze Verteiler NICHT schützen: länger als eine Seite → Dompdf schiebt sie samt Leerraum weiter.
             $tabellen .= '<div class="geb-block">';
-            $tabellen .= '<div class="geb-title">' . $h($g['bezeichnung']) . '</div>';
+            $vorspann .= '<div class="geb-title">' . $h($g['bezeichnung']) . '</div>';
+            if (empty($g['verteiler'])) {
+                $tabellen .= $vorspann;
+                $vorspann = '';
+            }
             foreach ($g['verteiler'] as $v) {
                 $vNenn = $v['nennstrom'] ? ' &nbsp;<span style="font-size:7pt;color:#555;">In = ' . $v['nennstrom'] . ' A</span>' : '';
-                $tabellen .= '<div class="vtl-block" style="page-break-inside:avoid;">';
-                $tabellen .= '<div class="vtl-title">' . $h($v['bezeichnung']) . $vNenn . '</div>';
+                $tabellen .= '<div class="vtl-block">';
+                $vorspann .= '<div class="vtl-title">' . $h($v['bezeichnung']) . $vNenn . '</div>';
                 if ($v['bemerkung']) {
-                    $tabellen .= '<p style="font-size:7.5pt;color:#666;padding:2px 6px 4px;">&#8618; ' . $h($v['bemerkung']) . '</p>';
+                    $vorspann .= '<p style="font-size:7.5pt;color:#666;padding:2px 6px 4px;">&#8618; ' . $h($v['bemerkung']) . '</p>';
                 }
                 $gruppen = $v['rcd'] ?? [];
                 if (!empty($v['sicherungenDirekt'])) {
@@ -2097,7 +2105,8 @@ class Module extends AbstractModule
                     ];
                 }
                 if (empty($gruppen)) {
-                    $tabellen .= '<p style="font-size:7.5pt;color:#aaa;padding:4px 6px;">– Keine Abg&auml;nge –</p>';
+                    $tabellen .= '<div class="grp-block">' . $vorspann . '<p style="font-size:7.5pt;color:#aaa;padding:4px 6px;">– Keine Abg&auml;nge –</p></div>';
+                    $vorspann = '';
                 } else {
                     foreach ($gruppen as $r) {
                         $rcdInfo = '';
@@ -2119,6 +2128,9 @@ class Module extends AbstractModule
                         if ($rcdMessParts) {
                             $rcdMessLine = ' &nbsp;<span style="font-size:6pt;color:#5c6bc0;">' . implode(' &nbsp;|&nbsp; ', $rcdMessParts) . '</span>';
                         }
+                        // Sehr lange Gruppen (> ~1 Seite) nicht schützen, sonst bliebe davor eine halbe Seite leer.
+                        $tabellen .= '<div class="' . (count($r['sicherungen'] ?? []) <= 30 ? 'grp-block' : 'grp-lang') . '">' . $vorspann;
+                        $vorspann = '';
                         $tabellen .= '<div style="margin:4px 0 2px 0;padding:3px 8px;background:#e8eaf6;border-left:4px solid #3949ab;font-size:7.5pt;font-weight:bold;color:#1a237e;">'
                             . '&#9697; ' . $rcdSub . $rcdMessLine . '</div>';
                         if (empty($r['sicherungen'])) {
@@ -2167,6 +2179,7 @@ class Module extends AbstractModule
                             }
                             $tabellen .= '</tbody></table>';
                         }
+                        $tabellen .= '</div>'; // grp-block
                     }
                 }
                 $tabellen .= '</div>'; // vtl-block
@@ -2174,7 +2187,7 @@ class Module extends AbstractModule
             $tabellen .= '</div>'; // geb-block
         }
         if (!$tabellen) {
-            $tabellen = '<p style="font-size:8pt;color:#aaa;padding:8px;">Noch keine Messdaten erfasst.</p>';
+            $tabellen = $vorspann . '<p style="font-size:8pt;color:#aaa;padding:8px;">Noch keine Messdaten erfasst.</p>';
         }
 
         // ── Signatur-Zeile ────────────────────────────────────
@@ -2191,8 +2204,10 @@ class Module extends AbstractModule
 <head>
 <meta charset="UTF-8">
 <style>
-  @page { margin: 35mm 12mm 16mm 12mm; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* Dompdf wendet „*“ auch auf die Seite an → Reset nur innerhalb von body, sonst wären die @page-Ränder 0
+     und Inhalt auf Folgeseiten liefe unter Kopf-/Fußzeile (verdeckte Zeilen). */
+  @page { margin: 35mm 12mm 18mm 12mm; }
+  body, body * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9pt; color: #1a1a1a; background: #fff; color-scheme: light; }
 
   /* ── Sektions-Überschrift ────────────────────── */
@@ -2212,6 +2227,7 @@ class Module extends AbstractModule
   .geb-title { font-size: 9.5pt; font-weight: bold; background: #dce8ff;
                padding: 4px 9px; border-left: 4px solid #1565c0; margin-bottom: 3px; }
   .vtl-block { margin-bottom: 6px; padding-left: 6px; }
+  .grp-block { page-break-inside: avoid; }
   .vtl-title { font-size: 8.5pt; font-weight: bold; padding: 3px 7px;
                background: #f5f7ff; border-bottom: 1px solid #c5cae9; margin-bottom: 3px; }
 
@@ -2222,8 +2238,9 @@ class Module extends AbstractModule
   .mess-tab td { padding: 2px 3px; border: 1px solid #dde; }
 
   /* ── Kopf- und Fußzeile ──────────────────────── */
-  .pdf-header-fixed { position: fixed; top: 0; left: 0; right: 0; height: 33mm; background: #fff; }
-  .pdf-footer-fixed { position: fixed; bottom: 0; left: 0; right: 0; height: 14mm;
+  /* Fixed-Positionen beziehen sich auf den Inhaltsbereich → negativ in den Seitenrand legen. */
+  .pdf-header-fixed { position: fixed; top: -35mm; left: -12mm; right: -12mm; height: 33mm; background: #fff; }
+  .pdf-footer-fixed { position: fixed; bottom: -18mm; left: -12mm; right: -12mm; height: 14mm;
                       background: #fff; border-top: 2px solid #1565c0; padding: 3px 12px 0; }
 </style>
 </head>
@@ -2276,7 +2293,7 @@ HTML;
 </div>
 
   <!-- ── Inhalt ────────────────────────────────── -->
-  <div style="padding:36mm 14px 18mm;">
+  <div>
     <table style="width:100%;border-collapse:collapse;margin-bottom:9px;border-bottom:1px solid #ddd;">
       <tr>
         <td style="vertical-align:middle;font-size:11pt;font-weight:bold;padding-bottom:5px;">{$titel}</td>
@@ -2326,7 +2343,6 @@ HTML;
     </div><!-- /sec-block Anlage -->
 
     <!-- ── Messwerte ─────────────────────── -->
-    <div class="sec-head">Messergebnisse</div>
     {$tabellen}
 
 HTML;
@@ -2359,7 +2375,7 @@ HTML;
         $html .= <<<HTML
 
     <!-- ── Best&auml;tigung / Unterschrift ────── -->
-    <div class="sec-block" style="page-break-before:always;padding-top:36mm;margin-top:0;">
+    <div class="sec-block" style="page-break-before:always;">
     <div class="sec-head">Best&auml;tigung</div>
     <table style="width:100%;border-collapse:collapse;border:1px solid #ccd;background:#fafbff;margin-top:10px;">
       <tr>

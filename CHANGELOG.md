@@ -62,6 +62,24 @@
   Projektliste es zusammendrückte. Jetzt wächst es bis zur Mindesthöhe der Projektliste (bei 768 px Fensterhöhe
   rund 11 Zeilen). Abwärtskompatibel: gespeicherte Höhen bleiben erhalten.
 
+### Behoben (PDF-Exporte)
+- **VDE-0100-Prüfprotokoll:** Auf Folgeseiten lagen die ersten Messzeilen unter dem Seitenkopf und waren nicht lesbar
+  (die CSS-Rücksetzung `* {margin:0}` setzte in Dompdf auch die Seitenränder auf 0). Ganze Verteiler wurden zudem als
+  untrennbarer Block behandelt, was leere Seiten und allein stehende Überschriften erzeugte. Jetzt: feste Seitenränder
+  für Kopf/Fußzeile, Umbruch zwischen RCD-Gruppen, Überschriften bleiben bei der ersten Gruppe.
+- **html2pdf-Exporte (Baustelle, Gewinn, Tagesbericht desktop/mobil, mobile Berichte, DIN 1090):** Neue Hilfsdatei
+  `public/pdf-umbruch.js` setzt die Seitenumbrüche vorab passend zur Schnittkante: Tabellenkopf wird je Seite
+  wiederholt, Zeilen werden nicht zerschnitten, Überschriften stehen nicht mehr allein am Seitenende,
+  Summenzeilen bleiben bei der letzten Zeile.
+- **DIN 1090 – PDF per E-Mail:** Der Anhang wurde aus einem unsichtbaren Container erzeugt (leeres PDF) und
+  html2pdf ggf. vom CDN geladen; jetzt identisch zum PDF-Export mit der lokalen Bibliothek.
+- **Rechnung/Angebot-PDF:** Zeilenumbrüche in der Positionsbezeichnung werden übernommen.
+- **Druckansichten** (Stundenauswertung, Zeitübersicht, Subunternehmer, Bestellschein, Auswertungen, Tagesbericht):
+  Tabellenkopf je Seite, keine geteilten Zeilen, Summenzeile (`tfoot`) nicht mehr auf jeder Seite wiederholt.
+
+Abwärtskompatibilität PDF: nur Layout/Erzeugung geändert, keine Daten-, Schema- oder API-Änderung. Die neue Datei
+`public/pdf-umbruch.js` wird vom Service Worker mitgecacht.
+
 Abwärtskompatibilität Wissen/Dateien: keine Schema- oder API-Änderung; die neuen Abschnitte nutzen den bestehenden
 Endpunkt `wissen/list` (Filter Kunde/Projekt) und erscheinen nur bei aktivem Modul und Leserecht. Die neue Datei
 `public/datei-teilen.js` wird vom Service Worker mitgecacht.
