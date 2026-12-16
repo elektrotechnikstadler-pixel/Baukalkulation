@@ -21,3 +21,12 @@
 .lex-abgleich tr.lex-kat td { background: rgba(100, 116, 139, .07); font-size: .82rem; padding-left: 18px; }
 .lex-abgleich tr.lex-kat td:first-child { padding-left: 18px; }
 .lex-abgleich tr.lex-gruppe input, .lex-abgleich tr.lex-kat input { cursor: pointer; }
+
+/* Angebote im Projekt (public/angebote.js) */
+.angebot-nr { display: inline-block; font-weight: 700; color: #6A1B9A; background: #F3E5F5; padding: 1px 6px; border-radius: 4px; font-size: .72rem; }
+.angebot-kopf { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; font-size: .8rem; }
+.angebot-chip { border: 1px solid var(--border, #ddd); border-radius: 4px; font-size: .78rem; padding: 2px 8px; }
+.angebot-item .baustelle-name { font-size: .82rem; }
+.angebot-tabelle tr.angebot-titel td { background: var(--bg-light, #f0f8fa); }
+.angebot-tabelle textarea { resize: vertical; margin-top: 2px; }
+.angebot-lex { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; font-size: .82rem; }

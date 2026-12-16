@@ -172,6 +172,7 @@ let appData = {
 };
 
 let selectedId     = null;   // currently selected Baustelle ID
+let _angebotOffen  = null;   // offenes Angebot {projektId, angebotId} (public/angebote.js)
 let renamingId     = null;   // Baustelle ID currently being renamed
 let showEkCols     = true;   // EK-Preis / Aufschlag columns visible
 let dragMatId      = null;   // material row ID currently being dragged
@@ -1066,9 +1067,9 @@ function _mergeSectionLabel(k) {
 // Sektionen INNERHALB einer Baustelle, die per Element-id zusammengeführt werden.
 // So verlieren gleichzeitige Bearbeitungen verschiedener Sektionen derselben Baustelle
 // (z.B. Abschlagsrechnung vs. Material) sich nicht mehr gegenseitig.
-const _BAUSTELLE_MERGE_SECTIONS = ['abschlaege', 'material', 'arbeitszeit', 'pauschalen', 'fehlendesMaterial', 'bautagebuch'];
+const _BAUSTELLE_MERGE_SECTIONS = ['abschlaege', 'material', 'arbeitszeit', 'pauschalen', 'fehlendesMaterial', 'bautagebuch', 'angebote'];
 function _baustelleSectionLabel(k) {
-  const map = { abschlaege: 'Abschlagsrechnungen', material: 'Material', arbeitszeit: 'Arbeitszeit', pauschalen: 'Pauschalen', fehlendesMaterial: 'Fehlendes Material', bautagebuch: 'Bautagebuch' };
+  const map = { abschlaege: 'Abschlagsrechnungen', material: 'Material', arbeitszeit: 'Arbeitszeit', pauschalen: 'Pauschalen', fehlendesMaterial: 'Fehlendes Material', bautagebuch: 'Bautagebuch', angebote: 'Angebote' };
   return map[k] || k;
 }
 function _baustelleFieldLabel(k) {
@@ -1683,8 +1684,9 @@ function deleteBaustelle(id) {
   }, { requireTyping: true });
 }
 
-async function selectBaustelle(id) {
+async function selectBaustelle(id, opt) {
   selectedId = id;
+  _angebotOffen = (opt && opt.angebot) || null;
   document.getElementById('btnUebersicht')?.classList.remove('active');
   document.getElementById('btnMaterialKatalog')?.classList.remove('active');
   document.getElementById('btnStundenKatalog')?.classList.remove('active');
@@ -1865,11 +1867,21 @@ function addUnterprojekt(parentId) {
   if (!canDo('canCreateBaustelle')) { showNotification('Keine Berechtigung.'); return; }
   const parent = appData.baustellen.find(b => b.id === parentId);
   if (!parent) return;
+  const sub = bkUnterprojektAnlegen(parent);
+  saveData();
+  renderSidebar();
+  selectBaustelle(sub.id);
+}
+
+/** Legt ein leeres Unterprojekt an (auch für angenommene Angebote, public/angebote.js) – ohne Speichern. */
+function bkUnterprojektAnlegen(parent, name) {
+  if (!canDo('canCreateBaustelle')) { showNotification('Keine Berechtigung.'); return null; }
+  const parentId = parent.id;
   const projektNr = generateUnterprojektNr(parent);
   const sub = {
     id:                  appData.nextBaustelleId++,
     projektNr:           projektNr,
-    name:                `Unterprojekt ${appData.nextBaustelleId - 1}`,
+    name:                name || `Unterprojekt ${appData.nextBaustelleId - 1}`,
     parentId:            parentId,
     material:            [],
     arbeitszeit:         [],
@@ -1890,9 +1902,7 @@ function addUnterprojekt(parentId) {
   appData.baustellen.push(sub);
   expandedBaustellen[parentId] = true;
   localStorage.setItem('expandedBaustellen', JSON.stringify(expandedBaustellen));
-  saveData();
-  renderSidebar();
-  selectBaustelle(sub.id);
+  return sub;
 }
 
 // -- Sidebar render -------------------------------------------
@@ -2031,7 +2041,8 @@ function renderSidebar() {
   // Helper: render single baustelle item
   let _dndDragId = null;
   function renderItem(b, isSub) {
-    const hasSubs = !isSub && (subMap[b.id] || []).length > 0;
+    const angeboteSichtbar = !isSub && (b.angebote || []).length > 0 && typeof bkAngebotSidebar === 'function' && canDo('canSeePrices');
+    const hasSubs = !isSub && ((subMap[b.id] || []).length > 0 || angeboteSichtbar);
     const isExpanded = hasSubs ? (tokens.length ? true : (expandedBaustellen[b.id] !== false)) : false;
     const li = document.createElement('li');
     li.className = 'baustelle-item' + (b.id === selectedId ? ' active' : '') + (isSub ? ' sub-projekt' : '');
@@ -2107,6 +2118,7 @@ function renderSidebar() {
     if (!isSub && isExpanded && subMap[b.id]) {
       subMap[b.id].forEach(sub => renderItem(sub, true));
     }
+    if (isExpanded && angeboteSichtbar) bkAngebotSidebar(ul, b);
   }
   // Render Kunde groups
   const kundeIds = Object.keys(grouped).sort((a,b) => {
@@ -2169,14 +2181,28 @@ async function movePositionToBaustelle(drag, destId) {
   const src  = appData.baustellen.find(b => b.id === drag.srcBaustelleId);
   const dest = appData.baustellen.find(b => b.id === destId);
   if (!src || !dest) return;
-  const key  = drag.category === 'material' ? 'material' : 'arbeitszeit';
-  const list = src[key] || [];
-  const idx  = list.findIndex(x => x.id === drag.itemId);
+  if (drag.category === 'matKategorie') {
+    const kat = (src.matKategorien || []).find(k => k.id === drag.katId);
+    if (!kat) return;
+    const n = (src.material || []).filter(r => r.kategorieId === kat.id).length;
+    if (!confirm(`Kategorie „${kat.name}" mit ${n} Position(en) nach „${dest.name}" verschieben?`)) return;
+    bkVerschieben.kategorie(src, dest, kat.id);
+    saveData();
+    showNotification(`Kategorie „${kat.name}" nach „${dest.name}" verschoben.`, 'success');
+    renderSidebar();
+    renderDetail();
+    return;
+  }
+  const key  = drag.category === 'material' ? 'material' : drag.category === 'pauschale' ? 'pauschale' : 'arbeitszeit';
+  const list = src[key === 'pauschale' ? 'pauschalen' : key] || [];
+  const idx  = list.findIndex(x => (key === 'pauschale' ? x.entryId : x.id) === drag.itemId);
   if (idx < 0) return;
   const item = list[idx];
-  const label = drag.category === 'material'
+  const label = key === 'material'
     ? (item.bezeichnung || 'Materialposition')
-    : (item.beschreibung || 'Arbeitszeit-Eintrag');
+    : key === 'pauschale'
+      ? ((appData.pauschalen || []).find(p => p.id === item.id)?.name || 'Pauschale')
+      : (item.beschreibung || 'Arbeitszeit-Eintrag');
   if (!confirm(`„${label}" nach „${dest.name}" verschieben?`)) return;
 
   // A.2: Verknüpfte Import-Buchungen verschiebt der Server atomar zusammen mit der
@@ -2229,19 +2255,8 @@ async function movePositionToBaustelle(drag, destId) {
     return;
   }
 
-  // Aus Quelle entfernen, in Ziel mit neuer lokaler ID einfügen
-  list.splice(idx, 1);
-  if (key === 'arbeitszeit') {
-    if (!dest.arbeitszeit) dest.arbeitszeit = [];
-    if (!dest.nextAzId) dest.nextAzId = 1;
-    item.id = dest.nextAzId++;
-    dest.arbeitszeit.unshift(item);
-  } else {
-    if (!dest.material) dest.material = [];
-    if (!dest.nextMatId) dest.nextMatId = 1;
-    item.id = dest.nextMatId++;
-    dest.material.unshift(item);
-  }
+  // Aus Quelle entfernen, im Ziel mit neuer lokaler ID (Material: gleichnamige Kategorie) einfügen
+  bkVerschieben.position(src, dest, key, drag.itemId);
   saveData();
 
   showNotification(`„${label}" nach „${dest.name}" verschoben.`, 'success');
@@ -2641,6 +2656,7 @@ function renderDetail() {
   hide('din1090View'); hide('lagerView'); hide('aufmassView'); hide('dashboardView'); hide('vde0100View'); hide('wissenView');
   const el = document.getElementById('baustelleDetail');
   el.classList.remove('hidden');
+  if (_angebotOffen && _angebotOffen.projektId === b.id && typeof bkAngebotAnsicht === 'function' && bkAngebotAnsicht(el, b, _angebotOffen.angebotId)) return;
 
   const canEdit      = canDo('canEditMaterial');
   const canSeeEk     = canDo('canSeePrices');
@@ -2662,6 +2678,7 @@ function renderDetail() {
           <button class="btn btn-ghost btn-sm" style="font-size:.75rem;" onclick="openKundeForm()">+ Neu</button>` : `<span style="font-size:.82rem;">${esc(kdLabel || '—')}</span>`}
         </div>`;
       })() : ''}
+      ${typeof bkAngebotKopf === 'function' ? bkAngebotKopf(b) : ''}
       <div style="margin:6px 0 4px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
         <label style="font-size:.78rem;cursor:pointer;display:flex;align-items:center;gap:4px;color:var(--text-light);user-select:none">
           <input type="checkbox" ${b.excludeFromOverview ? 'checked' : ''} onchange="toggleBaustelleExclude(${b.id}, this.checked)">
@@ -2731,10 +2748,10 @@ function renderDetail() {
           ${actionMenuHtml([
             canSeeEk ? { label: showEkCols ? 'EK/Aufschlag ausblenden' : 'EK/Aufschlag einblenden', icon: ico('eye'), onclick: 'toggleEkCols()', active: !showEkCols } : null,
             canEdit ? { label: 'Material importieren', icon: ico('upload'), onclick: 'importMaterialExcel()' } : null,
-            canEdit ? { label: 'Material exportieren', icon: ico('download'), onclick: 'exportMaterialExcel()' } : null,
-            canEdit ? { label: 'Kategorie hinzufügen', icon: ico('folder'), onclick: 'addMatKategorie()' } : null
+            canEdit ? { label: 'Material exportieren', icon: ico('download'), onclick: 'exportMaterialExcel()' } : null
           ])}
-          ${canEdit ? `<button class="btn btn-secondary btn-sm" onclick="openKatalogPickerModal()">${ico('box')} Aus Katalog</button>
+          ${canEdit ? `<button class="btn btn-secondary btn-sm" onclick="addMatKategorie()" title="Neue Material-Kategorie anlegen">${ico('folder')} Kategorie hinzufügen</button>
+          <button class="btn btn-secondary btn-sm" onclick="openKatalogPickerModal()">${ico('box')} Aus Katalog</button>
           ${appSettings.modul_lager === true && canDo('canReadLager') ? `<button class="btn btn-secondary btn-sm" onclick="addMatRowFromLager()" title="Aus Lagerbestand entnehmen">📦 Aus Lager</button>` : ''}
           ${appSettings.modul_aufmass === true && canDo('canReadAufmass') ? `<button class="btn btn-secondary btn-sm" onclick="openAufmassFromProject()" title="Aufmaße zu dieser Baustelle">📏 Aufmaß</button>` : ''}
           ${appSettings.modul_metall_erfassung !== false ? `<button class="btn btn-secondary btn-sm" onclick="openMetallProfilModal()" title="Profil/Halbzeug hinzufügen">Profil/Halbzeug</button>` : ''}
@@ -4538,9 +4555,11 @@ function renderMatRows() {
   const kategorien  = b.matKategorien || [];
   const colCount    = 11;
 
+  const katIds = new Set(kategorien.map(k => k.id));
+  const inKat = (r, catId) => catId === null ? !katIds.has(r.kategorieId) : r.kategorieId === catId;
   function calcCatTotal(catId) {
     return b.material
-      .filter(r => (r.kategorieId || null) === (catId || null))
+      .filter(r => inKat(r, catId))
       .reduce((s, r) => s + matVk(r, b) * r.anzahl, 0);
   }
 
@@ -4548,12 +4567,23 @@ function renderMatRows() {
     const total = calcCatTotal(catId);
     const catKey = catId === null ? '__none__' : String(catId);
     const isCollapsed = _collapsedMatCats.has(catKey);
-    const itemCount = b.material.filter(r => (r.kategorieId || null) === (catId || null)).length;
+    const itemCount = b.material.filter(r => inKat(r, catId)).length;
     const tr  = document.createElement('tr');
     tr.className = 'mat-cat-header';
     tr.addEventListener('dragover',  e  => { e.preventDefault(); tr.classList.add('drag-over'); });
     tr.addEventListener('dragleave', () => tr.classList.remove('drag-over'));
     tr.addEventListener('drop',      e  => { e.preventDefault(); tr.classList.remove('drag-over'); matDrop(catId); });
+    if (catId !== null && canDo('canEditMaterial')) {
+      // Ganze Kategorie per Drag&Drop auf ein Projekt/Unterprojekt in der Seitenleiste verschieben
+      tr.draggable = true;
+      tr.title = 'Ziehen auf ein Projekt in der Seitenleiste verschiebt die ganze Kategorie';
+      tr.addEventListener('dragstart', e => {
+        dragMatId = null;
+        _posDrag = { srcBaustelleId: b.id, category: 'matKategorie', katId: catId };
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      tr.addEventListener('dragend', () => { _posDrag = null; document.querySelectorAll('.dnd-pos-over').forEach(el => el.classList.remove('dnd-pos-over')); });
+    }
     const actions = catId !== null
       ? `<div class="mat-cat-actions">
            <button class="icon-btn" onclick="renameMatKategorie(${catId})" title="Umbenennen">${ico('edit')}</button>
@@ -4621,7 +4651,7 @@ function renderMatRows() {
   const activeFilter = filterInput && filterInput.value.trim();
 
   // -- Uncategorized section --
-  const uncategorized = b.material.filter(r => !r.kategorieId);
+  const uncategorized = bkVerschieben.ohneKategorie(b);
   if (kategorien.length > 0) {
     const collapsed = renderCatHeader(null, 'Ohne Kategorie');
     if (!collapsed || activeFilter) uncategorized.forEach(r => renderMatRow(r));
@@ -5232,6 +5262,14 @@ function renderPauschalenCB() {
     if (!p) return;
     const gesamt = p.preis * (entry.anzahl || 1);
     const tr = document.createElement('tr');
+    if (canEditP) {
+      tr.draggable = true;
+      tr.addEventListener('dragstart', e => {
+        _posDrag = { srcBaustelleId: b.id, category: 'pauschale', itemId: entry.entryId };
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      tr.addEventListener('dragend', () => { _posDrag = null; document.querySelectorAll('.dnd-pos-over').forEach(el => el.classList.remove('dnd-pos-over')); });
+    }
     tr.innerHTML = `
       <td>${pauschaleSelect(entry.entryId, entry.id, canEditP)}${_lexAbgerechnet(b, 'pauschale', entry.entryId != null ? entry.entryId : entry.id)}</td>
       <td><input class="cell-input" type="date" value="${esc(entry.datum || '')}"
@@ -6386,7 +6424,10 @@ function addMetallProfilToMaterial() {
 let _katalogSearchTimer = null;
 let _pickerSelected = new Map(); // key => { src, data, anzahl }
 
-function openKatalogPickerModal() {
+// Ziel der Katalogauswahl: null = Material des Projekts, sonst Funktion (z. B. Angebot, public/angebote.js).
+let _katalogPickerZiel = null;
+function openKatalogPickerModal(ziel) {
+  _katalogPickerZiel = typeof ziel === 'function' ? ziel : null;
   const inp = document.getElementById('katalogSearchInput');
   const tbody = document.getElementById('katalogPickerBody');
   const hint = document.getElementById('katalogSearchHint');
@@ -6814,6 +6855,7 @@ function insertFromKatalog() {
   if (!b) return;
   if (_pickerSelected.size === 0) { alert('Bitte mindestens eine Position auswählen.'); return; }
 
+  const neu = [];
   let mzCount = 0;
   const vkDirekt = document.getElementById('katalogImportVkDirekt')?.checked === true;
   _pickerSelected.forEach((item) => {
@@ -6826,7 +6868,7 @@ function insertFromKatalog() {
       const kEk = parseFloat(k.ek) || 0;
       const kAuf = parseFloat(k.aufschlag) || 0;
       const kVk = kEk * (1 + kAuf / 100);
-      b.material.unshift({ id: b.nextMatId++, bezeichnung: k.bezeichnung, anzahl: item.anzahl, einheit: k.einheit, ek: vkDirekt ? kVk : k.ek, aufschlag: vkDirekt ? 0 : k.aufschlag, rabatt: 0, vkDirekt: vkDirekt, kategorieId: null, erstelltVon: currentKuerzel, datum: new Date().toISOString().split('T')[0] });
+      neu.push({ bezeichnung: k.bezeichnung, anzahl: item.anzahl, einheit: k.einheit, ek: vkDirekt ? kVk : k.ek, aufschlag: vkDirekt ? 0 : k.aufschlag, vkDirekt });
     } else if (item.src === 'datanorm') {
       const r = item.data;
       let ek = r.ek;
@@ -6844,12 +6886,22 @@ function insertFromKatalog() {
         }
       } catch(e) { console.warn('MZ insert:', e); }
       const bez = r.bezeichnung + ' [' + r.artNr + ']' + bezSuffix;
-      b.material.unshift({ id: b.nextMatId++, bezeichnung: bez, anzahl: item.anzahl, einheit: r.einheit, ek: ek, aufschlag: 0, rabatt: 0, vkDirekt: vkDirekt, kategorieId: null, erstelltVon: currentKuerzel, datum: new Date().toISOString().split('T')[0] });
+      neu.push({ bezeichnung: bez, anzahl: item.anzahl, einheit: r.einheit, ek: ek, aufschlag: 0, vkDirekt });
     }
   });
 
   const count = _pickerSelected.size;
   _pickerSelected.clear();
+  if (_katalogPickerZiel) {
+    const ziel = _katalogPickerZiel;
+    _katalogPickerZiel = null;
+    closeKatalogPickerModal();
+    ziel(neu);
+    showNotification(count + ' Position(en) eingefügt.');
+    return;
+  }
+  const datum = new Date().toISOString().split('T')[0];
+  neu.forEach(n => b.material.unshift({ id: b.nextMatId++, ...n, rabatt: 0, kategorieId: null, erstelltVon: currentKuerzel, datum }));
   openMatCategory('__none__', b);
   saveData();
   closeKatalogPickerModal();
@@ -13342,7 +13394,7 @@ function applyModuleSettings() {
     loadOptionalModule('modules/din1090/din1090.js?v=59', 'modules/din1090/din1090.css?v=59', '🏗️ DIN EN 1090', 'btnDin1090', 'showDin1090', 'din1090View');
   }
   if (s.modul_aufmass === true && (typeof canDo !== 'function' || canDo('canReadAufmass'))) {
-    loadOptionalModule('modules/aufmass/aufmass.js?v=55', 'modules/aufmass/aufmass.css?v=55', '📏 Aufmaß', 'btnAufmass', 'showAufmass', 'aufmassView');
+    loadOptionalModule('modules/aufmass/aufmass.js?v=56', 'modules/aufmass/aufmass.css?v=56', '📏 Aufmaß', 'btnAufmass', 'showAufmass', 'aufmassView');
   }
   if (s.modul_lager === true && (typeof canDo !== 'function' || canDo('canReadLager'))) {
     loadOptionalModule('modules/lager/lager.js?v=58', 'modules/lager/lager.css?v=58', '📦 Lager', 'btnLager', 'showLager', 'lagerView');
@@ -13367,7 +13419,7 @@ function applyModuleSettings() {
   const _btnWissen = document.getElementById('btnWissen');
   if (_btnWissen) _btnWissen.style.display = _showWissen ? '' : 'none';
   if (_showWissen) {
-    loadOptionalModule('modules/wissen/wissen.js?v=7', 'modules/wissen/wissen.css?v=7', '📚 Wissenssammlung', 'btnWissen', 'showWissen', 'wissenView');
+    loadOptionalModule('modules/wissen/wissen.js?v=8', 'modules/wissen/wissen.css?v=8', '📚 Wissenssammlung', 'btnWissen', 'showWissen', 'wissenView');
   }
   applyDesktopMenuOrder();
 }
@@ -14886,7 +14938,7 @@ async function createRechnungFromBaustelle() {
       // Einzelpositionen: each item separately, grouped by category
       // Material - grouped by matKategorien
       const matCats = b.matKategorien || [];
-      const uncatMat = (b.material||[]).filter(m => !m.kategorieId);
+      const uncatMat = bkVerschieben.ohneKategorie(b);
       const hasMat = (b.material||[]).length > 0;
       if (hasMat) {
         container.insertAdjacentHTML('beforeend', rechnungPositionRow({
@@ -15003,7 +15055,7 @@ async function createAngebotFromBaustelle() {
     } else {
       // Einzelpositionen mit Oberkategorien
       const matCats = b.matKategorien || [];
-      const uncatMat = (b.material||[]).filter(m => !m.kategorieId);
+      const uncatMat = bkVerschieben.ohneKategorie(b);
       const hasMat = (b.material||[]).length > 0;
       if (hasMat) {
         container.insertAdjacentHTML('beforeend', rechnungPositionRow({ bezeichnung:'-- Material --', posTyp:'freitext' }, container.querySelectorAll('.re-pos-row').length));
@@ -18104,7 +18156,7 @@ function openSaEntryModal(username, mode, entryId) {
         </div>
         <div id="saef_bs_wrap" style="margin-bottom:12px${isArbeit ? '' : ';display:none'}">
           <label style="font-size:.78rem;font-weight:600;display:block;margin-bottom:4px">Baustelle (optional)</label>
-          <select id="saef_baustelle" class="form-control">
+          <select id="saef_baustelle" class="form-control" data-bk-filter="🔍 Baustelle suchen …">
             <option value="">— Keine —</option>
             ${bsOpts}
           </select>
@@ -24062,7 +24114,7 @@ function openDashboardItemForm(id, defaultTyp) {
     </div>
     <div class="form-group">
       <label class="form-label">Verknüpfen mit Projekt</label>
-      <select class="form-control" id="dbfBaustelle" onchange="document.getElementById('dbfLinkTyp').value=this.value?'baustelle':''">
+      <select class="form-control" id="dbfBaustelle" data-bk-filter="🔍 Projekt suchen …" onchange="document.getElementById('dbfLinkTyp').value=this.value?'baustelle':''">
         <option value="">– Keine –</option>
         ${bOpts}
       </select>
@@ -25544,7 +25596,7 @@ function renderAuswertungProjekte(projekte, tMat, tAz, tP, tAb, tGes, tGw, sorte
         <option value="alle" ${awFilter.jahr==='alle'?'selected':''}>Alle Jahre</option>
         ${yearOpts}
       </select>
-      ${kundeOpts ? `<select id="awFiltKunde" class="form-control" style="font-size:.82rem;padding:4px 8px;width:auto;max-width:200px" onchange="_awReadFilter();renderAuswertung()">
+      ${kundeOpts ? `<select id="awFiltKunde" data-bk-filter="🔍 Kunde …" class="form-control" style="font-size:.82rem;padding:4px 8px;width:auto;max-width:200px" onchange="_awReadFilter();renderAuswertung()">
         <option value="" ${!awFilter.kundeId?'selected':''}>Alle Kunden</option>
         ${kundeOpts}
       </select>` : ''}

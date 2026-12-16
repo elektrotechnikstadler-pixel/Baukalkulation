@@ -253,6 +253,56 @@ final class LexofficeProjektTest extends ApiTestCase
         $this->assertSame('open', $this->server->db()->query("SELECT status FROM lexoffice_belege WHERE lexId = '" . self::RECHNUNG . "'")->fetchColumn());
     }
 
+    /** Angebot im Projekt (angebote[]) → Lexware-Angebot; angenommen → Unterprojekt übernimmt die Belegkette. */
+    public function testAngebotImProjektSendenAnnehmenUndBelegeZuordnen(): void
+    {
+        $this->vorbereiten();
+        $kundeId = (int) $this->server->db()->query('SELECT id FROM kunden LIMIT 1')->fetchColumn();
+        $angebot = ['id' => 1, 'nr' => 'A26-0001', 'name' => 'Küche', 'status' => 'entwurf', 'positionen' => [
+            ['id' => 1, 'typ' => 'titel', 'bezeichnung' => 'Küche'],
+            ['id' => 2, 'bezeichnung' => 'Steckdose', 'langtext' => 'inkl. Montage', 'menge' => 4, 'einheit' => 'Stk', 'ek' => 5, 'aufschlag' => 30, 'lohnStd' => 0.5, 'stundensatz' => 60],
+        ]];
+        $projekt = $this->projekt($kundeId, []) + ['angebote' => [$angebot], 'nextAngebotId' => 2];
+        $this->rev = (int) $this->saveBaustellen([$projekt], $this->rev)['rev'];
+
+        $normal = $this->createActiveUser('monteur', 'Monteur-Pass-123');
+        $this->assertStatus(403, $normal->module('lexoffice', 'angebot_senden', ['baustelleId' => 1, 'angebotId' => '1']));
+        $this->assertStatus(405, $this->api->get('module', ['module' => 'lexoffice', 'sub' => 'angebot_senden', 'baustelleId' => 1]));
+        $this->assertSame('angebot_fehlt', $this->assertStatus(404, $this->api->module('lexoffice', 'angebot_senden', ['baustelleId' => 1, 'angebotId' => '9']))['fehlerCode']);
+
+        $ergebnis = $this->assertOk($this->api->module('lexoffice', 'angebot_senden', ['baustelleId' => 1, 'angebotId' => '1']));
+        $this->assertSame([self::ANGEBOT, 'angebot'], [$ergebnis['lexId'], $ergebnis['belegart']]);
+        $this->assertEquals(['netto' => 146.0, 'steuer' => 27.74, 'brutto' => 173.74], $ergebnis['summen']);
+        $body = json_decode((string) $this->anfragen('POST', '/v1/quotations')[0]['body'], true);
+        $this->assertSame(['text', 'custom'], array_column($body['lineItems'], 'type'), 'ein Abschnitt, nur die Angebotspositionen');
+        $this->assertSame([4, 36.5, 'inkl. Montage'], [$body['lineItems'][1]['quantity'], $body['lineItems'][1]['unitPrice']['netAmount'], $body['lineItems'][1]['description']]);
+        $this->assertSame('Unser Angebot A26-0001 – Küche', $body['introduction']);
+        $this->assertArrayHasKey('expirationDate', $body);
+
+        // Lexware meldet „angenommen“ (Abgleich), Folgebelege hängen am Angebot
+        $belege = array_column($this->assertOk($this->api->module('lexoffice', 'projekt_abgleichen', ['baustelleId' => 1]))['belege'], null, 'lexId');
+        $this->assertSame('accepted', $belege[self::ANGEBOT]['status']);
+
+        // Zuordnen erst, wenn die Überführung gespeichert ist
+        $zuordnen = fn() => $this->api->module('lexoffice', 'angebot_zuordnen', ['baustelleId' => 1, 'angebotId' => '1', 'zielId' => 2]);
+        $this->assertSame('angebot_nicht_ueberfuehrt', $this->assertStatus(409, $zuordnen())['fehlerCode']);
+        $angebot = ['status' => 'angenommen', 'lexId' => self::ANGEBOT, 'projektId' => 2] + $angebot;
+        $sub = ['id' => 2, 'name' => 'Küche', 'parentId' => 1, 'kundeId' => $kundeId, 'material' => [], 'arbeitszeit' => [],
+            'ausAngebot' => ['parentId' => 1, 'angebotId' => 1, 'nr' => 'A26-0001', 'lexId' => self::ANGEBOT]];
+        $this->rev = (int) $this->saveBaustellen([['angebote' => [$angebot]] + $projekt, $sub], $this->rev)['rev'];
+
+        $this->assertSame(3, $this->assertOk($zuordnen())['zugeordnet'], 'Angebot, Abschlag, Schlussrechnung');
+        $this->assertSame([], $this->assertOk($this->api->module('lexoffice', 'projekt_belege', ['baustelleId' => 1]))['belege']);
+        $imSub = $this->assertOk($this->api->module('lexoffice', 'projekt_belege', ['baustelleId' => 2]))['belege'];
+        $this->assertEqualsCanonicalizing([self::ANGEBOT, self::ABSCHLAG, self::SCHLUSS], array_column($imSub, 'lexId'));
+        $this->assertSame(0, $this->assertOk($zuordnen())['zugeordnet'], 'wiederholbar');
+        $this->assertSame('angebot_angenommen', $this->assertStatus(409, $this->api->module('lexoffice', 'angebot_senden', ['baustelleId' => 1, 'angebotId' => '1']))['fehlerCode']);
+
+        // Fremdes Projekt als Ziel wird abgelehnt
+        $this->rev = (int) $this->saveBaustellen([['angebote' => [['projektId' => 3] + $angebot]] + $projekt, $sub, ['id' => 3, 'name' => 'Fremd']], $this->rev)['rev'];
+        $this->assertStatus(409, $this->api->module('lexoffice', 'angebot_zuordnen', ['baustelleId' => 1, 'angebotId' => '1', 'zielId' => 3]));
+    }
+
     private function planer(): void
     {
         [$code, $out] = $this->server->runCli('bin/console', ['system:planer']);

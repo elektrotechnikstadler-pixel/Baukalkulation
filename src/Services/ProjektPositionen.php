@@ -75,6 +75,60 @@ final class ProjektPositionen
         return $out;
     }
 
+    /**
+     * Positionen eines Angebots (Projekt → `angebote[]`): ein Abschnitt, Position = Material und/oder Lohn.
+     * Textzeilen (`typ` = 'titel') bleiben als Überschrift erhalten (`text` = true, ohne Betrag).
+     * JS-Gegenstück: public/angebot-kalkulation.js; gemeinsame Fallliste tests/fixtures/angebot/faelle.json.
+     * @param array<string,mixed> $angebot
+     * @return list<array{art:string,id:string,bezeichnung:string,artikelNr:string,menge:float,einheit:string,ep:float,kategorie:string,datum:string,kuerzel:string,beschreibung:string,text:bool}>
+     */
+    public static function ausAngebot(array $angebot): array
+    {
+        $out = [];
+        foreach ((array) ($angebot['positionen'] ?? []) as $p) {
+            if (!is_array($p)) {
+                continue;
+            }
+            $text = ($p['typ'] ?? '') === 'titel';
+            $out[] = [
+                'art'          => 'angebot',
+                'id'           => (string) ($p['id'] ?? ''),
+                'bezeichnung'  => trim((string) ($p['bezeichnung'] ?? '')),
+                'artikelNr'    => (string) ($p['artikelNr'] ?? ''),
+                'menge'        => $text ? 0.0 : (float) ($p['menge'] ?? 0),
+                'einheit'      => (string) (($p['einheit'] ?? '') ?: 'Stk'),
+                'ep'           => $text ? 0.0 : self::angebotPosition($p)['ep'],
+                'kategorie'    => '',
+                'datum'        => '',
+                'kuerzel'      => '',
+                'beschreibung' => trim((string) ($p['langtext'] ?? '')),
+                'text'         => $text,
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Kalkulation einer Angebotsposition je Einheit: Material-VK = EK × (1 + Aufschlag), Lohn = Std × Stundensatz,
+     * EP = Material-VK + Lohn (je 4 Stellen); Gesamt = Zeilenbetrag(Menge, EP).
+     * @param array<string,mixed> $p
+     * @return array{matVk:float,lohn:float,ep:float,gesamt:float,stunden:float,ekGesamt:float}
+     */
+    public static function angebotPosition(array $p): array
+    {
+        if (($p['typ'] ?? '') === 'titel') {
+            return ['matVk' => 0.0, 'lohn' => 0.0, 'ep' => 0.0, 'gesamt' => 0.0, 'stunden' => 0.0, 'ekGesamt' => 0.0];
+        }
+        $menge = (float) ($p['menge'] ?? 0);
+        $ek = (float) ($p['ek'] ?? 0);
+        $matVk = round($ek * (1 + ((float) ($p['aufschlag'] ?? 0)) / 100), 4);
+        $std = (float) ($p['lohnStd'] ?? 0);
+        $lohn = round($std * (float) ($p['stundensatz'] ?? 0), 4);
+        $ep = round($matVk + $lohn, 4);
+        return ['matVk' => $matVk, 'lohn' => $lohn, 'ep' => $ep, 'gesamt' => self::zeilenbetrag($menge, $ep),
+            'stunden' => round($menge * $std, 4), 'ekGesamt' => round($menge * $ek, 2)];
+    }
+
     /** Zeilenbetrag: Menge (4 Stellen) × Einzelpreis (4 Stellen), auf Cent – gilt für Export und Lexware. */
     public static function zeilenbetrag(float $menge, float $ep): float
     {

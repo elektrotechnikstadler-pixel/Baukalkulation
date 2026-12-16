@@ -524,7 +524,33 @@
     return `<span class="lex-badge" style="background:#E8F5E9;color:#2E7D32;margin-left:4px" title="${h('Abgerechnet in ' + titel)}">abgerechnet</span>`;
   }
 
+  // ── Angebote im Projekt (public/angebote.js): senden, Status aus dem Abgleich, Belege umhängen ─────
+  const lexofficeAngebot = {
+    aktiv: projektAktiv,
+    async senden(baustelleId, angebotId, trotzdem) {
+      const r = await aufruf('angebot_senden', { baustelleId, angebotId: String(angebotId), trotzdem: trotzdem === true });
+      if (r.ok) { delete belegeCache[baustelleId]; belegeLaden(baustelleId, 'projekt_belege'); }
+      return r;
+    },
+    /** Lexware-Status des Angebotsbelegs: 'accepted' | 'open' | 'draft' | … ; null = (noch) unbekannt. */
+    status(baustelleId, lexId) {
+      const cache = belegeCache[baustelleId];
+      if (!cache) { belegeLaden(baustelleId, 'projekt_belege').then(() => { if (typeof renderDetail === 'function') renderDetail(); }); return null; }
+      const x = (cache.belege || []).find(y => y.lexId === lexId);
+      return x ? x.status : null;
+    },
+    statusText(status) { return (BELEG_STATUS[status] || [status || 'unbekannt'])[0]; },
+    beleg(baustelleId, lexId) { return ((belegeCache[baustelleId] || {}).belege || []).find(y => y.lexId === lexId) || null; },
+    abgleichen: baustelleId => belegeLaden(baustelleId, 'projekt_abgleichen'),
+    async zuordnen(baustelleId, angebotId, zielId) {
+      const r = await aufruf('angebot_zuordnen', { baustelleId, angebotId: String(angebotId), zielId });
+      if (r.ok) { delete belegeCache[baustelleId]; delete belegeCache[zielId]; lexofficeSummenLaden(true); }
+      return r;
+    },
+  };
+
   global.lexofficePositionBadge = lexofficePositionBadge;
+  global.lexofficeAngebot = lexofficeAngebot;
   global.lexofficeKundeBadge = lexofficeKundeBadge;
   global.lexofficeKundenAbgleichOeffnen = lexofficeKundenAbgleichOeffnen;
   global.lexofficeProjektUebertragen = lexofficeProjektUebertragen;

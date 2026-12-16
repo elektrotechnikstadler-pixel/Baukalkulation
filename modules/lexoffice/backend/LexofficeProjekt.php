@@ -110,21 +110,95 @@ final class LexofficeProjekt
             throw new LexofficeFehler('keine_positionen', 400);
         }
 
+        $lexId = $this->uebertragen($baustelleId, $projekt['kundeId'], $auswahl, $beleg, $settings, $trotzdem, $this->titel($baustelleId, $auswahl));
+        $endpunkt = $auswahl['belegart'] === 'angebot' ? 'quotations' : 'invoices';
+        return ['lexId' => $lexId, 'belegart' => $auswahl['belegart'], 'rechnungsart' => $auswahl['belegart'] === 'rechnung' ? $auswahl['rechnungsart'] : '', 'link' => self::APP_URL . $endpunkt . '/edit/' . rawurlencode($lexId), 'summen' => $beleg['summen']];
+    }
+
+    /**
+     * Angebot der Baukalkulation (Projekt → `angebote[]`) als Angebotsentwurf in Lexware Office anlegen.
+     * Gleiche Sperre/Kontaktprüfung wie senden(); der Beleg wird beim Projekt vermerkt (Status-Abgleich wie gehabt).
+     */
+    public function angebotSenden(int $baustelleId, string $angebotId, array $settings, bool $trotzdem): array
+    {
+        $projekt = $this->projekt($baustelleId);
+        if ($projekt['kundeId'] <= 0) {
+            throw new LexofficeFehler('kein_kunde', 400);
+        }
+        $angebot = self::angebot($projekt['data'], $angebotId);
+        if (($angebot['status'] ?? '') === 'angenommen' || !empty($angebot['projektId'])) {
+            throw new LexofficeFehler('angebot_angenommen', 409);
+        }
+        $nr = trim((string) ($angebot['nr'] ?? ''));
+        $name = trim((string) ($angebot['name'] ?? ''));
+        $auswahl = LexofficeBeleg::auswahl([
+            'belegart' => 'angebot', 'ueberschriften' => false, 'nurOffene' => false,
+            'einleitung' => trim((string) ($angebot['einleitung'] ?? '')) ?: trim('Unser Angebot ' . $nr . ($name !== '' ? ' – ' . $name : '')),
+            'schluss' => (string) ($angebot['schluss'] ?? ''),
+        ], ($projekt['data']['reverseCharge13b'] ?? false) === true);
+        $beleg = LexofficeBeleg::bilden(ProjektPositionen::ausAngebot($angebot), $auswahl, self::firma($settings));
+        if (!array_filter($beleg['lineItems'], static fn($li) => $li['type'] === 'custom')) {
+            throw new LexofficeFehler('keine_positionen', 400);
+        }
+
+        $lexId = $this->uebertragen($baustelleId, $projekt['kundeId'], $auswahl, $beleg, $settings, $trotzdem, '');
+        return ['lexId' => $lexId, 'belegart' => 'angebot', 'link' => self::APP_URL . 'quotations/edit/' . rawurlencode($lexId), 'summen' => $beleg['summen']];
+    }
+
+    /**
+     * Angenommenes Angebot ist in ein Unterprojekt überführt: Lexware-Angebot samt Folgebelegen (Abschläge,
+     * Schlussrechnung) dem Unterprojekt zuordnen. Prüft den gespeicherten Projektstand (Angebot → projektId,
+     * Unterprojekt → parentId), damit nur echte Überführungen umgehängt werden.
+     */
+    public function angebotZuordnen(int $baustelleId, string $angebotId, int $zielId): int
+    {
+        $projekt = $this->projekt($baustelleId);
+        $angebot = self::angebot($projekt['data'], $angebotId);
+        $lexId = (string) ($angebot['lexId'] ?? '');
+        $ziel = Database::fetchOne($this->db, 'SELECT data FROM baustellen WHERE id = ?', [$zielId]);
+        $zielData = $ziel ? (json_decode((string) $ziel['data'], true) ?: []) : [];
+        if ($lexId === '' || (int) ($angebot['projektId'] ?? 0) !== $zielId || (int) ($zielData['parentId'] ?? 0) !== $baustelleId) {
+            throw new LexofficeFehler('angebot_nicht_ueberfuehrt', 409);
+        }
+        $org = $this->sync->organisationId();
+        $kette = [$lexId];
+        $anzahl = 0;
+        $upd = $this->db->prepare('UPDATE lexoffice_belege SET baustelleId = ? WHERE lexId = ? AND organisationId = ? AND baustelleId = ?');
+        $folge = $this->db->prepare('SELECT lexId FROM lexoffice_belege WHERE vorgaengerLexId = ? AND organisationId = ?');
+        for ($i = 0; $i < count($kette) && $i < self::MAX_BELEGE; $i++) {
+            $upd->execute([$zielId, $kette[$i], $org, $baustelleId]);
+            $anzahl += $upd->rowCount();
+            $folge->execute([$kette[$i], $org]);
+            foreach ($folge->fetchAll(\PDO::FETCH_COLUMN) as $id) {
+                if (!in_array((string) $id, $kette, true)) {
+                    $kette[] = (string) $id;
+                }
+            }
+        }
+        return $anzahl;
+    }
+
+    /**
+     * Gemeinsamer Versand (Projekt- und Angebotsbeleg): Konto prüfen, Projekt sperren, Kontakt sicherstellen,
+     * Beleg anlegen und vermerken. Nach dem Absenden bleibt die Sperre bei Fehlern als „unklar“ stehen (nie still doppelt).
+     */
+    private function uebertragen(int $baustelleId, int $kundeId, array $auswahl, array $beleg, array $settings, bool $trotzdem, string $titel): string
+    {
         $this->sync->kontoPruefen();
         $token = $this->sperren($baustelleId, $trotzdem);
         $belegGesendet = false;
         try {
-            $contactId = $this->sync->kontaktSicherstellen($projekt['kundeId']);
-            $this->sync->rechnungsadresseSicherstellen($projekt['kundeId'], $contactId);
+            $contactId = $this->sync->kontaktSicherstellen($kundeId);
+            $this->sync->rechnungsadresseSicherstellen($kundeId, $contactId);
             $heute = date('Y-m-d');
             $endpunkt = $auswahl['belegart'] === 'angebot' ? 'quotations' : 'invoices';
             $belegGesendet = true;
-            $antwort = $this->sync->client()->post('/v1/' . $endpunkt, LexofficeBeleg::anfrage($beleg, $auswahl, $contactId, $heute, $this->titel($baustelleId, $auswahl)));
+            $antwort = $this->sync->client()->post('/v1/' . $endpunkt, LexofficeBeleg::anfrage($beleg, $auswahl, $contactId, $heute, $titel));
             $lexId = (string) ($antwort['id'] ?? '');
             if ($lexId === '') {
                 throw new LexofficeFehler('nicht_erreichbar', 0, 'Antwort ohne Beleg-ID');
             }
-            $this->vermerken($baustelleId, $projekt['kundeId'], $lexId, $auswahl, $beleg, $heute);
+            $this->vermerken($baustelleId, $kundeId, $lexId, $auswahl, $beleg, $heute);
         } catch (LexofficeFehler $e) {
             if ($belegGesendet) {
                 $this->sperreBeenden($baustelleId, $token, $e);
@@ -132,7 +206,7 @@ final class LexofficeProjekt
                 $this->entsperren($baustelleId, $token);
             }
             $e->hinweise = LexofficeHinweise::erklaeren($e, [
-                'lineItems' => $beleg['lineItems'], 'kundeId' => $projekt['kundeId'], 'taxType' => $beleg['taxType'],
+                'lineItems' => $beleg['lineItems'], 'kundeId' => $kundeId, 'taxType' => $beleg['taxType'],
                 'netto' => $beleg['summen']['netto'], 'gesendet' => $belegGesendet,
                 'kleinunternehmerBk' => self::firma($settings)['kleinunternehmer'],
                 'kleinunternehmerLexware' => self::lexwareKleinunternehmer($settings),
@@ -145,7 +219,18 @@ final class LexofficeProjekt
         } catch (\Throwable $e) {
             error_log('[Lexoffice] Sperre für Projekt ' . $baustelleId . ' nicht freigegeben: ' . $e->getMessage());
         }
-        return ['lexId' => $lexId, 'belegart' => $auswahl['belegart'], 'rechnungsart' => $auswahl['belegart'] === 'rechnung' ? $auswahl['rechnungsart'] : '', 'link' => self::APP_URL . $endpunkt . '/edit/' . rawurlencode($lexId), 'summen' => $beleg['summen']];
+        return $lexId;
+    }
+
+    /** @return array<string,mixed> */
+    private static function angebot(array $data, string $angebotId): array
+    {
+        foreach ((array) ($data['angebote'] ?? []) as $a) {
+            if (is_array($a) && (string) ($a['id'] ?? '') === $angebotId && $angebotId !== '') {
+                return $a;
+            }
+        }
+        throw new LexofficeFehler('angebot_fehlt', 404);
     }
 
     /** @return list<array<string,mixed>> Lexware-Belege des Projekts (geprüftes Konto) */

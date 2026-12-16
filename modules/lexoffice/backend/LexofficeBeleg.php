@@ -61,22 +61,23 @@ final class LexofficeBeleg
 
         $gewaehlt = array_values(array_filter($positionen, static function ($p) use ($auswahl) {
             $ids = $auswahl['ausgewaehlt'][$p['art']] ?? null;
-            return $auswahl[$p['art']] !== 'aus'
-                && abs($p['menge']) > 0
+            return ($auswahl[$p['art']] ?? 'einzeln') !== 'aus'
+                && (!empty($p['text']) || abs($p['menge']) > 0)
                 && (!$auswahl['nurOffene'] || empty($p['abgerechnet']))
                 && ($ids === null || in_array((string) $p['id'], $ids, true));
         }));
 
         $lineItems = [];
-        foreach (['material', 'arbeitszeit', 'pauschale'] as $art) {
+        // 'angebot': Positionen eines Angebots (ProjektPositionen::ausAngebot) – einzeln, in Reihenfolge, mit Textzeilen.
+        foreach (['material', 'arbeitszeit', 'pauschale', 'angebot'] as $art) {
             $gruppe = array_values(array_filter($gewaehlt, static fn($p) => $p['art'] === $art));
             if (!$gruppe) {
                 continue;
             }
-            if ($auswahl['ueberschriften']) {
+            if ($auswahl['ueberschriften'] && isset(self::UEBERSCHRIFT[$art])) {
                 $lineItems[] = ['type' => 'text', 'name' => self::UEBERSCHRIFT[$art]];
             }
-            foreach (self::zeilen($art, $auswahl[$art], $gruppe) as $z) {
+            foreach (self::zeilen($art, $auswahl[$art] ?? 'einzeln', $gruppe) as $z) {
                 $lineItems[] = self::zeile($z, $satz);
             }
         }
@@ -148,7 +149,7 @@ final class LexofficeBeleg
 
     // ── intern ───────────────────────────────────────────────
 
-    /** @return list<array{name:string, description:string, menge:float, einheit:string, ep:float}> */
+    /** @return list<array{name:string, description:string, menge:float, einheit:string, ep:float, text?:bool}> */
     private static function zeilen(string $art, string $darstellung, array $gruppe): array
     {
         $summe = static fn(array $ps): float => array_sum(array_map(static fn($p) => self::betrag($p['menge'], $p['ep']), $ps));
@@ -202,16 +203,19 @@ final class LexofficeBeleg
 
         return array_map(static fn($p) => [
             'name' => $p['bezeichnung'] !== '' ? $p['bezeichnung'] : 'Position',
-            'description' => $p['artikelNr'] !== '' ? 'Art.-Nr. ' . $p['artikelNr'] : '',
-            'menge' => $p['menge'], 'einheit' => $p['einheit'], 'ep' => $p['ep'],
+            'description' => trim(($p['beschreibung'] ?? '') . ($p['artikelNr'] !== '' ? "\n" . 'Art.-Nr. ' . $p['artikelNr'] : '')),
+            'menge' => $p['menge'], 'einheit' => $p['einheit'], 'ep' => $p['ep'], 'text' => !empty($p['text']),
         ], $gruppe);
     }
 
     private static function zeile(array $z, float $satz): array
     {
-        $li = ['type' => 'custom', 'name' => mb_substr($z['name'], 0, 255)];
+        $li = ['type' => empty($z['text']) ? 'custom' : 'text', 'name' => mb_substr($z['name'], 0, 255)];
         if ($z['description'] !== '') {
-            $li['description'] = $z['description'];
+            $li['description'] = mb_substr($z['description'], 0, 2000);
+        }
+        if ($li['type'] === 'text') {
+            return $li;
         }
         // Gutschrift (negative Menge): positive Menge mit negativem Einzelpreis.
         $menge = round((float) $z['menge'], 4);

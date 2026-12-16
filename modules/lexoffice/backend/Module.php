@@ -97,6 +97,34 @@ class Module extends AbstractModule
                     $this->audit('projekt_senden', "Projekt {$baustelleId} → {$ergebnis['belegart']} {$ergebnis['lexId']}");
                     return $ergebnis;
                 });
+            case 'angebot_senden':
+                $this->nurPost();
+                $baustelleId = $this->projektZugriff($settings);
+                $angebotId = (string) ($this->body['angebotId'] ?? '');
+                $this->mitSync($settings, function (LexofficeSync $s) use ($baustelleId, $angebotId, $settings) {
+                    try {
+                        $ergebnis = (new LexofficeProjekt($this->db, $s))
+                            ->angebotSenden($baustelleId, $angebotId, $settings, ($this->body['trotzdem'] ?? false) === true);
+                    } catch (LexofficeFehler $e) {
+                        $e->hinweise = $e->hinweise ?: LexofficeHinweise::erklaeren($e);
+                        throw $e;
+                    }
+                    $this->audit('angebot_senden', "Projekt {$baustelleId} Angebot {$angebotId} → {$ergebnis['lexId']}");
+                    return $ergebnis;
+                });
+            case 'angebot_zuordnen':
+                $this->nurPost();
+                $baustelleId = $this->projektZugriff($settings);
+                $zielId = (int) ($this->body['zielId'] ?? 0);
+                if ($zielId <= 0 || !Auth::canSeeBaustelle($this->db, $zielId)) {
+                    \jsonOut(['error' => 'Keine Berechtigung für dieses Projekt.'], 403);
+                }
+                $angebotId = (string) ($this->body['angebotId'] ?? '');
+                $this->mitSync($settings, function (LexofficeSync $s) use ($baustelleId, $angebotId, $zielId) {
+                    $anzahl = (new LexofficeProjekt($this->db, $s))->angebotZuordnen($baustelleId, $angebotId, $zielId);
+                    $this->audit('angebot_zuordnen', "Angebot {$angebotId} Projekt {$baustelleId} → {$zielId} ({$anzahl} Belege)");
+                    return ['zugeordnet' => $anzahl];
+                });
             case 'projekt_belege':
                 $baustelleId = $this->projektZugriff($settings);
                 $this->mitSync($settings, fn(LexofficeSync $s) => [
@@ -180,8 +208,9 @@ class Module extends AbstractModule
     {
         return match ($e->fehlerCode) {
             'schluessel_fehlt'                                  => 400,
-            'nicht_geprueft', 'anderes_konto', 'mehrdeutig', 'laeuft', 'unklar', 'bereits_verknuepft', 'unklar_beleg', 'modus' => 409,
-            'kunde_fehlt', 'projekt_fehlt'                      => 404,
+            'nicht_geprueft', 'anderes_konto', 'mehrdeutig', 'laeuft', 'unklar', 'bereits_verknuepft', 'unklar_beleg', 'modus',
+            'angebot_angenommen', 'angebot_nicht_ueberfuehrt'   => 409,
+            'kunde_fehlt', 'projekt_fehlt', 'angebot_fehlt'     => 404,
             'keine_positionen', 'kein_kunde'                    => 400,
             default                                             => 502,
         };

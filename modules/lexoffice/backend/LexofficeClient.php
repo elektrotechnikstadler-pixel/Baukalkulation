@@ -29,6 +29,9 @@ final class LexofficeFehler extends \RuntimeException
         'unklar_beleg'         => 'Die letzte Übertragung dieses Projekts blieb ohne Antwort. Bitte in Lexware Office prüfen, ob der Beleg angelegt wurde – erst dann erneut senden.',
         'modus'                => 'Projekte werden nur übertragen, wenn „Rechnungen erzeugen in: Lexware Office“ eingestellt ist.',
         'kunde_fehlt'          => 'Kunde nicht gefunden.',
+        'angebot_fehlt'        => 'Angebot nicht gefunden – bitte zuerst speichern.',
+        'angebot_angenommen'   => 'Das Angebot ist bereits angenommen und in ein Projekt überführt.',
+        'angebot_nicht_ueberfuehrt' => 'Das Angebot ist noch nicht als Projekt gespeichert – bitte kurz warten und erneut versuchen.',
         'fehler'               => 'Lexware Office hat die Anfrage abgelehnt.',
     ];
 

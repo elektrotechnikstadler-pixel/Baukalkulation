@@ -1,0 +1,35 @@
+{
+  "_hinweis": "Gemeinsame Fälle für bkAngebot.position() (tests/js/angebot.test.mjs) und ProjektPositionen::angebotPosition() (tests/Unit/AngebotPositionTest.php).",
+  "positionen": [
+    {
+      "name": "Material und Lohn in einer Position",
+      "p": {"menge": 10, "ek": 12.5, "aufschlag": 20, "lohnStd": 0.25, "stundensatz": 58},
+      "soll": {"matVk": 15, "lohn": 14.5, "ep": 29.5, "gesamt": 295, "stunden": 2.5, "ekGesamt": 125}
+    },
+    {
+      "name": "EP auf 4 Stellen, Gesamt auf Cent",
+      "p": {"menge": 3.333, "ek": 1.2345, "aufschlag": 33.333, "lohnStd": 0, "stundensatz": 0},
+      "soll": {"matVk": 1.646, "lohn": 0, "ep": 1.646, "gesamt": 5.49, "stunden": 0, "ekGesamt": 4.11}
+    },
+    {
+      "name": "Nur Lohn",
+      "p": {"menge": 2, "lohnStd": 1.5, "stundensatz": 62.35},
+      "soll": {"matVk": 0, "lohn": 93.525, "ep": 93.525, "gesamt": 187.05, "stunden": 3, "ekGesamt": 0}
+    },
+    {
+      "name": "Halbe Cent runden kaufmännisch auf",
+      "p": {"menge": 1, "ek": 1.005},
+      "soll": {"matVk": 1.005, "lohn": 0, "ep": 1.005, "gesamt": 1.01, "stunden": 0, "ekGesamt": 1.01}
+    },
+    {
+      "name": "Gutschrift mit negativer Menge",
+      "p": {"menge": -1, "ek": 10},
+      "soll": {"matVk": 10, "lohn": 0, "ep": 10, "gesamt": -10, "stunden": 0, "ekGesamt": -10}
+    },
+    {
+      "name": "Textzeile ohne Betrag",
+      "p": {"typ": "titel", "bezeichnung": "Unterverteilung", "menge": 5, "ek": 100},
+      "soll": {"matVk": 0, "lohn": 0, "ep": 0, "gesamt": 0, "stunden": 0, "ekGesamt": 0}
+    }
+  ]
+}

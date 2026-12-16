@@ -136,7 +136,7 @@
             <option value="geprueft">Geprüft</option>
             <option value="uebernommen">Übernommen</option>
           </select>
-          <select id="afBaustelle" class="form-control"><option value="0">Alle Baustellen</option></select>
+          <select id="afBaustelle" class="form-control" data-bk-filter="🔍 Baustelle …"><option value="0">Alle Baustellen</option></select>
         </div>
         <div id="aufmassListContainer"></div>
       </div>

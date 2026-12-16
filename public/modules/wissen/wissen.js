@@ -787,8 +787,8 @@
         <label>Titel${typ === 'datei' && neu ? ' <small>(leer = Dateiname)</small>' : ''}<input class="form-control" data-x="titel" maxlength="200" value="${esc(e.titel || '')}"></label>
         <label>${typ === 'notiz' ? 'Notiz' : 'Beschreibung / Notiz'}<textarea class="form-control" data-x="inhalt" rows="${typ === 'notiz' ? 8 : 3}">${esc(e.inhalt || '')}</textarea></label>
         <div class="wi-form-row">
-          <label>Kunde<select class="form-control" data-x="kunde">${optionen(kunden(), vorKunde, '– allgemein –', e.kundeName || '')}</select></label>
-          <label>Projekt<select class="form-control" data-x="bau">${optionen(baustellen(vorKunde), vorBau, '– kein Projekt –', e.baustelleName ? e.baustelleName + ' (archiviert)' : '')}</select></label>
+          <label>Kunde<select class="form-control" data-x="kunde" data-bk-filter="🔍 Kunde suchen …">${optionen(kunden(), vorKunde, '– allgemein –', e.kundeName || '')}</select></label>
+          <label>Projekt<select class="form-control" data-x="bau" data-bk-filter="🔍 Projekt suchen …">${optionen(baustellen(vorKunde), vorBau, '– kein Projekt –', e.baustelleName ? e.baustelleName + ' (archiviert)' : '')}</select></label>
         </div>
         <div class="wi-form-row">
           <label>Kategorie<input class="form-control" data-x="kategorie" list="wiKatListe" maxlength="60" value="${esc(e.kategorie || '')}" placeholder="z. B. Messtechnik">

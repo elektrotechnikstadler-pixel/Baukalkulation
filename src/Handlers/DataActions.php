@@ -183,6 +183,14 @@ class DataActions
                     }
                 }
 
+                // Angebote (Preise verschachtelt in positionen[]) bearbeiten nur Nutzer mit Preisrecht –
+                // ohne Preisrecht bleibt der gespeicherte Stand vollständig erhalten.
+                foreach (['angebote', 'nextAngebotId', 'ausAngebot'] as $k) {
+                    if (array_key_exists($k, $dbBlob)) {
+                        $data['baustellen'][$bi][$k] = $dbBlob[$k];
+                    }
+                }
+
                 foreach ($priceKeys as $pk) {
                     if (!array_key_exists($pk, $bs) && array_key_exists($pk, $dbBlob)) {
                         $data['baustellen'][$bi][$pk] = $dbBlob[$pk];

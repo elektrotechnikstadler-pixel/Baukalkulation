@@ -35,6 +35,27 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
+## v3.0.49 – Angebote im Projekt, Verschieben von Kategorien/Pauschalen, Auswahlfilter
+
+### Neu
+- **Angebote im Projekt (AJJ-NNNN):** kalkulierte Angebote je Hauptprojekt in einem Abschnitt – eine Position kann
+  Material (EK + Aufschlag) und Lohn (Std × Stundensatz) kombinieren; Überschriften, Langtexte, Material aus Katalog,
+  Pauschalen. Übertragung als Angebotsentwurf an Lexware Office, Statusabgleich; „Angenommen“ legt ein Unterprojekt an
+  (Material in eigener Kategorie, Lohn optional als Arbeitszeit, Soll-Kalkulation im Projektkopf) und ordnet den
+  Lexware-Beleg samt Folgebelegen dem Unterprojekt zu. Sichtbar nur mit Preisrecht; für Benutzer ohne Preisrecht
+  bleiben Angebote beim Speichern serverseitig erhalten.
+- **Verschieben:** Pauschalen und ganze Material-Kategorien lassen sich per Ziehen in ein anderes Projekt/Unterprojekt verschieben.
+- **Auswahlfilter:** Kunden- und Projektauswahllisten (Wissenssammlung-Upload, Aufmaß, Zeiterfassung, Dashboard-Aufgaben, Auswertung, mobile Termine) haben ein Suchfeld.
+- Material: „Kategorie hinzufügen“ als Button statt im ⋮-Menü.
+
+### Behoben
+- Material/Arbeitszeit aus einer Kategorie war nach dem Verschieben in ein anderes Projekt dort nicht sichtbar
+  (Kategorie-ID des Quellprojekts); die Zeilen landen jetzt in einer gleichnamigen Kategorie des Ziels.
+
+### Kompatibilität
+- Nur neue, optionale Felder im Projekt-JSON (`angebote`, `nextAngebotId`, `ausAngebot`); keine Migration, keine
+  Schemaänderung. Update von 3.0.22 bis 3.0.48 ohne Datenverlust; ältere Clients lassen die neuen Felder unverändert.
+
 ## v3.0.48 – Stundenmail: Altbestand-Mitarbeiter, Vereinfachungen
 
 ### Behoben

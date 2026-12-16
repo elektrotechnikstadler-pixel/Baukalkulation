@@ -136,7 +136,11 @@
         <li>Über <strong>Aufschlag</strong> (je Position) und den <strong>globalen Materialaufschlag</strong> ergibt sich der Verkaufspreis.</li>
         <li>Mit dem Häkchen <strong>„ohne Global"</strong> in der Aufschlag-Spalte entfällt für diese Position nur der globale Materialaufschlag; der eigene Aufschlag der Position gilt weiter.</li>
         <li>Die internen Spalten <strong>Aufschlag (€)</strong> (VK vor Rabatt − EK, × Menge) und <strong>Marge (%)</strong> (Anteil des Ertrags am Verkaufspreis nach Rabatt: (VK − EK) ÷ VK) zeigen je Artikel und in der Summenzeile den Ertrag. Beispiel: EK 100 €, 25 % Aufschlag → Aufschlag 25 €, Marge 20 %. Sie sind nur bei Preisrecht und sichtbaren EK-Spalten zu sehen und erscheinen nie im PDF, Angebot oder in Kundenexporten.</li>
-        <li>Material lässt sich in <strong>Kategorien</strong> gruppieren.</li>
+        <li>Material lässt sich in <strong>Kategorien</strong> gruppieren. Neue Kategorien legen Sie über den Button <strong>„Kategorie hinzufügen“</strong> im Kopf des Materialbereichs an (nicht mehr im ⋮-Menü).</li>
+        <li><strong>In ein anderes Projekt verschieben:</strong> Material- und Arbeitszeitzeilen, <strong>Pauschalen</strong> und <strong>ganze Kategorien</strong>
+          (am Kategoriekopf greifen) lassen sich per Ziehen auf ein Projekt oder Unterprojekt in der Seitenleiste verschieben. Zeilen aus einer Kategorie
+          landen im Ziel in einer Kategorie gleichen Namens (wird bei Bedarf angelegt) und sind dort sofort sichtbar; eine verschobene Kategorie nimmt
+          alle ihre Zeilen mit.</li>
         <li><strong>Mobil:</strong> Über <strong>Erfassung</strong> auf der Startseite (bzw. den runden Knopf) erfassen Sie Notiz, Material, Stunden
           oder Bestellung. Die Baustelle finden Sie über Name, Projekt-Nr. oder Kunde. Beim Material schlägt das Feld
           „Material suchen“ schon beim Tippen Artikel aus dem eigenen Katalog und dem Großhandel (Datanorm) vor, bei leerem Feld
@@ -169,6 +173,30 @@
         <li>Im <strong>Bautagebuch</strong> werden Ereignisse dokumentiert.</li>
         <li><strong>Fehlendes Material</strong> markiert Bestellbedarf und lässt sich als „bestellt" kennzeichnen.</li>
       </ul>
+      <h3 id="projekt-angebote">Angebote im Projekt</h3>
+      <p>Im Kopf eines Hauptprojekts listet die Zeile <strong>„Angebote:“</strong> die Angebote des Projekts; <strong>„+ Neues Angebot“</strong>
+        legt eines mit fortlaufender Nummer <strong>AJJ-NNNN</strong> an (z. B. A26-0001, je Jahr neu ab 0001). Angebote erscheinen zusätzlich
+        in der Seitenleiste unter dem aufgeklappten Projekt. Sehen und bearbeiten dürfen sie nur Benutzer mit dem Recht „Preise sehen“
+        (Bearbeiten zusätzlich „Material bearbeiten“); ohne Preisrecht bleiben gespeicherte Angebote beim Speichern unverändert erhalten.</p>
+      <ul>
+        <li><strong>Ein Abschnitt für alles:</strong> Jede Position kann Material <em>und</em> Lohn enthalten: Menge, Einheit, Material-EK und Aufschlag
+          ergeben den Material-VK, Std/Einheit × Stundensatz (frei oder aus dem Stundenkatalog) den Lohnanteil. EP = Material-VK + Lohn, GP = Menge × EP.
+          Die Fußzeile zeigt Material, Lohn, Stunden und EK getrennt.</li>
+        <li><strong>Position</strong>, <strong>Überschrift</strong> (Textzeile ohne Betrag), <strong>Material aus Katalog</strong> (übernimmt EK und Aufschlag
+          aus Material-Katalog bzw. Datanorm) und <strong>Pauschale</strong>; Reihenfolge über ▲/▼, optionaler Langtext je Position.</li>
+        <li><strong>An Lexware übertragen</strong> (bei aktivem Lexware-Betrieb und Kunde am Projekt): legt einen Angebotsentwurf in Lexware Office an.
+          „Mit Lexware abgleichen“ holt den Status (z. B. angenommen) zurück.</li>
+        <li><strong>Angenommen → Projekt anlegen:</strong> legt ein Unterprojekt mit dem Namen des Angebots an. Das Material kommt in die Kategorie
+          „Angebot AJJ-NNNN“, der Lohn wird nur auf Wunsch (Häkchen) als Arbeitszeit übernommen – sonst würde er neben der Zeiterfassung doppelt zählen.
+          Die Kalkulation bleibt als <strong>Soll</strong> im Kopf des Unterprojekts sichtbar („Aus Angebot …“). Wurde das Angebot an Lexware übertragen,
+          prüft die Anwendung vorher den Lexware-Status; ist es dort noch nicht angenommen, erscheint ein Hinweis, die Übernahme ist trotzdem möglich.
+          Der Lexware-Beleg und seine Folgebelege (Abschlags-, Schlussrechnung) werden dem neuen Unterprojekt zugeordnet.</li>
+        <li>Angenommene Angebote sind schreibgeschützt; „Abgelehnt“ markiert ein Angebot, „Löschen“ entfernt es (ein Lexware-Beleg bleibt dort erhalten).</li>
+        <li>Die Angebote gibt es nur in der Desktop-Ansicht. Der Menüpunkt „Rechnungen &amp; Angebote“ (freie Angebote ohne Kalkulation) bleibt unverändert.</li>
+      </ul>
+      <h3>Auswahllisten mit Filter</h3>
+      <p>Längere Auswahllisten für <strong>Kunde</strong> und <strong>Projekt</strong> (Wissenssammlung-Upload, Aufmaß, Zeiterfassung/Abwesenheit, Dashboard-Aufgaben, Auswertung sowie Termine in der mobilen Ansicht)
+        haben ein Suchfeld: Tippen filtert die Einträge nach Name, Nummer oder Kunde; die aktuelle Auswahl bleibt erhalten.</p>
       <h3>Gesamtübersicht</h3>
       <p>Über die Seitenleiste öffnet <strong>Gesamtübersicht</strong> eine Tabelle aller Projekte mit Summenzeile „Gesamt" und Kennzahlen-Karten darüber. Bei aktivem Filter oder Suche zeigen die Zeile „Gesamt" und die Kennzahlen-Karten nur die Summen der gerade sichtbaren (gefilterten) Projekte; ohne Filter zählen wie bisher alle Projekte.</p>
       <p>Die Spalte <strong>Kunde</strong> zeigt den zugeordneten Kunden (Firma, sonst Vor- und Nachname); Projekte ohne Kunde haben eine leere Zelle. Der Filter findet auch Kundennamen, und über die Sortierauswahl lässt sich nach <strong>Kunde</strong> sortieren.</p>
