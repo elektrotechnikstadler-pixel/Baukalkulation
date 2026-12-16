@@ -39,7 +39,9 @@
 
 ### Geändert
 - **Ist/Soll (Mobil, Mobil-Light, Stundenmail):** Mehrstunden (Ist > Soll) gelten nicht mehr als Fehler und werden grün
-  angezeigt; nur Ist < Soll und fehlende Buchungen sind Befunde. Keine Datenänderung.
+  angezeigt; nur Ist < Soll und fehlende Buchungen sind Befunde. Maßgeblich ist die Wochen- bzw. Monatssumme:
+  ein kürzerer Tag (z. B. Fr 4 h bei Mo–Do je 9 h, Soll 40 h) ist kein Fehler, wenn die Woche bzw. der Monat das
+  Soll erreicht. Keine Datenänderung.
 
 ## v3.0.49 – Angebote im Projekt, Verschieben von Kategorien/Pauschalen, Auswahlfilter
 

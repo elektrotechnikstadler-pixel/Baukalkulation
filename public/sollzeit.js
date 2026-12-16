@@ -374,7 +374,8 @@
   // Ist/Soll-Prüfung über einen Zeitraum – gleiche Regeln wie App\Services\IstSollPruefung (PHP):
   // fehlend = Soll-Tag ohne Buchung (kein Feiertag); abweichung = gebuchter Tag mit Ist < Soll
   // (Mehrstunden sind kein Fehler),
-  // außer er enthält Gleitzeit/Abwesend/Sonstiges (erklärte Differenz).
+  // außer er enthält Gleitzeit/Abwesend/Sonstiges (erklärte Differenz). Ausgleich: Befunde einer Kalenderwoche
+  // entfallen, wenn die Woche Ist ≥ Soll erreicht; alle entfallen, wenn der Zeitraum (Monat) Ist ≥ Soll erreicht.
   const ERKLAERTE_TYPEN = ['gleitzeit', 'abwesend', 'sonstig'];
   function bkIstSollPruefung(entries, user, von, bis, options) {
     const result = { von, bis, soll: 0, ist: 0, diff: 0, fehlend: [], abweichung: [] };
@@ -394,18 +395,23 @@
     });
     const feiertagCache = {};
     let soll = 0, ist = 0;
+    const wochenSaldo = new Map();
+    const kw = d => addDaysKey(d, -(isoWeekday(d) - 1));
+    const saldo = (d, v) => wochenSaldo.set(kw(d), (wochenSaldo.get(kw(d)) || 0) + v);
     for (let datum = von; datum !== null && datum <= bis; datum = addDaysKey(datum, 1)) {
       const jahr = Number(datum.slice(0, 4));
       if (!feiertagCache[jahr]) feiertagCache[jahr] = bkFeiertage(jahr, customFeiertage);
       const tagesSoll = bkTagesSoll(user, datum);
       soll += tagesSoll;
+      saldo(datum, -tagesSoll);
       if (!istJeTag.has(datum)) {
-        if (tagesSoll > 0 && feiertagCache[jahr].has(datum)) ist += tagesSoll;
+        if (tagesSoll > 0 && feiertagCache[jahr].has(datum)) { ist += tagesSoll; saldo(datum, tagesSoll); }
         else if (tagesSoll > 0) result.fehlend.push(datum);
         continue;
       }
       const tagesIst = istJeTag.get(datum);
       ist += tagesIst;
+      saldo(datum, tagesIst);
       const diff = roundLikePhp(tagesIst - tagesSoll);
       if (diff <= -0.01 && !erklaert.has(datum)) {
         result.abweichung.push({ datum, soll: roundLikePhp(tagesSoll), ist: roundLikePhp(tagesIst), diff });
@@ -414,6 +420,9 @@
     result.soll = roundLikePhp(soll);
     result.ist = roundLikePhp(ist);
     result.diff = roundLikePhp(ist - soll);
+    const offen = d => result.diff <= -0.01 && roundLikePhp(wochenSaldo.get(kw(d)) || 0) <= -0.01;
+    result.fehlend = result.fehlend.filter(offen);
+    result.abweichung = result.abweichung.filter(a => offen(a.datum));
     return result;
   }
 

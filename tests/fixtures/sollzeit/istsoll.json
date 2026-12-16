@@ -3,61 +3,387 @@
   "faelle": [
     {
       "name": "Woche mit fehlendem Tag, Minderstunden, erklärter Gleitzeit, Feiertag und Wochenendarbeit (Mehrstunden kein Befund)",
-      "mitarbeiter": { "sollstundenTag": 8, "arbeitstage": "1,2,3,4,5" },
+      "mitarbeiter": {
+        "sollstundenTag": 8,
+        "arbeitstage": "1,2,3,4,5"
+      },
       "von": "2025-04-14",
       "bis": "2025-04-20",
       "entries": [
-        { "datum": "2025-04-14", "typ": "arbeit", "stunden": 8 },
-        { "datum": "2025-04-16", "typ": "arbeit", "stunden": 6 },
-        { "datum": "2025-04-17", "typ": "arbeit", "stunden": 4 },
-        { "datum": "2025-04-17", "typ": "gleitzeit", "stunden": 0 },
-        { "datum": "2025-04-19", "typ": "arbeit", "stunden": 3 },
-        { "datum": "2025-04-25", "typ": "arbeit", "stunden": 9 }
+        {
+          "datum": "2025-04-14",
+          "typ": "arbeit",
+          "stunden": 8
+        },
+        {
+          "datum": "2025-04-16",
+          "typ": "arbeit",
+          "stunden": 6
+        },
+        {
+          "datum": "2025-04-17",
+          "typ": "arbeit",
+          "stunden": 4
+        },
+        {
+          "datum": "2025-04-17",
+          "typ": "gleitzeit",
+          "stunden": 0
+        },
+        {
+          "datum": "2025-04-19",
+          "typ": "arbeit",
+          "stunden": 3
+        },
+        {
+          "datum": "2025-04-25",
+          "typ": "arbeit",
+          "stunden": 9
+        }
       ],
       "expected": {
-        "soll": 40, "ist": 29, "diff": -11,
-        "fehlend": ["2025-04-15"],
+        "soll": 40,
+        "ist": 29,
+        "diff": -11,
+        "fehlend": [
+          "2025-04-15"
+        ],
         "abweichung": [
-          { "datum": "2025-04-16", "soll": 8, "ist": 6, "diff": -2 }
+          {
+            "datum": "2025-04-16",
+            "soll": 8,
+            "ist": 6,
+            "diff": -2
+          }
         ]
       }
     },
     {
       "name": "Halber Urlaubstag plus 4 h Arbeit, Krank und Urlaub ergeben Ist = Soll",
-      "mitarbeiter": { "sollstundenTag": 8, "arbeitstage": "1,2,3,4,5" },
+      "mitarbeiter": {
+        "sollstundenTag": 8,
+        "arbeitstage": "1,2,3,4,5"
+      },
       "von": "2025-03-03",
       "bis": "2025-03-05",
       "entries": [
-        { "datum": "2025-03-03", "typ": "urlaub", "stunden": 4, "tagesanteil": 0.5 },
-        { "datum": "2025-03-03", "typ": "arbeit", "stunden": 4 },
-        { "datum": "2025-03-04", "typ": "krank", "stunden": 8 },
-        { "datum": "2025-03-05", "typ": "urlaub", "stunden": 8 }
-      ],
-      "expected": { "soll": 24, "ist": 24, "diff": 0, "fehlend": [], "abweichung": [] }
-    },
-    {
-      "name": "Sollzeit je Wochentag (Fr 6 h), Jahreswechsel mit Neujahr, Mehrstunden kein Befund",
-      "mitarbeiter": { "sollzeitJeWochentag": true, "sollstundenMo": 8, "sollstundenDi": 8, "sollstundenMi": 8, "sollstundenDo": 8, "sollstundenFr": 6, "sollstundenSa": 0, "sollstundenSo": 0 },
-      "von": "2025-12-29",
-      "bis": "2026-01-02",
-      "entries": [
-        { "datum": "2025-12-29", "typ": "arbeit", "stunden": 8 },
-        { "datum": "2025-12-30", "typ": "arbeit", "stunden": 8.5 },
-        { "datum": "2026-01-02", "typ": "arbeit", "stunden": 6 }
+        {
+          "datum": "2025-03-03",
+          "typ": "urlaub",
+          "stunden": 4,
+          "tagesanteil": 0.5
+        },
+        {
+          "datum": "2025-03-03",
+          "typ": "arbeit",
+          "stunden": 4
+        },
+        {
+          "datum": "2025-03-04",
+          "typ": "krank",
+          "stunden": 8
+        },
+        {
+          "datum": "2025-03-05",
+          "typ": "urlaub",
+          "stunden": 8
+        }
       ],
       "expected": {
-        "soll": 38, "ist": 30.5, "diff": -7.5,
-        "fehlend": ["2025-12-31"],
+        "soll": 24,
+        "ist": 24,
+        "diff": 0,
+        "fehlend": [],
         "abweichung": []
       }
     },
     {
+      "name": "Sollzeit je Wochentag (Fr 6 h), Jahreswechsel mit Neujahr, Mehrstunden kein Befund",
+      "mitarbeiter": {
+        "sollzeitJeWochentag": true,
+        "sollstundenMo": 8,
+        "sollstundenDi": 8,
+        "sollstundenMi": 8,
+        "sollstundenDo": 8,
+        "sollstundenFr": 6,
+        "sollstundenSa": 0,
+        "sollstundenSo": 0
+      },
+      "von": "2025-12-29",
+      "bis": "2026-01-02",
+      "entries": [
+        {
+          "datum": "2025-12-29",
+          "typ": "arbeit",
+          "stunden": 8
+        },
+        {
+          "datum": "2025-12-30",
+          "typ": "arbeit",
+          "stunden": 8.5
+        },
+        {
+          "datum": "2026-01-02",
+          "typ": "arbeit",
+          "stunden": 6
+        }
+      ],
+      "expected": {
+        "soll": 38,
+        "ist": 30.5,
+        "diff": -7.5,
+        "fehlend": [
+          "2025-12-31"
+        ],
+        "abweichung": []
+      }
+    },
+    {
+      "name": "Wochenausgleich: Soll 40 h, Mo–Do je 9 h, Fr 4 h → kein Befund",
+      "mitarbeiter": {
+        "sollstundenTag": 8,
+        "arbeitstage": "1,2,3,4,5"
+      },
+      "von": "2025-09-01",
+      "bis": "2025-09-05",
+      "entries": [
+        {
+          "datum": "2025-09-01",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-02",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-03",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-04",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-05",
+          "typ": "arbeit",
+          "stunden": 4
+        }
+      ],
+      "expected": {
+        "soll": 40,
+        "ist": 40,
+        "diff": 0,
+        "fehlend": [],
+        "abweichung": []
+      }
+    },
+    {
+      "name": "Wochenausgleich: Mo–Do je 10 h, Freitag ohne Buchung → kein Befund",
+      "mitarbeiter": {
+        "sollstundenTag": 8,
+        "arbeitstage": "1,2,3,4,5"
+      },
+      "von": "2025-09-01",
+      "bis": "2025-09-05",
+      "entries": [
+        {
+          "datum": "2025-09-01",
+          "typ": "arbeit",
+          "stunden": 10
+        },
+        {
+          "datum": "2025-09-02",
+          "typ": "arbeit",
+          "stunden": 10
+        },
+        {
+          "datum": "2025-09-03",
+          "typ": "arbeit",
+          "stunden": 10
+        },
+        {
+          "datum": "2025-09-04",
+          "typ": "arbeit",
+          "stunden": 10
+        }
+      ],
+      "expected": {
+        "soll": 40,
+        "ist": 40,
+        "diff": 0,
+        "fehlend": [],
+        "abweichung": []
+      }
+    },
+    {
+      "name": "Monatsausgleich: Woche 1 mit 4 h weniger, Woche 2 mit 4 h mehr → kein Befund",
+      "mitarbeiter": {
+        "sollstundenTag": 8,
+        "arbeitstage": "1,2,3,4,5"
+      },
+      "von": "2025-09-01",
+      "bis": "2025-09-12",
+      "entries": [
+        {
+          "datum": "2025-09-01",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-02",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-03",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-04",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-05",
+          "typ": "arbeit",
+          "stunden": 0
+        },
+        {
+          "datum": "2025-09-08",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-09",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-10",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-11",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-12",
+          "typ": "arbeit",
+          "stunden": 8
+        }
+      ],
+      "expected": {
+        "soll": 80,
+        "ist": 80,
+        "diff": 0,
+        "fehlend": [],
+        "abweichung": []
+      }
+    },
+    {
+      "name": "Zeitraum unter Soll: nur die Woche mit Minderstunden zeigt Befunde",
+      "mitarbeiter": {
+        "sollstundenTag": 8,
+        "arbeitstage": "1,2,3,4,5"
+      },
+      "von": "2025-09-01",
+      "bis": "2025-09-12",
+      "entries": [
+        {
+          "datum": "2025-09-01",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-02",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-03",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-04",
+          "typ": "arbeit",
+          "stunden": 9
+        },
+        {
+          "datum": "2025-09-05",
+          "typ": "arbeit",
+          "stunden": 4
+        },
+        {
+          "datum": "2025-09-08",
+          "typ": "arbeit",
+          "stunden": 6
+        },
+        {
+          "datum": "2025-09-09",
+          "typ": "arbeit",
+          "stunden": 8
+        },
+        {
+          "datum": "2025-09-10",
+          "typ": "arbeit",
+          "stunden": 8
+        },
+        {
+          "datum": "2025-09-11",
+          "typ": "arbeit",
+          "stunden": 8
+        },
+        {
+          "datum": "2025-09-12",
+          "typ": "arbeit",
+          "stunden": 8
+        }
+      ],
+      "expected": {
+        "soll": 80,
+        "ist": 78,
+        "diff": -2,
+        "fehlend": [],
+        "abweichung": [
+          {
+            "datum": "2025-09-08",
+            "soll": 8,
+            "ist": 6,
+            "diff": -2
+          }
+        ]
+      }
+    },
+    {
       "name": "Leerer Zeitraum (von nach bis)",
-      "mitarbeiter": { "sollstundenTag": 8, "arbeitstage": "1,2,3,4,5" },
+      "mitarbeiter": {
+        "sollstundenTag": 8,
+        "arbeitstage": "1,2,3,4,5"
+      },
       "von": "2025-04-15",
       "bis": "2025-04-14",
-      "entries": [ { "datum": "2025-04-14", "typ": "arbeit", "stunden": 8 } ],
-      "expected": { "soll": 0, "ist": 0, "diff": 0, "fehlend": [], "abweichung": [] }
+      "entries": [
+        {
+          "datum": "2025-04-14",
+          "typ": "arbeit",
+          "stunden": 8
+        }
+      ],
+      "expected": {
+        "soll": 0,
+        "ist": 0,
+        "diff": 0,
+        "fehlend": [],
+        "abweichung": []
+      }
     }
   ]
 }
