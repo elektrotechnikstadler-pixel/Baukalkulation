@@ -293,7 +293,7 @@ final class MitarbeiterStundenMail
     private static function mailHtml(array $bericht, string $firma): string
     {
         $status = $bericht['anzahlBefunde'] === 0
-            ? '<p style="color:#2E7D32;font-weight:700">✔ Alle Buchungen vollständig – Ist entspricht dem Soll.</p>'
+            ? '<p style="color:#2E7D32;font-weight:700">✔ Alle Buchungen vollständig – Ist erreicht das Soll.</p>'
             : '<p style="color:#C62828;font-weight:700">⚠ Bitte prüfen: ' . (int)$bericht['anzahlBefunde'] . ' fehlende oder fehlerhafte Buchung(en).</p>';
         return '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1a1a2e">'
             . '<p>Hallo ' . self::esc($bericht['username']) . ',</p>'
@@ -312,7 +312,7 @@ final class MitarbeiterStundenMail
         $kw = (new \DateTimeImmutable((string)$bericht['woche']['von']))->format('W');
         $monat = self::MONATE[(int)substr((string)$bericht['monat']['von'], 5, 2)] . ' ' . substr((string)$bericht['monat']['von'], 0, 4);
         $zeile = static function (string $label, array $z): string {
-            $ok = abs((float)$z['diff']) < 0.01;
+            $ok = (float)$z['diff'] > -0.01; // Ist ≥ Soll
             return '<tr><td style="padding:4px 8px;border:1px solid #ccc">' . self::esc($label)
                 . '</td><td style="padding:4px 8px;border:1px solid #ccc;text-align:right">' . self::h2($z['ist'])
                 . '</td><td style="padding:4px 8px;border:1px solid #ccc;text-align:right">' . self::h2($z['soll'])
@@ -349,7 +349,7 @@ final class MitarbeiterStundenMail
             $out .= '</ul>';
         }
         if ($bericht['abweichung'] !== []) {
-            $out .= '<p style="margin:10px 0 4px;font-weight:700">Tage mit Ist ≠ Soll (' . count($bericht['abweichung']) . '):</p><ul style="margin:0 0 8px">';
+            $out .= '<p style="margin:10px 0 4px;font-weight:700">Tage mit Ist < Soll (' . count($bericht['abweichung']) . '):</p><ul style="margin:0 0 8px">';
             foreach ($bericht['abweichung'] as $a) {
                 $out .= '<li>' . self::WOCHENTAGE[(int)(new \DateTimeImmutable($a['datum']))->format('N')] . ' ' . self::datumDe($a['datum'])
                     . ': Ist ' . self::h2($a['ist']) . ' / Soll ' . self::h2($a['soll']) . ' (' . self::vz($a['diff']) . ')</li>';
@@ -398,7 +398,7 @@ final class MitarbeiterStundenMail
             } elseif (isset($fehlend[$d])) {
                 $hinweis = 'Keine Buchung';
             } elseif (isset($abw[$d])) {
-                $hinweis = 'Ist ≠ Soll';
+                $hinweis = 'Ist < Soll';
             }
             $liste[] = [
                 'datum' => $d,

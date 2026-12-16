@@ -175,7 +175,7 @@ final class MitarbeiterStundenMailTest extends TestCase
         self::assertEqualsWithDelta(8.0, $b['woche']['ist'], 0.001, 'KW 17 bis Stichtag = Ostermontag, als Feiertag gutgeschrieben');
         self::assertEqualsWithDelta(8.0 * 15, $b['monat']['soll'], 0.001);
         self::assertStringContainsString('alles in Ordnung', $b['betreff']);
-        self::assertStringContainsString('Ist entspricht dem Soll', $b['html']);
+        self::assertStringContainsString('Ist erreicht das Soll', $b['html']);
     }
 
     public function testNurBeiFehlernUeberspringtVollstaendigeMitarbeiter(): void

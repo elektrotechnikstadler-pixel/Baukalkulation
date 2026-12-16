@@ -372,7 +372,8 @@
   }
 
   // Ist/Soll-Prüfung über einen Zeitraum – gleiche Regeln wie App\Services\IstSollPruefung (PHP):
-  // fehlend = Soll-Tag ohne Buchung (kein Feiertag); abweichung = gebuchter Tag mit Ist ≠ Soll,
+  // fehlend = Soll-Tag ohne Buchung (kein Feiertag); abweichung = gebuchter Tag mit Ist < Soll
+  // (Mehrstunden sind kein Fehler),
   // außer er enthält Gleitzeit/Abwesend/Sonstiges (erklärte Differenz).
   const ERKLAERTE_TYPEN = ['gleitzeit', 'abwesend', 'sonstig'];
   function bkIstSollPruefung(entries, user, von, bis, options) {
@@ -406,7 +407,7 @@
       const tagesIst = istJeTag.get(datum);
       ist += tagesIst;
       const diff = roundLikePhp(tagesIst - tagesSoll);
-      if (Math.abs(diff) >= 0.01 && !erklaert.has(datum)) {
+      if (diff <= -0.01 && !erklaert.has(datum)) {
         result.abweichung.push({ datum, soll: roundLikePhp(tagesSoll), ist: roundLikePhp(tagesIst), diff });
       }
     }
@@ -445,7 +446,7 @@
     const tagDe = d => ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][isoWeekday(d)] + ' ' + d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
     const w = uebersicht.woche, m = uebersicht.monat;
     const zeile = (label, z) => {
-      const ok = Math.abs(z.diff) < 0.01;
+      const ok = z.diff > -0.01; // Ist ≥ Soll
       const farbe = ok ? '#28A745' : '#FF3B30';
       return `<div class="bk-istsoll-zeile" style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(128,128,128,.18)">
         <div style="flex:1;font-weight:600;font-size:.86rem">${esc(label)}</div>
@@ -455,10 +456,10 @@
     };
     const { fehlend, abweichung: abw } = uebersicht.gesamt;
     const befunde = fehlend.length + abw.length;
-    const ok = befunde === 0 && Math.abs(w.diff) < 0.01 && Math.abs(m.diff) < 0.01;
+    const ok = befunde === 0 && w.diff > -0.01 && m.diff > -0.01;
     const kopf = ok
-      ? '<span style="color:#28A745">✓ Ist = Soll</span>'
-      : `<span style="color:#FF3B30">⚠ ${befunde ? befunde + ' Tag(e) prüfen' : 'Ist ≠ Soll'}</span>`;
+      ? '<span style="color:#28A745">✓ Ist ≥ Soll</span>'
+      : `<span style="color:#FF3B30">⚠ ${befunde ? befunde + ' Tag(e) prüfen' : 'Ist < Soll'}</span>`;
     let liste = '';
     if (befunde) {
       liste = `<details class="bk-istsoll-details" style="margin-top:6px"><summary style="cursor:pointer;font-size:.82rem;font-weight:600">Tage anzeigen</summary><ul style="margin:6px 0 0;padding-left:18px;font-size:.82rem">`

@@ -59,9 +59,19 @@ test('bkIstSollUebersicht: Montag ohne Buchung ergibt leere Woche (kein Fehlalar
   assert.deepEqual(plain(r.woche.fehlend), []);
 });
 
+test('bkIstSollKarteHtml: Mehrstunden (Ist > Soll) sind grün und kein Befund', () => {
+  const html = bkIstSollKarteHtml(bkIstSollUebersicht([
+    { datum: '2025-09-01', typ: 'arbeit', stunden: 8 },
+    { datum: '2025-09-02', typ: 'arbeit', stunden: 8.5 },
+  ], user, { heute: '2025-09-03' }));
+  assert.match(html, /✓ Ist ≥ Soll/);
+  assert.doesNotMatch(html, /prüfen|#FF3B30|Tage anzeigen/);
+  assert.match(html, /\+0,50 h/);
+});
+
 test('bkIstSollKarteHtml zeigt OK bzw. die zu prüfenden Tage', () => {
   const ok = bkIstSollKarteHtml(bkIstSollUebersicht([{ datum: '2025-09-01', typ: 'arbeit', stunden: 8 }], user, { heute: '2025-09-01' }));
-  assert.match(ok, /✓ Ist = Soll/);
+  assert.match(ok, /✓ Ist ≥ Soll/);
   assert.match(ok, /bis heute/);
   assert.doesNotMatch(ok, /Tage anzeigen/);
 

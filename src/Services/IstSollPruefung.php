@@ -9,7 +9,7 @@ namespace App\Services;
  * Regeln anwenden (Mobile-Übersicht und Mitarbeiter-Stundenmail):
  *  - Soll/Ist je Tag wie in der Stundenauswertung (Feiertag ohne Eintrag = Ist = Soll).
  *  - fehlend: Tag mit Soll > 0, kein Feiertag, keine einzige Buchung.
- *  - abweichung: Tag mit Buchungen, an dem Ist ≠ Soll – außer der Tag enthält eine bewusste
+ *  - abweichung: Tag mit Buchungen, an dem Ist < Soll (Mehrstunden sind kein Befund) – außer der Tag enthält eine bewusste
  *    Abwesenheit (Gleitzeit, Abwesend, Sonstiges), die die Differenz erklärt.
  */
 final class IstSollPruefung
@@ -62,7 +62,7 @@ final class IstSollPruefung
             $tagesIst = $istJeTag[$datum];
             $ist += $tagesIst;
             $diff = round($tagesIst - $tagesSoll, 2);
-            if (abs($diff) >= 0.01 && !isset($erklaert[$datum])) {
+            if ($diff <= -0.01 && !isset($erklaert[$datum])) {
                 $ergebnis['abweichung'][] = ['datum' => $datum, 'soll' => round($tagesSoll, 2), 'ist' => round($tagesIst, 2), 'diff' => $diff];
             }
         }

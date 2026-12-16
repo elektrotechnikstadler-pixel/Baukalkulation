@@ -2,7 +2,7 @@
   "_hinweis": "Gemeinsame Fälle für App\\Services\\IstSollPruefung (PHP) und bkIstSollPruefung (public/sollzeit.js) – beide müssen identische Ergebnisse liefern.",
   "faelle": [
     {
-      "name": "Woche mit fehlendem Tag, Abweichung, erklärter Gleitzeit, Feiertag und Wochenendarbeit",
+      "name": "Woche mit fehlendem Tag, Minderstunden, erklärter Gleitzeit, Feiertag und Wochenendarbeit (Mehrstunden kein Befund)",
       "mitarbeiter": { "sollstundenTag": 8, "arbeitstage": "1,2,3,4,5" },
       "von": "2025-04-14",
       "bis": "2025-04-20",
@@ -18,8 +18,7 @@
         "soll": 40, "ist": 29, "diff": -11,
         "fehlend": ["2025-04-15"],
         "abweichung": [
-          { "datum": "2025-04-16", "soll": 8, "ist": 6, "diff": -2 },
-          { "datum": "2025-04-19", "soll": 0, "ist": 3, "diff": 3 }
+          { "datum": "2025-04-16", "soll": 8, "ist": 6, "diff": -2 }
         ]
       }
     },
@@ -37,7 +36,7 @@
       "expected": { "soll": 24, "ist": 24, "diff": 0, "fehlend": [], "abweichung": [] }
     },
     {
-      "name": "Sollzeit je Wochentag (Fr 6 h) und Jahreswechsel mit Neujahr",
+      "name": "Sollzeit je Wochentag (Fr 6 h), Jahreswechsel mit Neujahr, Mehrstunden kein Befund",
       "mitarbeiter": { "sollzeitJeWochentag": true, "sollstundenMo": 8, "sollstundenDi": 8, "sollstundenMi": 8, "sollstundenDo": 8, "sollstundenFr": 6, "sollstundenSa": 0, "sollstundenSo": 0 },
       "von": "2025-12-29",
       "bis": "2026-01-02",
@@ -49,7 +48,7 @@
       "expected": {
         "soll": 38, "ist": 30.5, "diff": -7.5,
         "fehlend": ["2025-12-31"],
-        "abweichung": [ { "datum": "2025-12-30", "soll": 8, "ist": 8.5, "diff": 0.5 } ]
+        "abweichung": []
       }
     },
     {
