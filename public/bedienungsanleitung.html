@@ -7,6 +7,7 @@
 <style>
   :root { --blue:#00B4D8; --blue-d:#0096B7; --ink:#1a1a2e; --muted:#666; --line:#e3e6ea; --bg:#f5f7fa; }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
   header.doc { background:linear-gradient(135deg,var(--blue),var(--blue-d)); color:#fff; padding:28px 24px; }
   header.doc h1 { margin:0 0 4px; font-size:1.6rem; }
@@ -36,9 +37,32 @@
   .toolbar button { background:var(--blue); color:#fff; border:none; border-radius:6px; padding:6px 14px; font-size:.85rem; cursor:pointer; }
   .toolbar button.sec { background:#e9edf1; color:var(--ink); }
   footer.doc { text-align:center; color:var(--muted); font-size:.8rem; padding:20px; }
-  @media (max-width:820px){ .wrap{ grid-template-columns:1fr; } nav.toc{ position:static; } }
+  .toolbar .suche { flex:1 1 auto; min-width:0; max-width:520px; margin-right:auto; display:flex; }
+  .toolbar input[type=search] { flex:1; min-width:0; border:1px solid var(--line); border-radius:6px; padding:6px 10px; font-size:.9rem; }
+  .toolbar input[type=search]:focus { outline:2px solid var(--blue); border-color:var(--blue); }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
+  .filter { margin:16px 0 4px; }
+  .filter .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .filter .chips button { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:999px; padding:4px 12px; font-size:.8rem; cursor:pointer; }
+  .filter .chips button[aria-pressed="true"] { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .filter .status { margin:8px 0 0; font-size:.8rem; color:var(--muted); min-height:1.2em; }
+  .keine-treffer { background:var(--bg); border:1px dashed var(--line); border-radius:8px; padding:14px; margin:16px 0; font-size:.9rem; }
+  .keine-treffer button { margin-left:6px; background:var(--blue); color:#fff; border:none; border-radius:6px; padding:4px 10px; cursor:pointer; }
+  .teil-titel { margin:28px 0 0; padding:6px 12px; background:var(--bg); border-left:4px solid var(--blue); border-radius:4px; font-size:.78rem; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--blue-d); }
+  mark.treffer { background:#ffe58a; color:inherit; padding:0 1px; border-radius:2px; }
+  nav.toc { max-height:calc(100vh - 80px); overflow:auto; }
+  nav.toc summary { cursor:pointer; list-style:none; }
+  nav.toc summary::-webkit-details-marker { display:none; }
+  nav.toc summary strong { display:inline; }
+  nav.toc summary::after { content:' ▸'; color:var(--blue-d); font-size:.75rem; }
+  nav.toc details[open] > summary::after { content:' ▾'; }
+  .toolbar button { white-space:nowrap; }
+  nav.toc .toc-teil { margin:10px 0 2px; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
+  nav.toc a.toc-sub { color:var(--muted); }
+  nav.toc a.aktiv { color:var(--blue-d); font-weight:600; }
+  @media (max-width:820px){ .wrap{ grid-template-columns:1fr; padding:12px; } nav.toc{ position:static; max-height:none; } main.content{ padding:8px 16px 24px; } .toolbar .lang{ display:none; } }
   @media print {
-    body{ background:#fff; } .toolbar, nav.toc { display:none; }
+    body{ background:#fff; } .toolbar, nav.toc, .filter, .keine-treffer { display:none; } mark.treffer{ background:none; }
     .wrap{ display:block; max-width:none; padding:0; } main.content{ border:none; padding:0; }
     header.doc{ background:none; color:#000; border-bottom:2px solid #000; }
     h2{ page-break-after:avoid; } section{ page-break-inside:avoid; }
@@ -51,50 +75,37 @@
 </head>
 <body>
 <div class="toolbar">
-  <button onclick="window.print()">🖨 Drucken / PDF</button>
+  <div class="suche" role="search">
+    <label class="sr-only" for="anleitungFilter">Anleitung durchsuchen</label>
+    <input id="anleitungFilter" type="search" placeholder="Anleitung durchsuchen …" title="Volltextsuche, z. B. Urlaub, Lexware, NAS" autocomplete="off" spellcheck="false">
+  </div>
+  <button onclick="window.print()" aria-label="Drucken / PDF" title="Druckt nur die aktuell angezeigten (gefilterten) Abschnitte">🖨<span class="lang"> Drucken / PDF</span></button>
   <button class="sec" onclick="window.close()">Schließen</button>
 </div>
 <header class="doc">
   <h1>📖 Bedienungsanleitung – Baukalkulation ES</h1>
-  <p>Version 3.0.12 · Handbuch für die tägliche Arbeit mit Projekten, Zeiterfassung, Auswertung und Verwaltung</p>
+  <p>Version <span data-app-version>–</span> · Handbuch für die tägliche Arbeit mit Projekten, Zeiterfassung, Auswertung und Verwaltung</p>
 </header>
 
 <div class="wrap">
-  <nav class="toc">
-    <strong>Inhalt</strong>
-    <a href="#start">1. Anmeldung &amp; Start</a>
-    <a href="#oberflaeche">2. Oberfläche</a>
-    <a href="#projekte">3. Projekte (Baustellen)</a>
-    <a href="#kataloge">4. Kataloge</a>
-    <a href="#kunden">5. Kunden &amp; Rechnungen</a>
-    <a href="#zeiterfassung">6. Zeiterfassung</a>
-    <a class="toc-sub" href="#ze-erfassen">Erfassen und bearbeiten</a>
-    <a class="toc-sub" href="#ze-kategorien">Buchungskategorien</a>
-    <a class="toc-sub" href="#ze-sollzeit">Sollarbeitszeit</a>
-    <a class="toc-sub" href="#ze-feiertage">Feiertage</a>
-    <a class="toc-sub" href="#ze-urlaub">Urlaub</a>
-    <a class="toc-sub" href="#ze-krank">Krankheit</a>
-    <a class="toc-sub" href="#ze-gleitzeit">Gleitzeitkonto</a>
-    <a class="toc-sub" href="#ze-jahreswechsel">Jahreswechsel</a>
-    <a class="toc-sub" href="#ze-pruefungen">Prüfungen und Warnungen</a>
-    <a class="toc-sub" href="#ze-verwaltung">Zeitverwaltung</a>
-    <a class="toc-sub" href="#ze-auswertung">Auswertungen und Erinnerungen</a>
-    <a class="toc-sub" href="#ze-projekte">Projekte und Rechte</a>
-    <a href="#wochenplanung">7. Wochenplanung</a>
-    <a href="#termine">8. Termine &amp; Kalender</a>
-    <a href="#dashboard">9. Dashboard</a>
-    <a href="#auswertung">10. Auswertung</a>
-    <a href="#archiv">11. Archiv</a>
-    <a href="#sicherung">12. Datensicherung &amp; NAS</a>
-    <a href="#ueberwachung">13. Überwachung &amp; Systemmeldungen</a>
-    <a href="#suche">14. Globale Suche</a>
-    <a href="#module">15. Zusatzmodule</a>
-    <a href="#einstellungen">16. Einstellungen &amp; Rechte</a>
-    <a href="#datensicherheit">17. Datensicherheit</a>
-    <a href="#ueber">18. Über, Copyright &amp; Lizenzen</a>
+  <nav class="toc" aria-label="Inhaltsverzeichnis">
+    <details id="tocDetails" open>
+      <summary><strong>Inhalt</strong></summary>
+      <div id="tocListe"></div>
+    </details>
   </nav>
 
   <main class="content">
+    <div class="filter">
+      <div class="chips" role="group" aria-label="Themenbereich" id="teilChips"></div>
+      <p class="status" id="filterStatus" aria-live="polite"></p>
+    </div>
+    <div class="keine-treffer" id="keineTreffer" hidden>
+      Keine Treffer für diese Suche.<button type="button" id="filterReset">Filter zurücksetzen</button>
+    </div>
+
+    <div class="teil" id="teil-grundlagen" data-teil="grundlagen" data-titel="Grundlagen">
+    <p class="teil-titel">Teil A · Grundlagen</p>
     <section id="start">
       <h2>1. Anmeldung &amp; Start</h2>
       <p>Melden Sie sich mit Ihrem Benutzernamen und Passwort an. Nach der Anmeldung gelangen Sie – je nach Einstellung – auf die zuletzt geöffnete Ansicht oder das Dashboard.</p>
@@ -120,16 +131,25 @@
       <div class="tip">„Menü" und „Projekte" haben eigene, unabhängige Scrollbalken: ein langes Menü schiebt die Projektliste nicht mehr aus dem Sichtfeld.</div>
     </section>
 
+    <section id="suche">
+      <h2>3. Globale Suche</h2>
+      <p>Die Suche findet Projekte, Material, Stunden, Pauschalen, Kunden, Rechnungen, Dienstleister, Bautagebuch, Zeiterfassung, Termine und Archiv. Über die Filter-Chips die Bereiche eingrenzen.</p>
+    </section>
+
+    </div>
+
+    <div class="teil" id="teil-projekte" data-teil="projekte" data-titel="Projekte &amp; Kunden">
+    <p class="teil-titel">Teil B · Projekte &amp; Kunden</p>
     <section id="projekte">
-      <h2>3. Projekte (Baustellen)</h2>
+      <h2>4. Projekte (Baustellen)</h2>
       <p>Ein Projekt (Baustelle) bündelt Material, Arbeitszeit, Pauschalen und Auswertung.</p>
-      <h3>Neues Projekt anlegen</h3>
+      <h3 id="proj-anlegen">Neues Projekt anlegen</h3>
       <ol class="steps">
         <li>In der Seitenleiste unter „Projekte" auf <strong>+ Neue Baustelle</strong> klicken.</li>
         <li>Name und optional Projektnummer sowie Kunde zuordnen.</li>
         <li>Speichern – das Projekt erscheint in der Liste und öffnet sich.</li>
       </ol>
-      <h3>Material erfassen</h3>
+      <h3 id="proj-material">Material erfassen</h3>
       <ul>
         <li>Bezeichnung, Artikelnummer, Menge, Einheit und Einkaufspreis (EK) eingeben.</li>
         <li>Die Einheit-Auswahl bietet Stk., m, m², m³, kg, t, l, lfm, VE, Pkt., Psch. und h. Eine anders gespeicherte Einheit (z. B. aus der mobilen Ansicht oder dem KI-Scan) wird unverändert angezeigt – Projektansicht, PDF- und Excel-Export zeigen immer dieselbe Einheit.</li>
@@ -147,10 +167,10 @@
           die oft verbauten Artikel; ein Antippen übernimmt Bezeichnung, Einheit und Preis. Die Menge stellen Sie mit −/+ ein,
           Preise sind optional unter „Preis“ eingeklappt.</li>
       </ul>
-      <h3>Arbeitszeit</h3>
-      <p>Arbeitszeit-Positionen (Stunden × Stundenpreis) werden je Projekt erfasst. Zusätzlich fließen erfasste Stunden aus der Zeiterfassung ein (siehe Abschnitt 6).</p>
+      <h3 id="proj-arbeitszeit">Arbeitszeit</h3>
+      <p>Arbeitszeit-Positionen (Stunden × Stundenpreis) werden je Projekt erfasst. Zusätzlich fließen erfasste Stunden aus der Zeiterfassung ein (siehe <a href="#zeiterfassung">Zeiterfassung</a>).</p>
       <p>Als <strong>unproduktiv</strong> markierte Zeilen (Spalte „Unp.") werden komplett herausgerechnet: Sie zählen weder bei den Stunden noch beim Betrag, Gewinn, in der Übersicht, im Archiv oder in Exporten. Intern bleiben sie sichtbar (Betrag durchgestrichen, Stunden separat als „unproduktiv, nicht gerechnet"); in Kundendokumenten (Projekt-PDF, Angebot/Rechnung aus Projekt, Lexware, INFORM) entfallen sie.</p>
-      <h3>Dateien &amp; Fotos</h3>
+      <h3 id="proj-dateien">Dateien &amp; Fotos</h3>
       <p>In der Projektansicht können Sie über <strong>Dateien &amp; Fotos</strong> mehrere Dateien hochladen. Pro Datei sind höchstens 20 MB zulässig. Die mobile Ansicht verkleinert große, vom Browser lesbare Bilder vor dem Upload. Schlägt eine Datei fehl, zeigt die Meldung den Dateinamen und die konkrete Ursache, zum Beispiel fehlende Ordnerberechtigung, unzulässiger Dateityp, Überschreitung der 20-MB-Grenze oder eine unterbrochene Verbindung.</p>
       <p><strong>Mobil:</strong> Ein Tipp auf eine Datei oder ein Foto öffnet ein Auswahlfenster: <strong>👁 Öffnen</strong>
         (Bilder und PDFs in der App-Ansicht, oben „✕ Schließen“; andere Dateien im neuen Tab bzw. in der iPhone-App als Download),
@@ -161,13 +181,13 @@
         Antippen öffnet den Eintrag, 📤 teilt ihn; „+ Dokument“ legt einen neuen Eintrag mit vorbelegtem Projekt an,
         „Alle anzeigen →“ öffnet die gefilterte Wissenssammlung. Der Abschnitt erscheint nur bei aktivem Modul und Leserecht.</p>
       <p><strong>Umbenennen</strong> (Anzeigename) und <strong>Verschieben</strong> in einen anderen Ordner verlangen das Schreibrecht des jeweiligen Ordners (Quell- <em>und</em> Zielordner); ohne dieses Recht sind die beiden Symbole in der Dateikarte ausgeblendet.</p>
-      <h3>Pauschalen &amp; Abschläge</h3>
+      <h3 id="proj-pauschalen">Pauschalen &amp; Abschläge</h3>
       <ul>
         <li><strong>Pauschalen</strong> aus dem Katalog dem Projekt hinzufügen (mit Anzahl).</li>
         <li><strong>Abschlagsrechnungen</strong> erfassen den bereits berechneten Betrag; „Offen" = Gesamt − Abschläge. Alle Beträge sind netto: Abschläge bitte netto eintragen; bezahlte, mit dem Projekt
           verknüpfte Rechnungen (auch aus Lexware Office) zählen mit ihrem Nettobetrag, der Bruttobetrag steht klein darunter.</li>
       </ul>
-      <h3>Unterprojekte, Bautagebuch &amp; fehlendes Material</h3>
+      <h3 id="proj-unterprojekte">Unterprojekte, Bautagebuch &amp; fehlendes Material</h3>
       <ul>
         <li>Projekte können <strong>Unterprojekte</strong> haben (Hierarchie über die Projektnummer erkennbar).</li>
         <li>Im <strong>Bautagebuch</strong> werden Ereignisse dokumentiert.</li>
@@ -194,16 +214,16 @@
         <li>Angenommene Angebote sind schreibgeschützt; „Abgelehnt“ markiert ein Angebot, „Löschen“ entfernt es (ein Lexware-Beleg bleibt dort erhalten).</li>
         <li>Die Angebote gibt es nur in der Desktop-Ansicht. Der Menüpunkt „Rechnungen &amp; Angebote“ (freie Angebote ohne Kalkulation) bleibt unverändert.</li>
       </ul>
-      <h3>Auswahllisten mit Filter</h3>
+      <h3 id="proj-auswahlfilter">Auswahllisten mit Filter</h3>
       <p>Längere Auswahllisten für <strong>Kunde</strong> und <strong>Projekt</strong> (Wissenssammlung-Upload, Aufmaß, Zeiterfassung/Abwesenheit, Dashboard-Aufgaben, Auswertung sowie Termine in der mobilen Ansicht)
         haben ein Suchfeld: Tippen filtert die Einträge nach Name, Nummer oder Kunde; die aktuelle Auswahl bleibt erhalten.</p>
-      <h3>Gesamtübersicht</h3>
+      <h3 id="proj-gesamtuebersicht">Gesamtübersicht</h3>
       <p>Über die Seitenleiste öffnet <strong>Gesamtübersicht</strong> eine Tabelle aller Projekte mit Summenzeile „Gesamt" und Kennzahlen-Karten darüber. Bei aktivem Filter oder Suche zeigen die Zeile „Gesamt" und die Kennzahlen-Karten nur die Summen der gerade sichtbaren (gefilterten) Projekte; ohne Filter zählen wie bisher alle Projekte.</p>
       <p>Die Spalte <strong>Kunde</strong> zeigt den zugeordneten Kunden (Firma, sonst Vor- und Nachname); Projekte ohne Kunde haben eine leere Zelle. Der Filter findet auch Kundennamen, und über die Sortierauswahl lässt sich nach <strong>Kunde</strong> sortieren.</p>
     </section>
 
     <section id="kataloge">
-      <h2>4. Kataloge</h2>
+      <h2>5. Kataloge</h2>
       <ul>
         <li><strong>Materialkatalog:</strong> Vorlagen für häufig genutztes Material (EK, Einheit, Aufschlag).</li>
         <li><strong>Stundenkatalog:</strong> Stundensätze/Kategorien mit Preis und Fixkosten.</li>
@@ -213,7 +233,7 @@
     </section>
 
     <section id="kunden">
-      <h2>5. Kunden &amp; Rechnungen</h2>
+      <h2>6. Kunden &amp; Rechnungen</h2>
       <ul>
         <li><strong>Kundenstamm:</strong> Firma/Person, Anschrift, Kontakt, Kundennummer. Ein Klick auf die Kundenzeile (nicht auf einen Button) öffnet die Detailansicht; im Abschnitt „Archivierte Projekte" erscheinen dort nur die archivierten Projekte dieses Kunden – ältere Archive ohne gespeicherte Kundenzuordnung werden dort nicht angezeigt.</li>
         <li><strong>Rechnungen:</strong> Rechnungen und Abschläge mit Positionen, Fälligkeit und Status. Projekte lassen sich mit Kunden verknüpfen. Liste, PDF-Ansicht und E-Mail-Versand zeigen nur Belege zu Baustellen, die Sie auch sonst sehen dürfen (Admin und die Sichtbarkeit „alle" sind davon nicht betroffen); der E-Mail-Versand verlangt zusätzlich das Recht „Preise sehen".</li>
@@ -221,8 +241,26 @@
       </ul>
     </section>
 
+    <section id="archiv">
+      <h2>7. Archiv</h2>
+      <p>Abgeschlossene Projekte werden archiviert. Beim Archivieren bleibt die Projektzeile erhalten (Soft-Delete), damit erfasste Stunden weiterhin auflösbar sind.</p>
+      <ul>
+        <li><strong>Ansehen:</strong> archiviertes Projekt schreibgeschützt betrachten.</li>
+        <li><strong>Importieren:</strong> ein archiviertes Projekt wieder aktiv machen (Gruppen mit Unterprojekten möglich).</li>
+        <li><strong>Herunterladen:</strong> einzelne Archiv-Datei (JSON) oder das <strong>komplette Archiv als ZIP</strong> sichern.</li>
+        <li><strong>Hochladen:</strong> eine Archiv-JSON oder ein Archiv-ZIP ins Archiv einspielen (erscheint danach in der Liste; kein automatischer Reimport).</li>
+        <li><strong>Verwaiste Stunden reparieren:</strong> Stunden ohne Projekt werden als <em>archivierte</em> Platzhalter wieder auflösbar gemacht (nie als aktives Projekt).</li>
+        <li><strong>Archiv leeren:</strong> löscht Archiv-Dateien; Projekte mit Stunden bleiben als archivierte Zeile erhalten.</li>
+      </ul>
+      <div class="tip">Die Archiv-Dateien liegen im Ordner <code>data/archiv/</code> und sind <strong>nicht</strong> Teil des Backups. Beim Umzug auf eine andere Instanz das Archiv per „Herunterladen/Hochladen" übertragen.</div>
+    </section>
+
+    </div>
+
+    <div class="teil" id="teil-zeit" data-teil="zeit" data-titel="Zeit &amp; Planung">
+    <p class="teil-titel">Teil C · Zeit &amp; Planung</p>
     <section id="zeiterfassung">
-      <h2>6. Zeiterfassung (Stunden)</h2>
+      <h2>8. Zeiterfassung (Stunden)</h2>
       <p>Die Zeiterfassung speichert Arbeits- und Abwesenheitseinträge je Mitarbeiter und Datum. Für Soll/Ist und Gleitzeit gelten die nachstehenden Regeln; maßgeblich ist jeweils die aktuelle Sollzeit des Mitarbeiterprofils.</p>
 
       <h3 id="ze-erfassen">Erfassen und bearbeiten</h3>
@@ -332,184 +370,77 @@
     </section>
 
     <section id="wochenplanung">
-      <h2>7. Wochenplanung</h2>
+      <h2>9. Wochenplanung</h2>
       <p>Planen Sie je Mitarbeiter und Tag Einsätze (Baustelle), Urlaub oder Sonstiges.</p>
-      <h3>Kalender abonnieren</h3>
+      <h3 id="wp-abo">Kalender abonnieren</h3>
       <ol class="steps">
         <li>In der Wochenplanung auf <strong>Kalender abonnieren</strong> klicken.</li>
         <li>Falls Sie alle Daten sehen dürfen: <strong>auswählen, welche Mitarbeiter</strong> im Abo enthalten sein sollen (keine Auswahl = alle) und „Auswahl speichern".</li>
         <li>Abo-Link für iPhone/iPad/Mac, Google Kalender oder andere Apps (Outlook) übernehmen – der Kalender aktualisiert sich automatisch.</li>
       </ol>
       <p>Der Feed enthält Wochenplanung, Termine und Stundenerfassung (Urlaub/Krank/Arbeitstage), gefiltert nach Berechtigung und Ihrer Mitarbeiter-Auswahl.</p>
-      <h3>Anzeige-Link für Bildschirme/Tablets (ohne Anmeldung)</h3>
+      <h3 id="wp-anzeige">Anzeige-Link für Bildschirme/Tablets (ohne Anmeldung)</h3>
       <p>In der Verwaltung unter <strong>Wochenplan Screenansicht</strong> erzeugt ein Administrator über <strong>Anzeige-Link erzeugen/erneuern</strong> einen geheimen Link (mit Token), der ohne Anmeldung aufgerufen werden kann. Beim erneuten Öffnen der Verwaltung wird ein bereits erzeugter Link angezeigt, ohne ihn zu erneuern. Erneuern macht einen zuvor ausgegebenen Link sofort ungültig – bereits eingerichtete Bildschirme müssen dann mit dem neuen Link aktualisiert werden. Bestehende Anzeigen aus einer Version vor diesem Update müssen einmalig neu eingerichtet werden, da der Link vorher keinen Token brauchte. Angemeldete Nutzer mit dem Recht „Alle sehen" (Wochenplanung) können die Anzeige weiterhin ohne Token aufrufen. Die Anzeige zeigt nur einen Zeitraum von einer Woche vor bis acht Wochen nach der aktuellen Woche; die Blätter-Pfeile sind am Rand dieses Zeitraums deaktiviert.</p>
       <p>Hinweis: Nach einem Update einen bereits geöffneten Anzeige-Tab einmal neu laden, damit ein erneuerter Link oder die reduzierten Daten wirksam werden.</p>
     </section>
 
     <section id="termine">
-      <h2>8. Termine &amp; Kalender</h2>
+      <h2>10. Termine &amp; Kalender</h2>
       <ul>
         <li>Termine mit Titel, Datum, Uhrzeit (oder ganztägig), Ort, Beschreibung und optionaler Baustelle anlegen.</li>
         <li>Termine lassen sich einzelnen Mitarbeitern oder Gruppen zuweisen.</li>
-        <li>Anstehende Termine erscheinen auch im <strong>Dashboard</strong> (siehe Abschnitt 9).</li>
+        <li>Anstehende Termine erscheinen auch im <strong>Dashboard</strong> (siehe <a href="#dashboard">Dashboard</a>).</li>
       </ul>
     </section>
 
+    </div>
+
+    <div class="teil" id="teil-auswertung" data-teil="auswertung" data-titel="Übersicht &amp; Auswertung">
+    <p class="teil-titel">Teil D · Übersicht &amp; Auswertung</p>
     <section id="dashboard">
-      <h2>9. Dashboard</h2>
+      <h2>11. Dashboard</h2>
       <p>Das Dashboard bündelt Aufgaben, Notizen, Erinnerungen und Termine – vollständig ohne Scrollen auf dem Bildschirm; lange Listen scrollen innerhalb ihres Kästchens.</p>
       <ul>
         <li><strong>Einträge</strong> anlegen (Aufgabe/Notiz/Erinnerung) mit Priorität, Fälligkeit, Farbe und Zuweisung.</li>
         <li>Ist eine <strong>Baustelle verknüpft</strong>, öffnet ein Klick auf die Verknüpfung direkt das Projekt.</li>
         <li>Das <strong>Termine-Widget</strong> zeigt heutige und kommende Termine; Klick öffnet den Termin, „+ Neu" legt einen an.</li>
       </ul>
-      <h3>Schnellnotizen</h3>
+      <h3 id="db-schnellnotizen">Schnellnotizen</h3>
       <p>Über <strong>📝 Schnellnotizen</strong> in der Seitenleiste oder je Baustelle legen Sie kurze Notizen an. Über das Bearbeiten-Symbol darf jeder, der eine Schnellnotiz sehen darf, deren Text ändern; die Zuweisung („Zugewiesen an") können nur Administratoren/Master ändern. Archivierte Schnellnotizen lassen sich nicht mehr bearbeiten.</p>
     </section>
 
     <section id="auswertung">
-      <h2>10. Auswertung</h2>
+      <h2>12. Auswertung</h2>
       <p>Die Auswertung zeigt kaufmännische Kennzahlen (Material, Arbeit, Pauschalen, Gewinn, Offen) sowie Mitarbeiter-Auswertungen.</p>
-      <h3>Projektauswahl (welche Projekte einfließen)</h3>
+      <h3 id="aw-projektauswahl">Projektauswahl (welche Projekte einfließen)</h3>
       <ul>
         <li>Über den Bereich <strong>„Projektauswahl für Auswertung"</strong> legen Sie – nur für sich – fest, welche Projekte einfließen.</li>
         <li>Die Auswahl umfasst <strong>aktive und archivierte</strong> Projekte und ist <strong>unabhängig</strong> von den übrigen Filtern.</li>
         <li>Mit <strong>Alle / Keine</strong> und dem Suchfeld schnell anpassen.</li>
       </ul>
-      <h3>Aktiv vs. Archiv</h3>
+      <h3 id="aw-archiv">Aktiv vs. Archiv</h3>
       <p>Aktive Projekte stammen aus den laufenden Daten, archivierte aus dem Archiv. Zeigt die Auswertung „Archiv = 0", sind entweder keine Archiv-Dateien vorhanden oder die betreffenden Projekte sind (noch) aktiv statt archiviert.</p>
     </section>
 
-    <section id="archiv">
-      <h2>11. Archiv</h2>
-      <p>Abgeschlossene Projekte werden archiviert. Beim Archivieren bleibt die Projektzeile erhalten (Soft-Delete), damit erfasste Stunden weiterhin auflösbar sind.</p>
-      <ul>
-        <li><strong>Ansehen:</strong> archiviertes Projekt schreibgeschützt betrachten.</li>
-        <li><strong>Importieren:</strong> ein archiviertes Projekt wieder aktiv machen (Gruppen mit Unterprojekten möglich).</li>
-        <li><strong>Herunterladen:</strong> einzelne Archiv-Datei (JSON) oder das <strong>komplette Archiv als ZIP</strong> sichern.</li>
-        <li><strong>Hochladen:</strong> eine Archiv-JSON oder ein Archiv-ZIP ins Archiv einspielen (erscheint danach in der Liste; kein automatischer Reimport).</li>
-        <li><strong>Verwaiste Stunden reparieren:</strong> Stunden ohne Projekt werden als <em>archivierte</em> Platzhalter wieder auflösbar gemacht (nie als aktives Projekt).</li>
-        <li><strong>Archiv leeren:</strong> löscht Archiv-Dateien; Projekte mit Stunden bleiben als archivierte Zeile erhalten.</li>
-      </ul>
-      <div class="tip">Die Archiv-Dateien liegen im Ordner <code>data/archiv/</code> und sind <strong>nicht</strong> Teil des Backups. Beim Umzug auf eine andere Instanz das Archiv per „Herunterladen/Hochladen" übertragen.</div>
-    </section>
+    </div>
 
-    <section id="sicherung">
-      <h2>12. Datensicherung &amp; NAS</h2>
-      <ul>
-        <li><strong>Automatische Sicherung:</strong> Status und Zeitpunkt sehen Sie in der Fußzeile.</li>
-        <li><strong>Zeitgesteuerte Serversicherung (nur Administratoren):</strong> In „Verwaltung → Allgemein →
-          Datensicherung &amp; NAS“ lassen sich Uhrzeit (Standard 02:00 Uhr) und Aufbewahrung (3–90 Tage) der
-          täglichen Serversicherung einstellen. Die Karte zeigt den letzten Erfolg, einen etwaigen Fehler, ob der
-          Zeitplaner aktiv ist (roter Hinweis, wenn nicht), die letzten Läufe sowie einen Knopf „Tageslauf jetzt
-          ausführen“. Schlägt ein Tageslauf fehl, folgen bis zu drei automatische Wiederholungen im
-          30-Minuten-Abstand; das bisherige Backup beim ersten Speichern des Tages bleibt zusätzlich als Rückfall
-          bestehen.</li>
-        <li><strong>NAS-Abgleich (nur Administratoren):</strong> Im selben Bereich lässt sich ein täglicher Abgleich
-          mit einer SMB/CIFS-Netzwerkfreigabe (NAS) einrichten – Host, Port, Freigabe, Pfad, Benutzer, Passwort,
-          optionale Domäne und eine optionale Bandbreitenbegrenzung. Er läuft als eigener, von der Serversicherung
-          unabhängiger Vorgang direkt im Anschluss an die tägliche Serversicherung (spätestens aber zwei Stunden
-          nach deren eingestellter Uhrzeit), damit auch ein ausbleibender Sicherungslauf den NAS-Abgleich nicht
-          dauerhaft blockiert. Übertragen werden nur die Dateien der Sicherung sowie ausgelagerte Ordner
-          (Hochgeladene Dateien, Bautagebuch, Datanorm, Archiv, Exporte). Die Live-Datenbank
-          (<code>database.sqlite</code>) wird nie übertragen – die Tagessicherungen in <code>backups/</code>
-          enthalten jedoch einen Datenbank-Snapshot. Schlüsseldatei und weitere
-          interne Dateien werden <strong>nie</strong> übertragen; Ordner innerhalb von <code>data/</code>, die nicht
-          auf dieser Positivliste stehen, werden grundsätzlich <strong>nicht</strong> mit übertragen. Zeigt ein
-          ausgelagerter Ordner auf einen Systempfad (z.&nbsp;B. <code>/etc</code>, <code>/tmp</code>,
-          <code>/var/log</code>, <code>/home</code> und Ähnliches), auf einen übergeordneten Ordner von
-          <code>data/</code> bzw. des App-Verzeichnisses oder auf einen Ordner des App-Verzeichnisses außerhalb von
-          <code>data/</code> (z.&nbsp;B. <code>src</code>, <code>vendor</code>), wird dieser Pfad aus Sicherheitsgründen
-          übersprungen und nicht übertragen; die
-          Karte zeigt dann die Warnzeile „N ausgelagerte(r) Speicherpfad(e) wurde(n) aus Sicherheitsgründen nicht
-          übertragen.“ – in diesem Fall die Pfadeinstellungen prüfen und korrigieren. Ordner innerhalb von
-          <code>data/</code> gelten nicht als ausgelagert und folgen ohne Warnzeile der Positivliste.
-          <strong>Auf der NAS wird nie gelöscht</strong> –
-          lokal entfernte Dateien bleiben dort bestehen (für das Aufräumen alter Stände ist ein eigener, manueller
-          Schritt auf der NAS selbst nötig). Der Knopf „Verbindung testen“ prüft Schreibrechte im eingestellten
-          Zielpfad, ohne einen vollständigen Abgleich auszulösen; „Jetzt abgleichen“ stößt einen sofortigen Lauf an.
-          Schlägt ein Tageslauf fehl, gelten dieselben bis zu drei Wiederholungen im 30-Minuten-Abstand wie bei der
-          Serversicherung. <strong>Übergang vom bisherigen Host-Cronjob:</strong> Den bisherigen, außerhalb der App
-          eingerichteten Cronjob (rsync über eine eingehängte SMB-Freigabe) erst abschalten, wenn der App-Abgleich
-          mindestens drei Tage in Folge ohne Fehler gelaufen ist.</li>
-        <li><strong>Schlüssel separat aufbewahren (nur Administratoren):</strong> Verschlüsselte Passwörter (SMTP,
-          NAS, Backup-E-Mail) werden mit einem lokalen Schlüssel (<code>secret.key</code>) geschützt, der bewusst
-          <strong>nicht</strong> auf die NAS übertragen wird. Über den Knopf „Schlüssel anzeigen“ (erneute
-          Passwortabfrage in einem kleinen Dialog, nicht im Browser-Prompt) lässt er sich anzeigen, in die
-          Zwischenablage kopieren oder als Datei
-          herunterladen – zur separaten Aufbewahrung, z.&nbsp;B. in einem Passwort-Tresor. Die Anzeige wird beim
-          Verlassen des Bereichs, bei einer Suche in der Verwaltung oder spätestens nach 60 Sekunden automatisch
-          wieder entfernt. Kommt der Schlüssel stattdessen aus der Umgebungsvariable
-          <code>BK_SECRET_KEY</code>, erscheint statt des Schlüssels der Hinweis „Schlüssel kommt aus der Umgebung“.
-          Ließ sich das NAS-Passwort nach einer Wiederherstellung nicht mit dem aktuellen Schlüssel entschlüsseln
-          (z.&nbsp;B. nach einem Umzug auf eine andere Instanz), wird es automatisch geleert und ein Hinweis bittet
-          um die erneute Eingabe.</li>
-        <li><strong>Manuelle Sicherung:</strong> über „Datensicherung" einen Wiederherstellungspunkt anlegen.</li>
-        <li><strong>Wiederherstellen / Upload:</strong> Vor jedem Zurückspielen wird automatisch der aktuelle Stand gesichert – jede Wiederherstellung ist damit umkehrbar. Ein von Hand gezippter Sicherungsordner (Dateien in genau einem Unterordner des ZIP) wird ebenfalls erkannt.</li>
-      </ul>
-      <div class="warn">Ein Backup-ZIP enthält Daten (JSON) und Datenbank, aber <strong>nicht</strong> das Archiv-Verzeichnis. Für vollständige Umzüge zusätzlich das Archiv sichern (Abschnitt 11).</div>
-    </section>
-
-    <section id="ueberwachung">
-      <h2>13. Überwachung &amp; Systemmeldungen</h2>
-      <ul>
-        <li><strong>Bereich „Überwachung“ (nur Administratoren):</strong> In „Verwaltung → Allgemein → Überwachung“
-          zeigt eine Ampel je Job (Serversicherung, NAS-Abgleich, Wiederherstellungs-Probe, Speicherplatz, Backup-E-Mail,
-          Lexware-Abgleich, Zeitplaner (Cron)) den letzten Erfolg und einen etwaigen Fehlercode. Grau bedeutet, dass der Job gerade
-          inaktiv ist (z.&nbsp;B. Backup-E-Mail abgeschaltet), Gelb „noch kein Lauf“, Grün „letzter Lauf
-          erfolgreich“ und Rot eine gemeldete Störung; ein Hinweis über der Tabelle nennt die Frist, ab der ein
-          Ausbleiben gemeldet wird (z.&nbsp;B. „Meldung, wenn &gt; 26 h kein Erfolg“). Darunter lassen sich die
-          Überwachung ein-/ausschalten, die Empfängerliste für Systemmeldungen (ein Eintrag je Zeile, leer = alle
-          Administratoren mit hinterlegter E-Mail-Adresse), die Ausbleiben-Frist (26–168 Stunden) und der
-          Mindest-Speicherplatz (100–1.000.000 MB) einstellen. Solange ein Tageslauf (Serversicherung,
-          Wiederherstellungs-Probe) noch läuft oder gerade einen Fehlversuch wiederholt, wird in dieser Zeit kein
-          zusätzliches Ausbleiben gemeldet.</li>
-        <li><strong>Wiederherstellungs-Probe:</strong> läuft automatisch einmal im Monat (ab 04:00 Uhr) und prüft die
-          neueste Tagessicherung einschließlich eines Datenbank-Integritätstests. Bei einer neu eingerichteten
-          Installation ohne ältere Tagessicherung entfällt die allererste Probe (sie läuft regulär erst im
-          Folgemonat); bestehende Installationen mit bereits vorhandenen Tagessicherungen führen die Probe wie
-          gewohnt zur nächsten Fälligkeit aus. Über den Knopf „Wiederherstellungs-Probe jetzt ausführen“ lässt sie
-          sich jederzeit manuell anstoßen.</li>
-        <li><strong>Testmail:</strong> Der Knopf „Testmail senden“ verschickt eine Testnachricht an die wirksamen
-          Empfänger und zeigt je Empfänger das Ergebnis inkl. Fehlertext an. Gibt es keine wirksamen Empfänger,
-          erscheint der Hinweis „Keine Empfänger – bitte Adressen eintragen oder Admins eine E-Mail hinterlegen.“.
-          Schlägt der Versand an einen Empfänger fehl, werden die übrigen Empfänger nicht mehr versucht (derselbe
-          Mailserver wäre ohnehin betroffen) und als „Nicht versucht“ ausgewiesen.</li>
-        <li><strong>Systemmeldungen:</strong> Bei einem Fehlschlag, einem Ausbleiben (z.&nbsp;B. Zeitplaner läuft
-          nicht) oder einer anschließenden Entwarnung erhalten die Empfänger eine E-Mail mit Fehlercode (z.&nbsp;B.
-          „Fehlercode: SICHERUNG_FEHLER“), fester Fehlerbeschreibung und Handlungsempfehlung; je Job und Tag wird
-          höchstens eine Fehler-Mail verschickt. Erreicht mindestens ein Empfänger die Mail, bevor ein anderer
-          fehlschlägt, gilt die Meldung als zugestellt; für den nicht erreichten Empfänger erfolgt kein erneuter
-          Versandversuch. Nicht zustellbare Meldungen werden nach 7 Tagen nicht mehr
-          versucht und nach 90 Tagen gelöscht. Die Tabelle „Systemmeldungen“ und das Laufprotokoll zeigen den
-          Verlauf.</li>
-        <li><strong>Roter Admin-Hinweis:</strong> Besteht eine Störung bei einem aktiven Job oder läuft der
-          Zeitplaner nicht, erscheint nach der Anmeldung oben ein roter Hinweisbalken mit Kurztext (lesbarer
-          Jobname) und dem Knopf „Überwachung öffnen“. Für abgeschaltete Jobs (z.&nbsp;B. Backup-E-Mail) sowie für
-          länger als 7 Tage unzustellbare Systemmeldungen erscheint kein Dauer-Hinweis mehr. Der Balken lässt sich
-          für die laufende Sitzung schließen; erscheinen neue Hinweise, wird er erneut angezeigt. Beim Abmelden
-          wird die Markierung „geschlossen“ zurückgesetzt.</li>
-      </ul>
-      <div class="warn">Ein vollständiger Ausfall des Containers bzw. Hosts kann von der App selbst nicht erkannt
-        werden – richten Sie dafür zusätzlich eine externe Überwachung ein (siehe <code>docs/installation.md</code>).
-        Ist die Überwachung abgeschaltet (<code>aktiv=false</code>), werden auch Entwarnungen unterdrückt; wird sie
-        später wieder eingeschaltet, kann noch eine Entwarnung zu einer älteren, inzwischen eventuell bereits
-        behobenen Störung eintreffen.</div>
-    </section>
-
-    <section id="suche">
-      <h2>14. Globale Suche</h2>
-      <p>Die Suche findet Projekte, Material, Stunden, Pauschalen, Kunden, Rechnungen, Dienstleister, Bautagebuch, Zeiterfassung, Termine und Archiv. Über die Filter-Chips die Bereiche eingrenzen.</p>
-    </section>
-
+    <div class="teil" id="teil-module" data-teil="module" data-titel="Zusatzmodule">
+    <p class="teil-titel">Teil E · Zusatzmodule</p>
     <section id="module">
-      <h2>15. Zusatzmodule</h2>
+      <h2>13. Zusatzmodule</h2>
+      <h3 id="mod-uebersicht">Übersicht und Aktivierung</h3>
       <ul>
         <li><strong>DIN EN 1090:</strong> Schweißdokumentation, WPS, Schweißer, Prüfungen, Checklisten.</li>
         <li><strong>Lager:</strong> Artikel, Lagerorte, Bestände.</li>
         <li><strong>Aufmaß:</strong> Aufmaß-Positionen mit Formeln, Übernahme in Projekte.</li>
         <li><strong>VDE 0100:</strong> Prüfprotokolle für Elektroanlagen (Verteiler, RCD, Sicherungen, Messungen).</li>
-        <li><strong>Lexware Office (ehem. lexoffice):</strong> Schnittstelle zur Buchhaltung. Einschalten unter
+        <li><strong>Lexware Office:</strong> Schnittstelle zur Buchhaltung (siehe <a href="#lexware">Lexware Office</a>).</li>
+        <li><strong>Wissenssammlung:</strong> Notizen, Dokumente und Links (siehe <a href="#wissen">Wissenssammlung</a>).</li>
+      </ul>
+      <p>Module lassen sich in den Einstellungen aktivieren; sie erscheinen dann in der Seitenleiste.</p>
+
+      <h3 id="lexware">Lexware Office – Einrichtung</h3>
+      <p>Lexware Office (ehem. lexoffice) ist die Schnittstelle zur Buchhaltung. Einschalten unter
           <strong>Verwaltung → Allgemein → Module</strong> („Lexware Office (Schnittstelle)“), danach als Administrator
           unter <strong>Verwaltung → Allgemein → Schnittstellen</strong> den API-Schlüssel eintragen (erzeugt in Lexware Office
           unter <em>app.lexware.de/addons/public-api</em>; er wird verschlüsselt gespeichert) und
@@ -523,7 +454,9 @@
           aus, sind Angebote und Rechnungen der Baukalkulation sofort wieder nutzbar; Schlüssel und Einstellung bleiben
           für das spätere Wiedereinschalten erhalten. Die Rechte-Einstellung „Lexware Office (Status, Projekte übertragen)“
           gilt für die Projektübertragung, die in einer der nächsten Versionen folgt.
-          <br><strong>Kunden:</strong> Im Kundenformular gibt es zusätzlich <em>Land</em> (zweistelliger Ländercode, Standard DE),
+</p>
+      <h3 id="lexware-kunden">Lexware Office – Kunden abgleichen</h3>
+      <p><strong>Kunden:</strong> Im Kundenformular gibt es zusätzlich <em>Land</em> (zweistelliger Ländercode, Standard DE),
           <em>USt-IdNr.</em> und <em>Leitweg-ID</em> (für öffentliche Auftraggeber). Nach erfolgreichem Verbindungstest öffnet
           „Kunden abgleichen…“ (Verwaltung → Allgemein → Schnittstellen, nur Administratoren) eine Vorschau aller noch nicht
           verknüpften Kunden: Gibt es in Lexware genau einen aktiven Kunden-Kontakt mit derselben E-Mail-Adresse bzw.
@@ -536,7 +469,9 @@
           zum zuletzt geprüften Lexware-Konto, wird nichts übertragen. Verknüpfungen aus einer Sicherung eines anderen
           Lexware-Kontos werden nicht verwendet. Wird ein verknüpfter Kunde nach DSGVO gelöscht, bleibt der Kontakt in
           Lexware Office bestehen; die Baukalkulation weist darauf hin, ihn dort zu löschen bzw. zu archivieren.
-          <br><strong>Projekt übertragen</strong> (nur bei „Rechnungen erzeugen in: Lexware Office“, Recht „Lexware Office“ und
+</p>
+      <h3 id="lexware-projekt">Lexware Office – Projekt übertragen</h3>
+      <p><strong>Projekt übertragen</strong> (nur bei „Rechnungen erzeugen in: Lexware Office“, Recht „Lexware Office“ und
           „Preise sehen“): Im Projekt über das Aktionsmenü <em>An Lexware übertragen</em>. Die Maske zeigt alle Positionen
           (Material, Arbeitszeit, Pauschalen) mit Häkchen, gruppiert nach Art und Kategorie. <em>Alle auswählen</em> /
           <em>Alle abwählen</em> sowie das Häkchen einer Art (z.&nbsp;B. „Material“) oder Kategorie (z.&nbsp;B. „Kabel“) wählen
@@ -553,14 +488,18 @@
           wird der gespeicherte Projektstand. Blieb eine Übertragung ohne Antwort, fragt die Baukalkulation vor einem erneuten
           Versand nach, damit in Lexware kein doppelter Beleg entsteht. Eine Leitweg-ID des Kunden muss für XRechnungen am
           Kontakt in Lexware Office hinterlegt sein.
-          <br><strong>Wenn Lexware Office die Übertragung ablehnt:</strong> In Lexware wird dann nichts angelegt und in der
+</p>
+      <h3 id="lexware-fehler">Wenn Lexware Office die Übertragung ablehnt</h3>
+      <p><strong>Wenn Lexware Office die Übertragung ablehnt:</strong> In Lexware wird dann nichts angelegt und in der
           Baukalkulation nichts als abgerechnet vermerkt. Die Maske zeigt unter <em>Was ist anzupassen?</em> je Problem die
           betroffene Zeile bzw. das Feld (z. B. „Zeile 2 „NYM-J 3x1,5“: Einheit fehlt“), einen Vorschlag und einen Knopf zur
           passenden Stelle: <em>Auswahl anpassen</em> (z. B. Gutschrift-Positionen abwählen, Darstellung ändern, Zeitraum setzen),
           <em>Projekt bearbeiten</em> (Bezeichnung, Menge, Einheit, Preis), <em>Kunde bearbeiten</em> (Name, Land, Adresse,
           USt-IdNr.), <em>Firmeneinstellungen öffnen</em> (MwSt-Satz, Kleinunternehmer) bzw. <em>Lexware-Einstellungen öffnen</em>
           (API-Schlüssel, Kunden-Abgleich). Nach der Anpassung erneut Vorschau und Übertragen.
-          <br><strong>Belege und Abschläge im Projekt:</strong> In der Abschlagsliste des Projekts zeigt die Zeile
+</p>
+      <h3 id="lexware-belege">Lexware Office – Belege und Abschläge im Projekt</h3>
+      <p><strong>Belege und Abschläge im Projekt:</strong> In der Abschlagsliste des Projekts zeigt die Zeile
           <em>Lexware Office</em> alle zum Projekt gehörenden Lexware-Belege – übertragene Angebote und Rechnungsentwürfe sowie die
           in Lexware daraus erzeugten Abschlags- und Schlussrechnungen – mit Nummer, Status, Betrag, „bezahlt am“ und
           <em>öffnen</em>. <em>Mit Lexware abgleichen</em> holt den aktuellen Stand (nur lesend). Abschlagsrechnungen werden in
@@ -572,14 +511,14 @@
           neu ab. Lexware-Abschläge daher <strong>nicht zusätzlich</strong> als eigene Zeile in der Abschlagsliste erfassen – sonst
           werden sie doppelt gezählt; bereits manuell eingetragene Zeilen für Lexware-Belege bitte löschen. Wird ein Rechnungsentwurf in Lexware
           gelöscht oder eine Rechnung storniert, gelten ihre Positionen nach dem Abgleich wieder als nicht abgerechnet.
-          <br><strong>Automatischer Abgleich:</strong> Der Zeitplaner des Servers gleicht stündlich alle Projekte mit noch offenen
+</p>
+      <h3 id="lexware-abgleich">Lexware Office – automatischer Abgleich</h3>
+      <p><strong>Automatischer Abgleich:</strong> Der Zeitplaner des Servers gleicht stündlich alle Projekte mit noch offenen
           Lexware-Belegen ab (nur lesend; bezahlte, stornierte und gelöschte Belege werden nicht erneut abgefragt). Status und
           Störungen stehen in der Überwachung der Serverjobs unter „Lexware-Abgleich“. Lehnt Lexware Office den Zugriff ab
           (Schlüssel gesperrt, Tarif, anderes Konto) oder wurde die Verbindung nach einem Schlüsselwechsel noch nicht getestet,
           gibt es sofort eine Systemmeldung; andere Fehler werden erst gemeldet, wenn sie
-          länger als 24 Stunden bestehen.</li>
-      </ul>
-      <p>Module lassen sich in den Einstellungen aktivieren; sie erscheinen dann in der Seitenleiste.</p>
+          länger als 24 Stunden bestehen.</p>
 
       <h3 id="wissen">📚 Wissenssammlung</h3>
       <p>Sammelt Firmenwissen an einer Stelle: <strong>Notizen</strong>, <strong>Dokumente</strong> (PDF, Bilder, Office-Dateien …,
@@ -664,15 +603,26 @@
         sie in der Vorschau unter „Ignoriert“ angezeigt und kann in Excel umbenannt werden (z.&nbsp;B. in „Zs“).</div>
     </section>
 
+    </div>
+
+    <div class="teil" id="teil-verwaltung" data-teil="verwaltung" data-titel="Verwaltung &amp; System">
+    <p class="teil-titel">Teil F · Verwaltung &amp; System</p>
     <section id="einstellungen">
-      <h2>16. Einstellungen &amp; Rechte</h2>
+      <h2>14. Einstellungen &amp; Rechte</h2>
+      <h3 id="einst-benutzer">Benutzer und Rechte</h3>
       <ul>
         <li><strong>Benutzer &amp; Rechte:</strong> Rollen (z.&nbsp;B. Admin/Master) und feingranulare Berechtigungen (z.&nbsp;B. Auswertung sehen, alle Stunden/Termine sehen, Baustelle löschen).
           Die Benutzerverwaltung (nur Administratoren) ist kein eigenes Fenster mehr, sondern der Bereich „Benutzer“ unter
           <strong>Verwaltung → Allgemein</strong>; der Menüpunkt „Verwaltung → Benutzerverwaltung“ öffnet direkt diesen Bereich.
           Dort legen Sie Benutzer an, ändern Rolle, Kürzel und Mitarbeiterdaten, setzen Passwörter zurück, entsperren Konten
           und pflegen Berechtigungen, Baustellen-Sichtbarkeit und Gruppen. Die Suche findet den Bereich z.&nbsp;B. über „Benutzer“.</li>
+      </ul>
+      <h3 id="einst-sichtbarkeit">Sichtbarkeit von Projekten</h3>
+      <ul>
         <li><strong>Sichtbarkeit:</strong> Benutzer können auf bestimmte Projekte eingeschränkt werden.</li>
+      </ul>
+      <h3 id="einst-allgemein">Verwaltung → Allgemein</h3>
+      <ul>
         <li><strong>Allgemeine Einstellungen:</strong> Firmendaten, Zeiterfassungs-Optionen, Modul-Aktivierung, Erinnerungen.
           <strong>Verwaltung → Allgemein</strong> ist in Bereiche gegliedert (links eine Unternavigation, z.&nbsp;B.
           „Firma &amp; Branding“, „Benutzer“, „Module“, „Anmeldung &amp; Startseiten“, „Kunden- &amp; Personalnummern“,
@@ -686,6 +636,9 @@
           Knöpfe zu „Wiederherstellungspunkte / Datensicherung“, „Speicherpfade“ (nur Administratoren) und
           „Update &amp; Systeminfo“ (nur Administratoren) – dieselben Dialoge wie gewohnt über das Verwaltungsmenü.
         </li>
+      </ul>
+      <h3 id="einst-ki">KI-Belegerkennung (Gemini)</h3>
+      <ul>
         <li><strong>KI-Belegerkennung (Gemini):</strong> Unter <strong>Verwaltung → Allgemein → Schnittstellen</strong> steht die
           Modellauswahl über dem Feld für den Google-Gemini-API-Key. Administratoren laden mit <strong>„Modelle laden“</strong> die für den
           gespeicherten Key verfügbaren Modelle von Google in die Auswahlliste; die Auswahl wird sofort gespeichert und beim
@@ -695,6 +648,132 @@
           (Einheit „Stk“, Einzelpreis = Belegpreis ÷ 100); bitte die Werte in der Übernahmeliste wie gewohnt prüfen.
         </li>
       </ul>
+    </section>
+
+    <section id="sicherung">
+      <h2>15. Datensicherung &amp; NAS</h2>
+      <h3 id="sich-automatisch">Automatische und zeitgesteuerte Sicherung</h3>
+      <ul>
+        <li><strong>Automatische Sicherung:</strong> Status und Zeitpunkt sehen Sie in der Fußzeile.</li>
+        <li><strong>Zeitgesteuerte Serversicherung (nur Administratoren):</strong> In „Verwaltung → Allgemein →
+          Datensicherung &amp; NAS“ lassen sich Uhrzeit (Standard 02:00 Uhr) und Aufbewahrung (3–90 Tage) der
+          täglichen Serversicherung einstellen. Die Karte zeigt den letzten Erfolg, einen etwaigen Fehler, ob der
+          Zeitplaner aktiv ist (roter Hinweis, wenn nicht), die letzten Läufe sowie einen Knopf „Tageslauf jetzt
+          ausführen“. Schlägt ein Tageslauf fehl, folgen bis zu drei automatische Wiederholungen im
+          30-Minuten-Abstand; das bisherige Backup beim ersten Speichern des Tages bleibt zusätzlich als Rückfall
+          bestehen.</li>
+      </ul>
+      <h3 id="sich-nas">NAS-Abgleich</h3>
+      <ul>
+        <li><strong>NAS-Abgleich (nur Administratoren):</strong> Im selben Bereich lässt sich ein täglicher Abgleich
+          mit einer SMB/CIFS-Netzwerkfreigabe (NAS) einrichten – Host, Port, Freigabe, Pfad, Benutzer, Passwort,
+          optionale Domäne und eine optionale Bandbreitenbegrenzung. Er läuft als eigener, von der Serversicherung
+          unabhängiger Vorgang direkt im Anschluss an die tägliche Serversicherung (spätestens aber zwei Stunden
+          nach deren eingestellter Uhrzeit), damit auch ein ausbleibender Sicherungslauf den NAS-Abgleich nicht
+          dauerhaft blockiert. Übertragen werden nur die Dateien der Sicherung sowie ausgelagerte Ordner
+          (Hochgeladene Dateien, Bautagebuch, Datanorm, Archiv, Exporte). Die Live-Datenbank
+          (<code>database.sqlite</code>) wird nie übertragen – die Tagessicherungen in <code>backups/</code>
+          enthalten jedoch einen Datenbank-Snapshot. Schlüsseldatei und weitere
+          interne Dateien werden <strong>nie</strong> übertragen; Ordner innerhalb von <code>data/</code>, die nicht
+          auf dieser Positivliste stehen, werden grundsätzlich <strong>nicht</strong> mit übertragen. Zeigt ein
+          ausgelagerter Ordner auf einen Systempfad (z.&nbsp;B. <code>/etc</code>, <code>/tmp</code>,
+          <code>/var/log</code>, <code>/home</code> und Ähnliches), auf einen übergeordneten Ordner von
+          <code>data/</code> bzw. des App-Verzeichnisses oder auf einen Ordner des App-Verzeichnisses außerhalb von
+          <code>data/</code> (z.&nbsp;B. <code>src</code>, <code>vendor</code>), wird dieser Pfad aus Sicherheitsgründen
+          übersprungen und nicht übertragen; die
+          Karte zeigt dann die Warnzeile „N ausgelagerte(r) Speicherpfad(e) wurde(n) aus Sicherheitsgründen nicht
+          übertragen.“ – in diesem Fall die Pfadeinstellungen prüfen und korrigieren. Ordner innerhalb von
+          <code>data/</code> gelten nicht als ausgelagert und folgen ohne Warnzeile der Positivliste.
+          <strong>Auf der NAS wird nie gelöscht</strong> –
+          lokal entfernte Dateien bleiben dort bestehen (für das Aufräumen alter Stände ist ein eigener, manueller
+          Schritt auf der NAS selbst nötig). Der Knopf „Verbindung testen“ prüft Schreibrechte im eingestellten
+          Zielpfad, ohne einen vollständigen Abgleich auszulösen; „Jetzt abgleichen“ stößt einen sofortigen Lauf an.
+          Schlägt ein Tageslauf fehl, gelten dieselben bis zu drei Wiederholungen im 30-Minuten-Abstand wie bei der
+          Serversicherung. <strong>Übergang vom bisherigen Host-Cronjob:</strong> Den bisherigen, außerhalb der App
+          eingerichteten Cronjob (rsync über eine eingehängte SMB-Freigabe) erst abschalten, wenn der App-Abgleich
+          mindestens drei Tage in Folge ohne Fehler gelaufen ist.</li>
+      </ul>
+      <h3 id="sich-schluessel">Schlüssel separat aufbewahren</h3>
+      <ul>
+        <li><strong>Schlüssel separat aufbewahren (nur Administratoren):</strong> Verschlüsselte Passwörter (SMTP,
+          NAS, Backup-E-Mail) werden mit einem lokalen Schlüssel (<code>secret.key</code>) geschützt, der bewusst
+          <strong>nicht</strong> auf die NAS übertragen wird. Über den Knopf „Schlüssel anzeigen“ (erneute
+          Passwortabfrage in einem kleinen Dialog, nicht im Browser-Prompt) lässt er sich anzeigen, in die
+          Zwischenablage kopieren oder als Datei
+          herunterladen – zur separaten Aufbewahrung, z.&nbsp;B. in einem Passwort-Tresor. Die Anzeige wird beim
+          Verlassen des Bereichs, bei einer Suche in der Verwaltung oder spätestens nach 60 Sekunden automatisch
+          wieder entfernt. Kommt der Schlüssel stattdessen aus der Umgebungsvariable
+          <code>BK_SECRET_KEY</code>, erscheint statt des Schlüssels der Hinweis „Schlüssel kommt aus der Umgebung“.
+          Ließ sich das NAS-Passwort nach einer Wiederherstellung nicht mit dem aktuellen Schlüssel entschlüsseln
+          (z.&nbsp;B. nach einem Umzug auf eine andere Instanz), wird es automatisch geleert und ein Hinweis bittet
+          um die erneute Eingabe.</li>
+      </ul>
+      <h3 id="sich-wiederherstellen">Manuelle Sicherung und Wiederherstellen</h3>
+      <ul>
+        <li><strong>Manuelle Sicherung:</strong> über „Datensicherung" einen Wiederherstellungspunkt anlegen.</li>
+        <li><strong>Wiederherstellen / Upload:</strong> Vor jedem Zurückspielen wird automatisch der aktuelle Stand gesichert – jede Wiederherstellung ist damit umkehrbar. Ein von Hand gezippter Sicherungsordner (Dateien in genau einem Unterordner des ZIP) wird ebenfalls erkannt.</li>
+      </ul>
+      <div class="warn">Ein Backup-ZIP enthält Daten (JSON) und Datenbank, aber <strong>nicht</strong> das Archiv-Verzeichnis. Für vollständige Umzüge zusätzlich das Archiv sichern (siehe <a href="#archiv">Archiv</a>).</div>
+    </section>
+
+    <section id="ueberwachung">
+      <h2>16. Überwachung &amp; Systemmeldungen</h2>
+      <h3 id="ueb-ampel">Bereich „Überwachung“ und Ampel je Job</h3>
+      <ul>
+        <li><strong>Bereich „Überwachung“ (nur Administratoren):</strong> In „Verwaltung → Allgemein → Überwachung“
+          zeigt eine Ampel je Job (Serversicherung, NAS-Abgleich, Wiederherstellungs-Probe, Speicherplatz, Backup-E-Mail,
+          Lexware-Abgleich, Zeitplaner (Cron)) den letzten Erfolg und einen etwaigen Fehlercode. Grau bedeutet, dass der Job gerade
+          inaktiv ist (z.&nbsp;B. Backup-E-Mail abgeschaltet), Gelb „noch kein Lauf“, Grün „letzter Lauf
+          erfolgreich“ und Rot eine gemeldete Störung; ein Hinweis über der Tabelle nennt die Frist, ab der ein
+          Ausbleiben gemeldet wird (z.&nbsp;B. „Meldung, wenn &gt; 26 h kein Erfolg“). Darunter lassen sich die
+          Überwachung ein-/ausschalten, die Empfängerliste für Systemmeldungen (ein Eintrag je Zeile, leer = alle
+          Administratoren mit hinterlegter E-Mail-Adresse), die Ausbleiben-Frist (26–168 Stunden) und der
+          Mindest-Speicherplatz (100–1.000.000 MB) einstellen. Solange ein Tageslauf (Serversicherung,
+          Wiederherstellungs-Probe) noch läuft oder gerade einen Fehlversuch wiederholt, wird in dieser Zeit kein
+          zusätzliches Ausbleiben gemeldet.</li>
+      </ul>
+      <h3 id="ueb-probe">Wiederherstellungs-Probe</h3>
+      <ul>
+        <li><strong>Wiederherstellungs-Probe:</strong> läuft automatisch einmal im Monat (ab 04:00 Uhr) und prüft die
+          neueste Tagessicherung einschließlich eines Datenbank-Integritätstests. Bei einer neu eingerichteten
+          Installation ohne ältere Tagessicherung entfällt die allererste Probe (sie läuft regulär erst im
+          Folgemonat); bestehende Installationen mit bereits vorhandenen Tagessicherungen führen die Probe wie
+          gewohnt zur nächsten Fälligkeit aus. Über den Knopf „Wiederherstellungs-Probe jetzt ausführen“ lässt sie
+          sich jederzeit manuell anstoßen.</li>
+      </ul>
+      <h3 id="ueb-testmail">Testmail</h3>
+      <ul>
+        <li><strong>Testmail:</strong> Der Knopf „Testmail senden“ verschickt eine Testnachricht an die wirksamen
+          Empfänger und zeigt je Empfänger das Ergebnis inkl. Fehlertext an. Gibt es keine wirksamen Empfänger,
+          erscheint der Hinweis „Keine Empfänger – bitte Adressen eintragen oder Admins eine E-Mail hinterlegen.“.
+          Schlägt der Versand an einen Empfänger fehl, werden die übrigen Empfänger nicht mehr versucht (derselbe
+          Mailserver wäre ohnehin betroffen) und als „Nicht versucht“ ausgewiesen.</li>
+      </ul>
+      <h3 id="ueb-meldungen">Systemmeldungen per E-Mail</h3>
+      <ul>
+        <li><strong>Systemmeldungen:</strong> Bei einem Fehlschlag, einem Ausbleiben (z.&nbsp;B. Zeitplaner läuft
+          nicht) oder einer anschließenden Entwarnung erhalten die Empfänger eine E-Mail mit Fehlercode (z.&nbsp;B.
+          „Fehlercode: SICHERUNG_FEHLER“), fester Fehlerbeschreibung und Handlungsempfehlung; je Job und Tag wird
+          höchstens eine Fehler-Mail verschickt. Erreicht mindestens ein Empfänger die Mail, bevor ein anderer
+          fehlschlägt, gilt die Meldung als zugestellt; für den nicht erreichten Empfänger erfolgt kein erneuter
+          Versandversuch. Nicht zustellbare Meldungen werden nach 7 Tagen nicht mehr
+          versucht und nach 90 Tagen gelöscht. Die Tabelle „Systemmeldungen“ und das Laufprotokoll zeigen den
+          Verlauf.</li>
+      </ul>
+      <h3 id="ueb-hinweis">Roter Admin-Hinweis</h3>
+      <ul>
+        <li><strong>Roter Admin-Hinweis:</strong> Besteht eine Störung bei einem aktiven Job oder läuft der
+          Zeitplaner nicht, erscheint nach der Anmeldung oben ein roter Hinweisbalken mit Kurztext (lesbarer
+          Jobname) und dem Knopf „Überwachung öffnen“. Für abgeschaltete Jobs (z.&nbsp;B. Backup-E-Mail) sowie für
+          länger als 7 Tage unzustellbare Systemmeldungen erscheint kein Dauer-Hinweis mehr. Der Balken lässt sich
+          für die laufende Sitzung schließen; erscheinen neue Hinweise, wird er erneut angezeigt. Beim Abmelden
+          wird die Markierung „geschlossen“ zurückgesetzt.</li>
+      </ul>
+      <div class="warn">Ein vollständiger Ausfall des Containers bzw. Hosts kann von der App selbst nicht erkannt
+        werden – richten Sie dafür zusätzlich eine externe Überwachung ein (siehe <code>docs/installation.md</code>).
+        Ist die Überwachung abgeschaltet (<code>aktiv=false</code>), werden auch Entwarnungen unterdrückt; wird sie
+        später wieder eingeschaltet, kann noch eine Entwarnung zu einer älteren, inzwischen eventuell bereits
+        behobenen Störung eintreffen.</div>
     </section>
 
     <section id="datensicherheit">
@@ -719,9 +798,234 @@
       <p>Die Liste wird automatisch aus der jeweiligen Installation erzeugt und ist daher nach jedem Update aktuell.
         Lizenztexte und Quellcode der Komponenten sind über die verlinkten Projektseiten bzw. im Ordner <code>vendor/</code> erhältlich.</p>
     </section>
+
+    </div>
   </main>
 </div>
 
-<footer class="doc">Baukalkulation ES · Bedienungsanleitung · Stand Version 3.0.37</footer>
+<footer class="doc">Baukalkulation ES · Bedienungsanleitung · Stand Version <span data-app-version>–</span></footer>
+<script>
+// Inhaltsverzeichnis, Volltext-Filter und Themen-Chips der Bedienungsanleitung.
+(function () {
+  'use strict';
+  var content = document.querySelector('main.content');
+  var eingabe = document.getElementById('anleitungFilter');
+  var chips = document.getElementById('teilChips');
+  var status = document.getElementById('filterStatus');
+  var keine = document.getElementById('keineTreffer');
+  var toc = document.getElementById('tocListe');
+  var teile = Array.prototype.slice.call(content.querySelectorAll('.teil'));
+  var aktiverTeil = '';
+
+  function norm(t) {
+    return String(t).toLowerCase()
+      .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  // Jedes Kapitel in Blöcke zerlegen: Einleitung + je Zwischenüberschrift ein Block.
+  var kapitel = [];
+  teile.forEach(function (teil) {
+    teil.querySelectorAll('section[id]').forEach(function (sec) {
+      var k = { sec: sec, teil: teil, titel: sec.querySelector('h2'), bloecke: [] };
+      var cur = null;
+      Array.prototype.slice.call(sec.children).forEach(function (el) {
+        if (el.tagName === 'H2') return;
+        if (el.tagName === 'H3' || !cur) {
+          cur = document.createElement('div');
+          cur.className = 'abschnitt';
+          sec.insertBefore(cur, el);
+          k.bloecke.push({ el: cur, h3: el.tagName === 'H3' ? el : null });
+        }
+        cur.appendChild(el);
+      });
+      k.titelText = norm(k.titel.textContent);
+      k.bloecke.forEach(function (b) { b.text = norm(b.el.textContent); });
+      kapitel.push(k);
+    });
+  });
+
+  // Inhaltsverzeichnis aus der Gliederung erzeugen.
+  teile.forEach(function (teil) {
+    var kopf = document.createElement('div');
+    kopf.className = 'toc-teil';
+    kopf.textContent = teil.querySelector('.teil-titel').textContent;
+    toc.appendChild(kopf);
+    kapitel.filter(function (k) { return k.teil === teil; }).forEach(function (k) {
+      var a = document.createElement('a');
+      a.href = '#' + k.sec.id;
+      a.textContent = k.titel.textContent;
+      toc.appendChild(a);
+      k.toc = a;
+      k.bloecke.forEach(function (b) {
+        if (!b.h3 || !b.h3.id) return;
+        var sub = document.createElement('a');
+        sub.href = '#' + b.h3.id;
+        sub.className = 'toc-sub';
+        sub.textContent = b.h3.textContent;
+        toc.appendChild(sub);
+        b.toc = sub;
+      });
+    });
+    teil._kopf = kopf;
+  });
+
+  // Themen-Chips
+  function chip(wert, text) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.teil = wert;
+    b.textContent = text;
+    b.setAttribute('aria-pressed', wert === aktiverTeil ? 'true' : 'false');
+    b.addEventListener('click', function () { aktiverTeil = wert; anwenden(); });
+    chips.appendChild(b);
+  }
+  chip('', 'Alle');
+  teile.forEach(function (t) { chip(t.dataset.teil, t.dataset.titel); });
+
+  function markierungenEntfernen() {
+    content.querySelectorAll('mark.treffer').forEach(function (m) {
+      var eltern = m.parentNode;
+      eltern.replaceChild(document.createTextNode(m.textContent), m);
+      eltern.normalize();
+    });
+  }
+
+  function muster(begriffe) {
+    var teilMuster = begriffe.map(function (b) {
+      return b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/ae/g, '(?:ae|ä)').replace(/oe/g, '(?:oe|ö)').replace(/ue/g, '(?:ue|ü)').replace(/ss/g, '(?:ss|ß)');
+    });
+    return new RegExp('(' + teilMuster.join('|') + ')', 'giu');
+  }
+
+  function markieren(el, re) {
+    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+    var knoten = [];
+    while (walker.nextNode()) knoten.push(walker.currentNode);
+    knoten.forEach(function (n) {
+      re.lastIndex = 0;
+      if (!re.test(n.nodeValue)) return;
+      var frag = document.createDocumentFragment();
+      var rest = n.nodeValue, pos = 0, m;
+      re.lastIndex = 0;
+      while ((m = re.exec(rest)) !== null) {
+        if (m[0] === '') { re.lastIndex++; continue; }
+        frag.appendChild(document.createTextNode(rest.slice(pos, m.index)));
+        var mark = document.createElement('mark');
+        mark.className = 'treffer';
+        mark.textContent = m[0];
+        frag.appendChild(mark);
+        pos = m.index + m[0].length;
+      }
+      frag.appendChild(document.createTextNode(rest.slice(pos)));
+      n.parentNode.replaceChild(frag, n);
+    });
+  }
+
+  function anwenden() {
+    var roh = eingabe.value.trim();
+    var begriffe = norm(roh).split(/\s+/).filter(Boolean);
+    var treffer = 0, trefferKapitel = 0;
+    markierungenEntfernen();
+    var markierbar = begriffe.filter(function (b) { return b.length > 1; });
+    var re = markierbar.length ? muster(markierbar) : null;
+
+    kapitel.forEach(function (k) {
+      var teilOk = !aktiverTeil || k.teil.dataset.teil === aktiverTeil;
+      var titelTreffer = begriffe.length > 0 && begriffe.every(function (b) { return k.titelText.indexOf(b) !== -1; });
+      var sichtbar = 0;
+      k.bloecke.forEach(function (b) {
+        var passt = teilOk && (!begriffe.length || titelTreffer ||
+          begriffe.every(function (t) { return b.text.indexOf(t) !== -1; }));
+        b.el.hidden = !passt;
+        if (b.toc) b.toc.hidden = !passt;
+        if (passt) {
+          sichtbar++;
+          if (re) markieren(b.el, re);
+        }
+      });
+      k.sec.hidden = sichtbar === 0;
+      k.toc.hidden = sichtbar === 0;
+      if (re && sichtbar && titelTreffer) markieren(k.titel, re);
+      if (sichtbar) { treffer += sichtbar; trefferKapitel++; }
+    });
+    teile.forEach(function (t) {
+      var leer = !t.querySelector('section[id]:not([hidden])');
+      t.hidden = leer;
+      t._kopf.hidden = leer;
+    });
+
+    chips.querySelectorAll('button').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.teil === aktiverTeil ? 'true' : 'false');
+    });
+    var gefiltert = begriffe.length > 0 || aktiverTeil !== '';
+    status.textContent = gefiltert
+      ? treffer + (treffer === 1 ? ' Abschnitt' : ' Abschnitte') + ' in ' + trefferKapitel + (trefferKapitel === 1 ? ' Kapitel' : ' Kapiteln')
+      : '';
+    keine.hidden = !gefiltert || treffer > 0;
+
+    var url = new URL(window.location.href);
+    if (roh) url.searchParams.set('q', roh); else url.searchParams.delete('q');
+    if (aktiverTeil) url.searchParams.set('teil', aktiverTeil); else url.searchParams.delete('teil');
+    window.history.replaceState(null, '', url.toString());
+  }
+
+  function zuruecksetzen() {
+    eingabe.value = '';
+    aktiverTeil = '';
+    anwenden();
+  }
+
+  // Sprungziel in ausgeblendetem Bereich: Filter aufheben, dann springen.
+  function zeigeAnker(id) {
+    var ziel = id && document.getElementById(id);
+    if (!ziel) return;
+    if (ziel.closest('[hidden]')) zuruecksetzen();
+    ziel.scrollIntoView();
+  }
+
+  var timer = null;
+  eingabe.addEventListener('input', function () {
+    clearTimeout(timer);
+    timer = setTimeout(anwenden, 120);
+  });
+  eingabe.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { zuruecksetzen(); }
+  });
+  document.getElementById('filterReset').addEventListener('click', function () { zuruecksetzen(); eingabe.focus(); });
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    var ziel = document.getElementById(id);
+    if (!ziel || !ziel.closest('[hidden]')) return;
+    e.preventDefault();
+    zeigeAnker(id);
+    window.history.replaceState(null, '', '#' + id);
+  });
+
+  // Kleine Bildschirme: Inhaltsverzeichnis zunächst eingeklappt.
+  if (window.matchMedia('(max-width: 820px)').matches) {
+    document.getElementById('tocDetails').open = false;
+  }
+
+  var start = new URL(window.location.href);
+  eingabe.value = start.searchParams.get('q') || '';
+  var startTeil = start.searchParams.get('teil') || '';
+  if (teile.some(function (t) { return t.dataset.teil === startTeil; })) aktiverTeil = startTeil;
+  anwenden();
+  if (window.location.hash) zeigeAnker(decodeURIComponent(window.location.hash.slice(1)));
+
+  // Installierte Version anzeigen (statt fester Angabe im Dokument).
+  fetch('api.php?action=check', { credentials: 'same-origin' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.version) return;
+      document.querySelectorAll('[data-app-version]').forEach(function (el) { el.textContent = j.version; });
+    })
+    .catch(function () { /* ohne Server (z. B. als Datei geöffnet) bleibt „–“ */ });
+})();
+</script>
 </body>
 </html>

@@ -1072,6 +1072,21 @@ final class SystemPlanerApiTest extends ApiTestCase
         $this->assertStringNotContainsString($admin2Pass, (string) $auditText);
     }
 
+    public function testSecretKeyAnzeigenLegtFehlendenSchluesselAn(): void
+    {
+        $this->setupAdmin();
+        $datei = $this->server->dataPath('secret.key');
+        if (is_file($datei)) {
+            unlink($datei);
+        }
+
+        $ok = $this->assertStatus(200, $this->api->post('secret_key_anzeigen', ['passwort' => self::ADMIN_PASS]));
+        $this->assertTrue((bool) ($ok['ok'] ?? false));
+        $this->assertFileExists($datei);
+        $this->assertSame(trim((string) file_get_contents($datei)), (string) ($ok['schluessel'] ?? ''));
+        $this->assertSame(SODIUM_CRYPTO_SECRETBOX_KEYBYTES, strlen((string) base64_decode((string) $ok['schluessel'], true)));
+    }
+
     public function testJobAnfordernErlaubtNasUndNasCommandUeberspringtBeiLock(): void
     {
         $this->setupAdmin();

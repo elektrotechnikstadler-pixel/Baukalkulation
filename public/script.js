@@ -601,6 +601,8 @@ async function init() {
   else if (appData.baustellen.length > 0) {
     selectBaustelle(appData.baustellen[0].id);
   }
+  // Initialisierung abgeschlossen (Signal für Klicktests, tests/e2e/fixtures.mjs)
+  document.body.dataset.appBereit = '1';
 
   // Falls Sync ausstehend, automatisch versuchen
   if (navigator.onLine && localStorage.getItem('bk_syncPending')) {
@@ -8119,7 +8121,7 @@ function importFromExcel(event) {
       renderSidebar();
       if (imported > 0) selectBaustelle(importedIds[0]);
 
-      const skipMsg = skipped > 0 ? `, ${skipped} Blatt/Bl—tter übersprungen` : '';
+      const skipMsg = skipped > 0 ? `, ${skipped} Blatt/Blätter übersprungen` : '';
       alert(`Import erfolgreich!\n${imported} Baustelle(n) importiert${skipMsg}.`);
     } catch (err) {
       console.error(err);
@@ -8318,7 +8320,7 @@ function bsMdHtml(uid, opts) {
       <span class="bs-md-arrow">▸</span>
     </div>
     <div class="bs-md-panel" id="bsMdPanel_${uid}" style="display:none">
-      <input type="text" class="form-control bs-md-search" id="bsMdS_${uid}" placeholder="Suchen—" autocomplete="off"
+      <input type="text" class="form-control bs-md-search" id="bsMdS_${uid}" placeholder="Suchen…" autocomplete="off"
         oninput="bsMdRender('${uid}')">
       <div class="bs-md-actions" style="padding:4px 8px;display:flex;gap:6px;border-bottom:1px solid var(--grey-100,#eee)">
         <button type="button" class="btn btn-sm btn-secondary" style="font-size:.7rem;padding:2px 8px" onclick="bsMdSelectAll('${uid}',true)">Alle</button>
@@ -8553,6 +8555,19 @@ async function _postBackupZip(action, file) {
   return { error: 'Passwort falsch.' };
 }
 
+// Übernimmt den vom Server wiederhergestellten Stand inkl. Revision. Kein saveData():
+// Der Server hat ihn bereits gespeichert; ein Speichern mit der alten baseRev würde
+// einen Speicherkonflikt mit sich selbst melden.
+function _wiederhergestelltenStandUebernehmen(data) {
+  appData = data;
+  appDataRev = (typeof data.rev === 'number') ? data.rev : null;
+  delete appData.rev;
+  migrateAppData();
+  try { appDataBaseline = JSON.parse(JSON.stringify(appData)); } catch (_) { appDataBaseline = null; }
+  try { localStorage.setItem('bk_appData', JSON.stringify(appData)); } catch (_) { /* Offline-Cache optional */ }
+  selectedId = null;
+}
+
 async function uploadAndRestoreBackup() {
   const input = document.getElementById('backupUploadInput');
   if (!input?.files?.length) { alert('Bitte zuerst ein ZIP-Archiv auswählen.'); return; }
@@ -8560,9 +8575,7 @@ async function uploadAndRestoreBackup() {
   try {
     const j = await _postBackupZip('backup_upload', input.files[0]);
     if (!j.ok || !j.data) { alert('Wiederherstellung fehlgeschlagen: ' + (j.error || 'Unbekannter Fehler')); return; }
-    appData    = j.data;
-    selectedId = null;
-    saveData();
+    _wiederhergestelltenStandUebernehmen(j.data);
     renderSidebar();
     showEmptyState();
     closeBackupModal();
@@ -8579,9 +8592,7 @@ async function uploadAndReplaceBackup() {
   try {
     const j = await _postBackupZip('backup_upload_replace', input.files[0]);
     if (!j.ok || !j.data) { alert('Ersetzen fehlgeschlagen: ' + (j.error || 'Unbekannter Fehler')); return; }
-    appData    = j.data;
-    selectedId = null;
-    saveData();
+    _wiederhergestelltenStandUebernehmen(j.data);
     renderSidebar();
     showEmptyState();
     closeBackupModal();
@@ -8598,9 +8609,7 @@ async function restoreFromBackup(dateKey) {
     const r = await fetch(`api.php?action=restore&date=${encodeURIComponent(dateKey)}`, { method: 'POST' });
     const j = await r.json();
     if (!j.ok || !j.data) { alert('Sicherung konnte nicht wiederhergestellt werden.' + (j.error ? '\n' + j.error : '')); return; }
-    appData    = j.data;
-    selectedId = null;
-    saveData();
+    _wiederhergestelltenStandUebernehmen(j.data);
     renderSidebar();
     showEmptyState();
     closeBackupModal();
@@ -11583,7 +11592,6 @@ function renderAllgemeinSettings(view, s) {
         ${chk('modul_auswertung','Auswertung (Projekt- & Mitarbeiter-Kennzahlen)')}
         ${chk('modul_aufmass','Aufmaß')}
         ${chk('modul_lager','Lagerbestand / Lagerhaltung')}
-        ${chk('modul_stundenauswertung','Stundenauswertung')}
         ${chk('modul_dashboard','Dashboard (Aufgaben, Notizen, Erinnerungen)')}
         ${chk('modul_vde0100','VDE 0100 Prüfprotokolle')}
         ${chk('modul_wissen','Wissenssammlung (Notizen, Dokumente, Links)')}
@@ -11709,9 +11717,9 @@ function renderAllgemeinSettings(view, s) {
       <!-- Erweiterte Zeiterfassung (gesetzeskonform) -->
       <div class="vw-karte" data-bereich="zeiterfassung" style="border:1px solid #e0e0e0;border-radius:8px;padding:16px;background:#fafafa">
         <h3 style="font-size:.95rem;margin-bottom:10px;color:var(--primary,#00B4D8)">Erweiterte Zeiterfassung</h3>
-        ${chk('erweiterte_zeiterfassung','Beginn, Ende & Pausen erfassen (— 16 ArbZG / EuGH-konform)')}
+        ${chk('erweiterte_zeiterfassung','Beginn, Ende & Pausen erfassen (§ 16 ArbZG / EuGH-konform)')}
         <p style="font-size:.78rem;color:#888;margin-top:6px">Aktiviert zusätzliche Felder: <strong>Von</strong>, <strong>Bis</strong>, <strong>Pause</strong>. Die Stunden werden automatisch berechnet. Prüfungen auf max. 10h/Tag und Pausenpflicht werden aktiviert.</p>
-        <p style="font-size:.78rem;color:#888;margin-top:2px">Deaktiviert ? nur Stundenfeld wie bisher.</p>
+        <p style="font-size:.78rem;color:#888;margin-top:2px">Deaktiviert → nur Stundenfeld wie bisher.</p>
         <hr style="border:none;border-top:1px solid #e0e0e0;margin:12px 0;">
         ${chk('gleitzeit_enabled','Gleitzeitkonto aktivieren (kumulierter Jahressaldo)')}
         <p style="font-size:.78rem;color:#888;margin-top:4px">Wenn deaktiviert, wird nur der monatliche Ist-/Soll-Vergleich angezeigt – kein Gleitzeitkonto-Saldo, keine Buchungen.</p>
@@ -13515,7 +13523,7 @@ async function maybeAskBrancheOnboarding() {
 
 async function runAutoImport() {
   const resEl = document.getElementById('autoImportResult');
-  if (resEl) resEl.textContent = 'Importiere—';
+  if (resEl) resEl.textContent = 'Importiere…';
   try {
     const r = await fetch('api.php?action=auto_import_stunden', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     const j = await r.json();
@@ -14606,7 +14614,7 @@ async function deleteRechnung(id) {
         body: JSON.stringify({ id })
       });
       const j = await r.json();
-      if (j.ok) { showNotification('Gel—scht.'); showRechnungenView(); }
+      if (j.ok) { showNotification('Gelöscht.'); showRechnungenView(); }
       else alert(j.error || 'Fehler.');
     } catch(e) { alert('Netzwerkfehler.'); }
   });
@@ -14614,7 +14622,7 @@ async function deleteRechnung(id) {
 
 async function downloadZugferd(rechnungId) {
   try {
-    showNotification('ZUGFeRD wird erstellt—', 'info');
+    showNotification('ZUGFeRD wird erstellt…', 'info');
     const r = await fetch('api.php?action=generate_zugferd', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ rechnungId })
@@ -15314,6 +15322,7 @@ async function deleteUser(username) {
     const j = await r.json();
     if (j.ok) {
       loadUserList();
+      loadVisibilityEditor();
     } else {
       document.getElementById('userMgmtError').textContent = j.error || 'Fehler.';
     }
@@ -17209,7 +17218,7 @@ function exportSeDesktopPDF() {
 
   // Gesetzeskonformer Hinweis
   const footerText1 = appSettings.erweiterte_zeiterfassung ? 'Beginn, Ende und Dauer der täglichen Arbeitszeit werden gesetzeskonform erfasst.' : 'Die Dauer der täglichen Arbeitszeit wird erfasst.';
-  html += `<p style="font-size:9px;color:#86868B;margin-top:16px;border-top:1px solid #E8E8ED;padding-top:8px">Arbeitszeitnachweis gemäß - 16 Abs. 2 ArbZG. ${footerText1} Dieser Nachweis ist vom Arbeitgeber mindestens zwei Jahre aufzubewahren.</p>`;
+  html += `<p style="font-size:9px;color:#86868B;margin-top:16px;border-top:1px solid #E8E8ED;padding-top:8px">Arbeitszeitnachweis gemäß § 16 Abs. 2 ArbZG. ${footerText1} Dieser Nachweis ist vom Arbeitgeber mindestens zwei Jahre aufzubewahren.</p>`;
   html += `</body></html>`;
 
   const w = window.open('', '_blank', 'width=900,height=700');
@@ -18393,7 +18402,7 @@ function exportStundenauswertungPDF() {
   });
 
   const footerText2 = appSettings.erweiterte_zeiterfassung ? 'Beginn, Ende und Dauer der täglichen Arbeitszeit werden gesetzeskonform erfasst. ' : '';
-  html += `<p style="font-size:9px;color:#86868B;margin-top:16px;border-top:1px solid #E8E8ED;padding-top:8px">Arbeitszeitnachweis gemäß - 16 Abs. 2 ArbZG. ${footerText2}Dieser Nachweis ist vom Arbeitgeber mindestens zwei Jahre aufzubewahren.</p>`;
+  html += `<p style="font-size:9px;color:#86868B;margin-top:16px;border-top:1px solid #E8E8ED;padding-top:8px">Arbeitszeitnachweis gemäß § 16 Abs. 2 ArbZG. ${footerText2}Dieser Nachweis ist vom Arbeitgeber mindestens zwei Jahre aufzubewahren.</p>`;
   html += `</body></html>`;
 
   const w = window.open('', '_blank', 'width=900,height=700');
@@ -19501,7 +19510,7 @@ function wpPopRenderInner(modal) {
       <p style="font-size:.73rem;color:#E65100;margin:5px 0 0;font-weight:600">⚠ Wird für alle sichtbaren Mitarbeiter eingetragen.</p>
     </div>
     <div style="display:flex;gap:6px;margin-top:10px">
-      <button class="btn btn-primary btn-sm" style="flex:1" onclick="wpPopAdd()">+ Hinzuf—gen</button>
+      <button class="btn btn-primary btn-sm" style="flex:1" onclick="wpPopAdd()">+ Hinzufügen</button>
       <button class="btn btn-secondary btn-sm" style="flex:1" onclick="wpPopClose()">Schließen</button>
     </div>`;
 }
@@ -22264,7 +22273,7 @@ async function maMailJetztSenden() {
 
 async function triggerStundenErinnerung() {
   const pre = document.getElementById('erinnerungTestOutput');
-  if (pre) { pre.style.display = ''; pre.textContent = 'Wird ausgeführt—'; }
+  if (pre) { pre.style.display = ''; pre.textContent = 'Wird ausgeführt…'; }
   try {
     const r = await fetch('api.php?action=trigger_erinnerung', { method: 'POST' });
     const j = await r.json();
@@ -22276,7 +22285,7 @@ async function triggerStundenErinnerung() {
 
 async function triggerMaterialErinnerung() {
   const pre = document.getElementById('erinnerungTestOutput');
-  if (pre) { pre.style.display = ''; pre.textContent = 'Wird ausgeführt—'; }
+  if (pre) { pre.style.display = ''; pre.textContent = 'Wird ausgeführt…'; }
   try {
     const r = await fetch('api.php?action=trigger_material_erinnerung', { method: 'POST' });
     const j = await r.json();
@@ -22442,7 +22451,7 @@ async function refreshWaQr() {
 // -- Verbindung testen ----------------------------------------
 async function testWaConnection() {
   const el = document.getElementById('waTestResult');
-  if (el) el.innerHTML = '<p style="color:var(--grey-400)">Teste Verbindung—</p>';
+  if (el) el.innerHTML = '<p style="color:var(--grey-400)">Teste Verbindung…</p>';
 
   try {
     const r = await fetch('whatsapp_api.php?action=test_connection');
@@ -22465,7 +22474,7 @@ async function testWaConnection() {
 
 // -- WhatsApp trennen -----------------------------------------
 async function logoutWa() {
-  if (!confirm('WhatsApp-Verkn—pfung wirklich trennen? Du musst danach erneut den QR-Code scannen.')) return;
+  if (!confirm('WhatsApp-Verknüpfung wirklich trennen? Du musst danach erneut den QR-Code scannen.')) return;
   try {
     const r = await fetch('whatsapp_api.php?action=logout', {
       method: 'POST',
@@ -24710,7 +24719,7 @@ async function submitChangePassword() {
 }
 
 // ============================================================
-// ADMIN: PASSWORT ZUR—CKSETZEN
+// ADMIN: PASSWORT ZURÜCKSETZEN
 // ============================================================
 async function adminResetPassword(username) {
   const newPw = prompt(`Neues Passwort für "${username}" eingeben (min. 6 Zeichen).\nDer Benutzer muss das Passwort beim nächsten Login ändern.`);

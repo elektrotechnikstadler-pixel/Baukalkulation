@@ -3,6 +3,7 @@ namespace App\Handlers;
 
 use App\Auth;
 use App\Services\AuditService;
+use App\Services\SecretBox;
 use App\Services\Jobs\JobProtokoll;
 use App\Services\Jobs\MeldungsZustellung;
 use App\Services\Jobs\NasAbgleich;
@@ -343,7 +344,13 @@ final class SystemJobActions
 
         $datei = rtrim(DATA_DIR, '/\\') . '/secret.key';
         if (!is_file($datei)) {
-            jsonOut(['error' => 'Schlüsseldatei nicht gefunden.'], 500);
+            // Frische Installation ohne bisher verschlüsseltes Passwort: Schlüssel jetzt anlegen,
+            // damit er vor dem ersten Speichern separat aufbewahrt werden kann.
+            try {
+                SecretBox::schluesselSicherstellen();
+            } catch (\Throwable $e) {
+                jsonOut(['error' => 'Schlüsseldatei konnte nicht angelegt werden.'], 500);
+            }
         }
         $schluessel = trim((string)file_get_contents($datei));
         AuditService::log('secret_key_anzeigen', 'Quelle=Datei');

@@ -41,6 +41,12 @@ final class SecretBox
         return str_starts_with($value, self::PREFIX);
     }
 
+    /** Legt DATA_DIR/secret.key an, falls noch kein Schlüssel existiert (z. B. für den Schlüssel-Export). */
+    public static function schluesselSicherstellen(): void
+    {
+        self::key();
+    }
+
     private static function key(): string
     {
         $env = getenv('BK_SECRET_KEY');

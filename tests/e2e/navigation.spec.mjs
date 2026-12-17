@@ -5,23 +5,11 @@
 // öffnen lassen, ohne dass die Auto-Prüfung aus fixtures.mjs anschlägt
 // (kein JS-Fehler, kein console.error, keine API-Antwort >= 500, kein
 // horizontaler Überlauf). Die vollständige, anleitungsbasierte Abdeckung
-// jedes Bereichs folgt in B7 (tests/e2e/anleitung.spec.mjs).
+// jedes Bereichs steht in den Kapitel-Specs (Zuordnung: tests/e2e/anleitung-abdeckung.json).
 // ============================================================
 
 import { test, expect } from './fixtures.mjs';
-import { loginUi } from './fixtures.mjs';
-
-/**
- * Tablet-Breite (<=1024px) klappt die Sidebar nach dem Laden automatisch ein
- * (checkSidebarResponsive() in script.js) – vor jedem Sidebar-Klick sicherstellen,
- * dass sie wieder offen ist, sonst ist der Button außerhalb des Viewports.
- */
-async function ensureSidebarOpen(page) {
-    const eingeklappt = await page.evaluate(() => document.body.classList.contains('sidebar-collapsed'));
-    if (eingeklappt) {
-        await page.getByRole('button', { name: 'Seitenleiste ein-/ausblenden' }).click();
-    }
-}
+import { loginUi, seitenleisteOeffnen } from './fixtures.mjs';
 
 test.describe('Navigation', () => {
     test('Hauptbereiche öffnen ohne Fehler', async ({ page, seed }, testInfo) => {
@@ -36,7 +24,7 @@ test.describe('Navigation', () => {
         } else {
             await expect(page).toHaveURL(/index\.html/);
             for (const name of ['Gesamtübersicht', 'Kundenstamm', 'Material-Katalog', 'Stunden-Katalog']) {
-                await ensureSidebarOpen(page);
+                await seitenleisteOeffnen(page);
                 await page.getByRole('button', { name }).click();
             }
         }

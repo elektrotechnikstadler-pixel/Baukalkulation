@@ -35,6 +35,22 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
+## In Vorbereitung
+
+### Geändert
+- **Bedienungsanleitung** neu gegliedert (Teile mit Inhaltsverzeichnis, Sprungmarken) und mit Filter
+  (Suchbegriff, Bereich; per `?q=`/`&teil=` verlinkbar).
+- **Klicktests (Playwright):** Specs für alle Kapitel der Anleitung (Desktop, Tablet, Smartphone, Mobile Light);
+  eine Prüfung stellt sicher, dass jede Sprungmarke der Anleitung von einem Klicktest abgedeckt ist.
+  Lexware-Aufrufe laufen im Test gegen einen Fake, App meldet Bereitschaft über `data-app-bereit`.
+
+### Behoben
+- „Schlüssel anzeigen“ lieferte bei frischer Installation HTTP 500 (Schlüsseldatei fehlte) – Schlüssel wird nun angelegt.
+- Wiederherstellen einer Datensicherung löste anschließend einen „Speicherkonflikt“ aus.
+- Gelöschter Benutzer blieb in der Sichtbarkeits-Liste stehen, bis die Seite neu geladen wurde.
+- Doppelte Modul-Checkbox „Stundenauswertung“ entfernt.
+- Fehlerhafte Zeichen in Texten („Suchen…“, „Blätter“, „+ Hinzufügen“ u. a.) und §-Angaben korrigiert.
+
 ## v3.0.50 – Ist/Soll: Mehrstunden grün, Wochen-/Monatssumme maßgeblich
 
 ### Geändert

@@ -105,7 +105,8 @@ async function startPhpServer(workerIndex) {
     const errorLog = path.join(workDir, 'php_errors.log');
     const serverLogFd = fs.openSync(path.join(workDir, 'server.log'), 'a');
 
-    const env = { ...process.env, BK_DATA_DIR: dataDir };
+    // Lexware Office nie echt aufrufen: Aufzeichnungen je API-Schlüssel (z. B. „fake-ok“), wie in tests/Support/TestServer.php.
+    const env = { ...process.env, BK_DATA_DIR: dataDir, BK_LEXOFFICE_FAKE_DIR: path.join(APP_ROOT, 'tests', 'fixtures', 'lexoffice', 'fake') };
     delete env.BK_UPDATE_REPO;
 
     // Gleicher Name wie tests/Support/TestServer.php: z.B. "-d extension=pdo_pgsql"
@@ -151,6 +152,105 @@ export async function loginUi(page, credentials) {
     await form.getByLabel('Passwort').fill(credentials.password);
     await form.getByRole('button', { name: 'Anmelden' }).click();
     await expect(page).toHaveURL(/(index|mobile)\.html/);
+    // index.html initialisiert asynchron (Daten laden, Startansicht, Seitenleiste auf
+    // Tablet-Breite einklappen) – erst danach ist die Oberfläche stabil klickbar.
+    if (/index\.html/.test(page.url())) {
+        await expect(page.locator('body')).toHaveAttribute('data-app-bereit', '1', { timeout: 15000 });
+    }
+}
+
+/**
+ * Test-Details mit Anleitungs-Ankern: `test('…', anleitung('#ze-urlaub'), async …)`.
+ * Die Anker verknüpfen den Test mit public/bedienungsanleitung.html (Wächter:
+ * anleitung.spec.mjs, Bericht: scripts/clicktest-befunde.mjs).
+ */
+export function anleitung(...anker) {
+    return { annotation: anker.map((a) => ({ type: 'anleitung', description: a })) };
+}
+
+const erwarteteServerfehler = new WeakMap();
+
+/**
+ * Erlaubt für diesen Test Antworten >= 500 auf passende URLs – nur für fachlich
+ * gewollte Fehler (z. B. Lexware lehnt ab → 502 mit Anpassungsvorschlägen).
+ */
+export function serverfehlerErwarten(page, muster) {
+    erwarteteServerfehler.set(page, [...(erwarteteServerfehler.get(page) || []), muster]);
+}
+
+/** Angemeldeter API-Client als Admin (z. B. um Module für einen Test einzuschalten). */
+export async function adminApi(bkApp) {
+    const api = new ApiSeeder(bkApp.baseUrl);
+    await api.post('login', bkApp.admin);
+    return api;
+}
+
+/** Schaltet Einstellungen (z. B. modul_wissen) per API um; wirkt ab dem nächsten Seitenaufruf. */
+export async function einstellungenSetzen(bkApp, werte) {
+    const api = await adminApi(bkApp);
+    await api.post('save_settings', werte);
+}
+
+/**
+ * Tablet-Breite (<=1024px) klappt die Sidebar nach dem Laden automatisch ein
+ * (checkSidebarResponsive() in script.js) – vor jedem Sidebar-Klick sicherstellen,
+ * dass sie wieder offen ist, sonst ist der Button außerhalb des Viewports.
+ */
+export async function seitenleisteOeffnen(page) {
+    const eingeklappt = await page.evaluate(() => document.body.classList.contains('sidebar-collapsed'));
+    if (eingeklappt) {
+        await page.getByRole('button', { name: 'Seitenleiste ein-/ausblenden' }).click();
+    }
+}
+
+/** Tablet: offene Seitenleiste (mit Overlay) per Tipp daneben schließen. */
+export async function seitenleisteSchliessen(page) {
+    const overlay = page.locator('#sidebarOverlay');
+    const dialogOffen = (await page.locator('.modal-overlay:visible, .kunde-form-overlay:visible').count()) > 0;
+    if (!dialogOffen && await overlay.isVisible()) {
+        await overlay.click({ position: { x: page.viewportSize().width - 20, y: 400 } });
+        await expect(overlay).toBeHidden();
+    }
+}
+
+/**
+ * Klickt einen Eintrag der Seitenleiste (Hauptnavigation). Öffnet der Eintrag einen
+ * Dialog asynchron (z. B. Archiv), `{ schliessen: false }` übergeben und die Leiste
+ * nach dem Dialog mit seitenleisteSchliessen() schließen.
+ */
+export async function seitenleiste(page, name, { schliessen = true } = {}) {
+    await seitenleisteOeffnen(page);
+    await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name, exact: true }).click();
+    if (schliessen) await seitenleisteSchliessen(page);
+}
+
+/** Öffnet einen Punkt aus dem Kopfzeilen-Menü „Zeitverwaltung“ bzw. „Verwaltung“. */
+export async function kopfmenue(page, menue, eintrag) {
+    await page.getByRole('button', { name: `${menue} ▾`, exact: true }).click();
+    await page.getByRole('banner').getByRole('button', { name: eintrag, exact: true }).click();
+}
+
+/** Öffnet Verwaltung → Allgemein und darin einen Bereich der Unternavigation. */
+export async function verwaltungBereich(page, bereich) {
+    await kopfmenue(page, 'Verwaltung', 'Allgemein');
+    await expect(page.getByRole('heading', { name: 'Allgemein - Einstellungen' })).toBeVisible();
+    const nav = page.locator('main').getByRole('navigation').filter({ has: page.getByRole('button', { name: 'Firma & Branding' }) });
+    // < 768 px: Unternavigation als Auswahlliste
+    const auswahl = page.locator('main select').filter({ hasText: 'Firma & Branding' });
+    await expect.poll(async () => (await nav.isVisible()) || (await auswahl.isVisible())).toBe(true);
+    if (await nav.isVisible()) {
+        await nav.getByRole('button', { name: bereich, exact: true }).click();
+    } else {
+        await auswahl.selectOption({ label: bereich });
+    }
+}
+
+/** Öffnet das Projekt aus der Projektliste der Seitenleiste. */
+export async function projektOeffnen(page, name) {
+    await seitenleisteOeffnen(page);
+    await page.getByRole('list', { name: 'Baustellen' }).getByText(name, { exact: false }).first().click();
+    await seitenleisteSchliessen(page);
+    await expect(page.locator('main').getByRole('heading', { level: 2 }).filter({ hasText: name })).toBeVisible();
 }
 
 export const test = base.extend({
@@ -186,14 +286,23 @@ export const test = base.extend({
         const kundeName = `E2E Kunde ${suffix}`;
         const kundeResp = await admin.post('save_kunde', { firma: kundeName });
 
+        // Der Server ist je Worker geteilt: vorhandene Projekte behalten und mit
+        // baseRev speichern, sonst meldet das Optimistic Locking ab dem 2. Test 409.
         const projektName = `E2E Projekt ${suffix}`;
-        await admin.post('save', { data: { baustellen: [{ id: 1, name: projektName, kundeId: kundeResp.kunde.id }] } });
+        const { data: bestand } = await admin.post('load');
+        const baustellen = Array.isArray(bestand?.baustellen) ? bestand.baustellen : [];
+        // nextBaustelleId kommt vom Server (MAX(id) inkl. archivierter Zeilen) – max+1 aus
+        // der Liste würde nach einem Archivieren eine belegte ID erneut vergeben.
+        const projektId = Math.max(Number(bestand?.nextBaustelleId) || 1,
+            baustellen.reduce((max, b) => Math.max(max, Number(b.id) || 0), 0) + 1);
+        baustellen.push({ id: projektId, name: projektName, kundeId: kundeResp.kunde.id });
+        await admin.post('save', { data: { ...bestand, baustellen }, baseRev: bestand?.rev ?? null });
 
         await use({
             admin: bkApp.admin,
             monteur: { username: monteurUser, password: MONTEUR_PASS },
             kunde: { id: kundeResp.kunde.id, firma: kundeName },
-            projekt: { id: 1, name: projektName },
+            projekt: { id: projektId, name: projektName },
         });
     },
 
@@ -210,7 +319,9 @@ export const test = base.extend({
             violations.push(`console.error: ${msg.text()}`);
         });
         page.on('response', (response) => {
-            if (response.status() >= 500) violations.push(`Serverfehler ${response.status()}: ${response.url()}`);
+            if (response.status() < 500) return;
+            if ((erwarteteServerfehler.get(page) || []).some((muster) => muster.test(response.url()))) return;
+            violations.push(`Serverfehler ${response.status()}: ${response.url()}`);
         });
         page.on('load', () => {
             page
