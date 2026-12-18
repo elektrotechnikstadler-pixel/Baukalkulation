@@ -35,6 +35,11 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
+## v3.0.52 – Sicherheitsupdate cakephp/database
+
+### Sicherheit
+- Abhängigkeit cakephp/database (über Phinx) auf 5.4.5 aktualisiert (GHSA-wx26-qj9p-3x29, SQL-Injection über Array-Parameter).
+
 ## v3.0.51 – Bedienungsanleitung mit Filter, Klicktests für alle Kapitel
 
 ### Geändert
