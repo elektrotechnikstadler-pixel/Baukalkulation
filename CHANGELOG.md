@@ -35,7 +35,7 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## In Vorbereitung
+## v3.0.51 – Bedienungsanleitung mit Filter, Klicktests für alle Kapitel
 
 ### Geändert
 - **Bedienungsanleitung** neu gegliedert (Teile mit Inhaltsverzeichnis, Sprungmarken) und mit Filter
