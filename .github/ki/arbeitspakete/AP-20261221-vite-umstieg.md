@@ -77,6 +77,32 @@ Nicht Teil:
 Jede Stufe bzw. jeder Bereich innerhalb einer Stufe ist ein eigener Commit (bei V2–V4 ein eigenes AP je
 Bereich mit Verweis auf dieses AP).
 
+### 2.4a Erster Anwendungsfall: Mail-Integration (geplant Januar 2027)
+
+Die Mail-Integration ist der erste neue Frontend-Bereich nach dieser Leitlinie (Vorgabe Nutzer 2026-12-21).
+Ihr AP enthält einen Abschnitt „Frontend nach Vite-Leitlinie“ mit:
+
+- **Neuer Code nur als ES-Modul:** `src/frontend/modules/mail/` (bzw. `modules/mail/frontend/`, falls die
+  Integration ein eigenes Modul mit `module.json` wird), eigener Entry in `vite.config.js`, Laden per
+  dynamischem `import()` aus `script.js`; keine neuen Funktionen in `script.js`/`mobile.html`. Die Brücke zu
+  bestehenden `onclick`-Aufrufen läuft nur über eine explizite `window`-Liste.
+- **Berührte Altstellen umziehen:** Die vorhandenen Mail-Dialoge im Frontend (Versand von Rechnung, Angebot,
+  VDE, DIN 1090, Wissen, Stundenauswertung; Fundstellen per grep `send_rechnung|send_angebot|send_vde|send_din1090`)
+  wandern in dasselbe Modul, wenn die Integration sie ändert. Andernfalls begründet das AP, warum sie bleiben.
+- **V0 als Vorbedingung:** Klärung der Altlasten (offene Frage 2) und der Test „referenzierte `dist/`-Dateien
+  existieren“ werden im Mail-AP mit erledigt, falls V0 bis dahin nicht umgesetzt ist.
+- **Mobil:** Braucht die Integration Funktionen in `mobile.html`, kommt der gemeinsame Teil nach
+  `src/frontend/shared/` und wird dort per `<script type="module">` geladen. Dazu gehört der Ladeweg aus V1
+  für Mobil; Offline-Fähigkeit gilt nur, wenn `sw.js` das Bundle precacht (2.5 Nr. 6).
+- **Tests nach 2.5:**
+  - Modul-Logik (Adressprüfung, Vorlagen/Platzhalter, Anhangsliste) als `tests/js/mail-*.test.mjs` per
+    `import`, Fälle als Daten.
+  - Backend wie gewohnt PHPUnit SQLite + PostgreSQL. SMTP/IMAP nur über einen injizierbaren Fake-Transport,
+    nie echte Postfächer und keine echten Adressen in Fixtures (E-034, E-037).
+  - Neuer Klicktest `tests/e2e/mail.spec.mjs` plus Kapitel in `anleitung-abdeckung.json`, gegen frischen
+    Build in allen 9 Projekten.
+- **Anleitung:** neues Kapitel in `public/bedienungsanleitung.html` (E-081).
+
 ### 2.5 Tests – Regeln für jeden Umzugsschritt
 
 1. **Vorher charakterisieren:** Bevor ein Bereich umzieht, muss sein Verhalten abgedeckt sein:
@@ -137,7 +163,7 @@ E-090 (Tests nur mit Begründung ändern), E-106/E-107 (Service Worker), E-108 (
 
 1. **TypeScript:** reines JS mit JSDoc (Vorschlag) oder TypeScript (`typescript` als devDependency, `tsc --noEmit` in der CI)?
 2. **Altlasten:** `.vue`/`.ts`-Dateien und Vitest-Specs unter `src/frontend/` entfernen (Vorschlag; Git-Historie bleibt) oder mit `vue`/`vitest` lauffähig machen?
-3. **Start:** V0 + V1 als nächstes eigenes AP, oder erst beim nächsten fachlichen Frontend-AP beginnen?
+3. **Start:** V0 + V1 als nächstes eigenes AP, oder zusammen mit der Mail-Integration im Januar 2027 (Vorschlag, siehe 2.4a)?
 
 **Freigabe G1:** ☐ durch Nutzer am … (Leitlinie 2.2 und Testregeln 2.5 gelten auf Wunsch des Nutzers bereits ab 2026-12-21)
 

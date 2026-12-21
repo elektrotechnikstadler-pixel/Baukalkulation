@@ -9,7 +9,8 @@
 - **Schrittweiser Umstieg des Frontends auf Vite (ES-Module):** Leitlinie und Testregeln in
   `AP-20261221-vite-umstieg.md` gelten ab sofort für jede Frontend-Änderung; Stufen V0–V5
   (Fundament, Ladeweg, abgegrenzte Bereiche, Mobil, Kern, PWA mit Workbox) brauchen je eigene
-  Freigabe. (Stand 2026-12-21)
+  Freigabe. Erster Anwendungsfall ist die Mail-Integration (Januar 2027): ihr Frontend entsteht direkt
+  als Vite-ES-Modul mit Tests nach Abschnitt 2.4a. (Stand 2026-12-21)
 - **Rechnungs-PDF in der Git-Historie:** `R26000174.pdf` ist aus dem Projekt entfernt, steckt aber
   noch in Commit `e2ec875` (Tag `v2.10.99-pre-restructure`). Endgültig entfernen hieße, die
   Historie umzuschreiben (alle Commit-Kennungen und der Tag ändern sich) – Entscheidung offen.

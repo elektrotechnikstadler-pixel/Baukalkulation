@@ -15,6 +15,7 @@
 ## 2. Plan
 
 <!-- Architekt: Ziel & Abgrenzung · Betroffene Dateien · Struktur (Vorlage copier-astral) · Berücksichtigte Erkenntnisse (E-Nr) · Schritte · Risiken · Abnahmekriterien · Offene Fragen -->
+<!-- Pflicht bei Frontend-Anteil: Abschnitt „Frontend nach Vite-Leitlinie“ (AP-20261221-vite-umstieg 2.5/2.9, E-109) – neuer Code als ES-Modul unter src/frontend/, berührte Altbereiche umziehen oder Verzicht begründen, Testregeln 2.5 -->
 
 **Freigabe G1:** ☐ durch Nutzer am …
 
