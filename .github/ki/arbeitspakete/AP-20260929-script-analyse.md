@@ -274,6 +274,9 @@ Bytes über die Leitung sinken spürbar nur durch Gzip/Brotli am Server bzw. C(2
 
 **Freigabe G1:** ☑ durch Nutzer am 2026-09-29 – Stufe 0 + A; Stufe B später. Übrige Fragen: Vorschlag des Architekten.
 
+> Nachtrag 2026-12-21: Stufe B und C werden durch den schrittweisen Vite-Umstieg
+> (`AP-20261221-vite-umstieg.md`) abgelöst – Aufteilen von `script.js` erfolgt dort als Umzug in ES-Module.
+
 ## 3. Umsetzung
 
 ## 4. Tests
