@@ -12593,7 +12593,7 @@ async function executeJahreswechsel() {
     try {
       const r = await fetch('api.php?action=save_settings', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ zeiterfassung_abschluss_jahr: 0 })
+        body: JSON.stringify({ zeiterfassung_abschluss_jahr: 0, zeiterfassung_abschluss_aufheben: true })
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || 'Fehler');
@@ -16937,6 +16937,7 @@ async function _reloadZeitDesktop(render = true) {
 
 function delSeDesktop(id) {
   if (!_zeitLoaded) { showNotification('Stundenerfassung nicht geladen – Löschen gesperrt. Bitte den Dialog schließen und erneut öffnen.', 'error'); return; }
+  if (!confirm('Eintrag löschen?')) return;
   const removed = zeitEntriesDesktop.filter(e => e.id === id);
   zeitEntriesDesktop = zeitEntriesDesktop.filter(e => e.id !== id);
   saveSeDesktopEntries()
@@ -17990,8 +17991,8 @@ function renderStundenauswertung() {
           <td>${esc(e.bemerkung||'')}</td>
           <td class="text-right">${(e.stunden||0).toFixed(2)}</td>
           <td>
-            <button class="icon-btn" onclick="saEditEntry('${esc(user.username)}',${e.id})" title="Bearbeiten">${ico('edit')}</button>
-            <button class="icon-btn danger" onclick="saDeleteEntry('${esc(user.username)}',${e.id})" title="Löschen">${ico('trash')}</button>
+            ${_zeJahrAbgeschlossen(e.datum) ? '<span title="Jahr abgeschlossen – nicht änderbar">🔒</span>' : `<button class="icon-btn" onclick="saEditEntry('${esc(user.username)}',${e.id})" title="Bearbeiten">${ico('edit')}</button>
+            <button class="icon-btn danger" onclick="saDeleteEntry('${esc(user.username)}',${e.id})" title="Löschen">${ico('trash')}</button>`}
           </td>
         </tr>`;
       });
@@ -18062,8 +18063,76 @@ function _hatUngespeicherteProjektAenderungen() {
   catch (e) { return true; }
 }
 
+// Stundenbuchungen bis einschließlich zeiterfassung_abschluss_jahr sind gesperrt (Server prüft ebenfalls).
+function _zeJahrAbgeschlossen(datum) {
+  const jahr = parseInt(appSettings?.zeiterfassung_abschluss_jahr) || 0;
+  return jahr > 0 && /^\d{4}-/.test(datum || '') && parseInt(datum.substring(0, 4)) <= jahr;
+}
+
+// Papierkorb: gelöschte Stundenbuchungen der letzten 90 Tage anzeigen und wiederherstellen.
+async function saPapierkorbOeffnen() {
+  document.getElementById('saPapierkorbOverlay')?.remove();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.id = 'saPapierkorbOverlay';
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  overlay.innerHTML = `<div class="modal-box" style="max-width:900px;max-height:90vh;overflow-y:auto">
+    <div class="modal-header"><h2>🗑 Papierkorb Stundenbuchungen</h2><button class="close-btn" onclick="document.getElementById('saPapierkorbOverlay')?.remove()">✕</button></div>
+    <div class="modal-body" id="saPapierkorbInhalt"><p class="hint-text">Lade…</p></div>
+  </div>`;
+  document.body.appendChild(overlay);
+  await saPapierkorbLaden();
+}
+
+async function saPapierkorbLaden() {
+  const box = document.getElementById('saPapierkorbInhalt');
+  if (!box) return;
+  try {
+    const r = await fetch('api.php?action=zeiterfassung_papierkorb');
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Fehler');
+    const liste = j.eintraege || [];
+    const hinweis = `<p class="hint-text" style="margin-bottom:10px">Gelöschte Stundenbuchungen bleiben ${j.aufbewahrungTage || 90} Tage im Papierkorb und können wiederhergestellt werden. Danach werden sie endgültig entfernt.</p>`;
+    if (!liste.length) { box.innerHTML = hinweis + '<p class="hint-text" style="text-align:center;padding:16px">Der Papierkorb ist leer.</p>'; return; }
+    const fmtDatum = d => d ? d.substring(0, 10).split('-').reverse().join('.') : '';
+    box.innerHTML = hinweis + `<div style="overflow-x:auto"><table class="data-table" style="width:100%">
+      <thead><tr><th>Mitarbeiter</th><th>Datum</th><th>Typ</th><th>Projekt</th><th class="text-right">Stunden</th><th>Gelöscht von</th><th>Gelöscht am</th><th></th></tr></thead>
+      <tbody>${liste.map(e => `<tr data-papierkorb-id="${e.id}">
+        <td>${esc(e.username)}</td>
+        <td>${fmtDatum(e.datum)}</td>
+        <td>${esc(_seEntryLabel({ typ: e.typ }))}</td>
+        <td>${esc(e.baustelleName || '')}</td>
+        <td class="text-right">${(Number(e.stunden) || 0).toFixed(2)}</td>
+        <td>${esc(e.geloeschtVon || '')}</td>
+        <td>${fmtDatum(e.geloeschtAm)} ${esc((e.geloeschtAm || '').substring(11, 16))}</td>
+        <td>${e.gesperrt ? '<span title="Jahr abgeschlossen – erst Abschluss aufheben">🔒</span>' : `<button class="btn btn-secondary btn-sm" onclick="saPapierkorbWiederherstellen(${e.id})">↩ Wiederherstellen</button>`}</td>
+      </tr>`).join('')}</tbody></table></div>`;
+  } catch (e) {
+    box.innerHTML = `<p class="hint-text" style="color:var(--danger)">${esc(e.message || 'Papierkorb konnte nicht geladen werden.')}</p>`;
+  }
+}
+
+async function saPapierkorbWiederherstellen(id) {
+  try {
+    const r = await fetch('api.php?action=zeiterfassung_wiederherstellen', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ id })
+    });
+    const j = await r.json();
+    if (!j.ok) { showNotification(j.error || 'Wiederherstellen fehlgeschlagen.', 'error'); return; }
+    showNotification('Eintrag wiederhergestellt.');
+    await _projektstandNachZeitAbgleich(j);
+    await saPapierkorbLaden();
+    const zr = await fetch('api.php?action=load_all_zeiterfassung');
+    const zj = await zr.json().catch(() => ({}));
+    if (zj.ok) saAllZeit = zj.data || {};
+    renderStundenauswertung();
+  } catch (e) { showNotification('Netzwerkfehler', 'error'); }
+}
+
 async function saDeleteEntry(username, entryId) {
-  if (!confirm('Eintrag löschen?')) return;
+  if (!confirm('Eintrag löschen?\n\nDer Eintrag kommt in den Papierkorb und kann 90 Tage lang wiederhergestellt werden.')) return;
   try {
     const r = await fetch('api.php?action=admin_delete_zeiterfassung', {
       method: 'POST',

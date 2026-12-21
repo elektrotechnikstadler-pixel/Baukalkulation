@@ -1003,6 +1003,23 @@ class BaustelleActions
             }
         }
 
+        // Abgeschlossene Jahre: Stundenbuchung darf nicht mehr umgebucht werden.
+        $abschluss = max(0, (int)(Auth::loadSettings($this->db)['zeiterfassung_abschluss_jahr'] ?? 0));
+        if ($abschluss > 0) {
+            $zeile = \App\Database::fetchOne(
+                $this->db,
+                "SELECT datum FROM zeiterfassung WHERE entryId = ? AND LOWER(username) = LOWER(?)",
+                [$zeitEntryId, $zeitUser]
+            );
+            if ($zeile && ZeiterfassungActions::imAbgeschlossenenJahr((string)$zeile['datum'], $abschluss)) {
+                jsonOut([
+                    'error'         => ZeiterfassungActions::abschlussFehlerText($abschluss),
+                    'code'          => 'jahr_abgeschlossen',
+                    'abschlussJahr' => $abschluss,
+                ], 403);
+            }
+        }
+
         $zeitRev = null;
         $dataRev = null;
         $gefunden = true;

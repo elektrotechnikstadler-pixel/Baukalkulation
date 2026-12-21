@@ -28,7 +28,7 @@ final class Importer
         'job_status', 'job_laeufe', 'job_auftraege', 'meldungen_outbox',
     ];
     /** Zeiterfassungs-Historie nur bei "Komplett ersetzen". */
-    private const REPLACE_ONLY_TABLES = ['zeiterfassung_log', 'zeiterfassung_meta'];
+    private const REPLACE_ONLY_TABLES = ['zeiterfassung_log', 'zeiterfassung_meta', 'zeiterfassung_papierkorb'];
 
     public function __construct(private readonly \PDO $db) {}
 

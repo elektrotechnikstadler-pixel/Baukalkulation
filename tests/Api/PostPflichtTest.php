@@ -65,6 +65,7 @@ final class PostPflichtTest extends ApiTestCase
         'set_sollstunden_tag', 'set_soll_tage_woche', 'set_urlaubstage',
         'save_gleitzeitkonto_buchung', 'admin_edit_zeiterfassung', 'admin_delete_zeiterfassung',
         'admin_add_zeiterfassung', 'save_wochenpruefung', 'save_tagespruefung',
+        'zeiterfassung_wiederherstellen',
         // PlanActions
         'save_wochenplanung', 'save_schnellnotiz', 'update_schnellnotiz', 'archive_schnellnotiz',
         'delete_schnellnotiz',
@@ -116,7 +117,7 @@ final class PostPflichtTest extends ApiTestCase
         'check', 'list_users', 'list_users_basic', 'get_user_profile', 'load', 'backups',
         'system_jobs_status', 'job_auftrag_status', 'system_hinweise', 'ueber', 'list_archive',
         'search_archive', 'view_archive', 'load_auswertung_archives', 'load_zeiterfassung',
-        'load_all_zeiterfassung', 'reconcile_bookings', 'diagnose_fehlbuchungen',
+        'load_all_zeiterfassung', 'zeiterfassung_papierkorb', 'reconcile_bookings', 'diagnose_fehlbuchungen',
         'get_zeiterfassung_historie', 'get_sollstunden', 'get_sollstunden_extended',
         'get_user_sollstunden', 'get_gleitzeitkonto_buchungen', 'get_jahreswechsel_data',
         'load_wochenpruefung', 'load_tagespruefung', 'load_wochenplanung',

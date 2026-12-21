@@ -2541,6 +2541,14 @@ async function flushOfflineQueue() {
           resolveMobileSaveConflict(j);
           return;
         }
+        // Jahr inzwischen abgeschlossen: Änderung ist dauerhaft unzulässig -> verwerfen, Serverstand laden.
+        if (action === 'save_zeiterfassung' && j && j.code === 'jahr_abgeschlossen') {
+          dequeueOffline(action);
+          await reloadMobileZeit();
+          renderStundenerfassung();
+          showToast('⚠ ' + (j.error || 'Jahr abgeschlossen') + ' Die Offline-Änderung wurde verworfen.');
+          continue;
+        }
         if (r.ok && j && j.ok) {
           dequeueOffline(action);
           flushed++;

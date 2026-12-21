@@ -53,6 +53,7 @@ class AdminActions
         $current = Auth::loadSettings($this->db);
         $allowed = array_diff(array_keys($current), Auth::SERVER_SETTINGS);
         $vorherLexSchluessel = (string)($current['lexoffice_api_key'] ?? '');
+        $vorherAbschluss = $current['zeiterfassung_abschluss_jahr'] ?? 0;
         foreach ($allowed as $key) {
             // Korrekturrunde 2 (AP-20261119-sammel-aenderungen B2d, Major): Geheimnisse
             // (SECRET_SETTINGS) nur mit ausdrücklich nicht-leerem Wert ändern; leer
@@ -79,6 +80,13 @@ class AdminActions
                     $current[$key] = trim((string)$this->body[$key]);
                 }
             }
+        }
+        // Den Abschluss der Stundenbuchungen nur ausdrücklich aufheben/zurücksetzen (Jahreswechsel-
+        // Assistent). Clients, die den gesamten Einstellungs-Stand zurücksenden, heben ihn so nie
+        // versehentlich mit einem veralteten Wert auf.
+        if ((int)($current['zeiterfassung_abschluss_jahr'] ?? 0) < (int)$vorherAbschluss
+            && empty($this->body['zeiterfassung_abschluss_aufheben'])) {
+            $current['zeiterfassung_abschluss_jahr'] = $vorherAbschluss;
         }
         // Neuer oder gelöschter Lexware-Schlüssel: alte Verbindungsprüfung gilt nicht mehr.
         if ($current['lexoffice_api_key'] !== $vorherLexSchluessel) {

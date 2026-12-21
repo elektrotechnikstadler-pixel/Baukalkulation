@@ -779,6 +779,14 @@ async function flushLightOfflineQueue() {
       if (merged) dequeueLightOffline();
       return;
     }
+    // Jahr inzwischen abgeschlossen: Änderung ist dauerhaft unzulässig -> verwerfen, Serverstand laden.
+    if (j && j.code === 'jahr_abgeschlossen') {
+      dequeueLightOffline();
+      await reloadLightZeit();
+      renderHistory();
+      toast((j.error || 'Jahr abgeschlossen') + ' Die Offline-Änderung wurde verworfen.', 'error');
+      return;
+    }
     if (r.ok && j && j.ok) {
       dequeueLightOffline();
       if (typeof j.zeitRev === 'number') lightZeitRev = j.zeitRev;
@@ -822,6 +830,12 @@ async function mergeLightOfflineQueue(offlineBody) {
       })
     }, 12000);
     const mj = await mr.json().catch(() => ({}));
+    if (mj && mj.code === 'jahr_abgeschlossen') {
+      await reloadLightZeit();
+      renderHistory();
+      toast((mj.error || 'Jahr abgeschlossen') + ' Die Offline-Änderung wurde verworfen.', 'error');
+      return true;
+    }
     if (!mr.ok || !mj.ok) return false;
 
     zeitEntries = merged;

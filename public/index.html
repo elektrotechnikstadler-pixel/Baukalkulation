@@ -720,6 +720,7 @@
             <label id="saShowClosedWrap" style="display:none;align-items:center;gap:5px;font-size:.8rem;color:#666;cursor:pointer" title="Abgeschlossene (ausgeblendete) Jahre einblenden">
               <input type="checkbox" id="saShowClosed" onchange="renderStundenauswertung()" style="cursor:pointer"> Abgeschlossene Jahre anzeigen
             </label>
+            <button class="btn btn-secondary btn-sm" id="saPapierkorbBtn" onclick="saPapierkorbOeffnen()" title="Gelöschte Stundenbuchungen der letzten 90 Tage wiederherstellen">🗑 Papierkorb</button>
           </div>
           <div id="saContent"></div>
         </div>
@@ -1006,7 +1007,7 @@
   <script src="angebot-kalkulation.js?v=1"></script>
   <script src="angebote.js?v=1"></script>
   <script src="pdf-umbruch.js?v=1"></script>
-  <script src="script.min.js?v=284"></script>
+  <script src="script.min.js?v=285"></script>
   <!-- Phase 5: ES-Modul-Bootstrap (Companion-Modus, läuft parallel zu script.js) -->
   <!-- ROLLBACK: diese Zeile entfernen → vollständiger Rollback auf v2.9.8 -->
   <script type="module" src="dist/core.js?v=100"></script>

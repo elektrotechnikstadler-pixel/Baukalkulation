@@ -82,6 +82,14 @@ class ZeiterfassungActions
         $settings  = Auth::loadSettings($this->db);
         $erweitert = !empty($settings['erweiterte_zeiterfassung']);
 
+        // Abgeschlossene Jahre: Buchungen bleiben unverändert erhalten (siehe abschlussImSaveSichern()).
+        $entries = $this->abschlussImSaveSichern(
+            $username,
+            array_values($entries),
+            !array_key_exists('fullSnapshot', $this->body) || !empty($this->body['fullSnapshot']),
+            $this->abschlussJahr($settings)
+        );
+
         // Audit: alte Einträge lesen
         $oldRows = Database::fetchAll($this->db, "SELECT entryId, datum, typ, baustelleId, stunden, bemerkung, von, bis, pause FROM zeiterfassung WHERE username = ?", [$username]);
 
@@ -195,6 +203,26 @@ class ZeiterfassungActions
             $now    = date('Y-m-d H:i:s');
             $quelle = $this->requestQuelle();
 
+            // Entfernte Einträge in den Papierkorb (wiederherstellbar, 90 Tage).
+            $behaltenIds = [];
+            $behaltenUuids = [];
+            foreach ($entries as $e) {
+                if (!is_array($e)) continue;
+                if (isset($e['id']) && $e['id'] !== '') $behaltenIds[(int)$e['id']] = true;
+                $u = trim((string)($e['clientUuid'] ?? ''));
+                if ($u !== '') $behaltenUuids[$u] = true;
+            }
+            $papierkorb = 0;
+            foreach (Database::fetchAll($this->db, "SELECT * FROM zeiterfassung WHERE username = ?", [$username]) as $alt) {
+                $bleibt = ($alt['entryId'] !== null && isset($behaltenIds[(int)$alt['entryId']]))
+                    || ((string)$alt['clientUuid'] !== '' && isset($behaltenUuids[(string)$alt['clientUuid']]));
+                if (!$bleibt) {
+                    $this->inPapierkorb($username, $alt, $username, $now);
+                    $papierkorb++;
+                }
+            }
+            if ($papierkorb > 0) $this->papierkorbBereinigen();
+
             $this->db->prepare("DELETE FROM zeiterfassung WHERE username = ?")->execute([$username]);
             $stmt = $this->db->prepare(
                 "INSERT INTO zeiterfassung
@@ -209,7 +237,8 @@ class ZeiterfassungActions
                 $stundenVal = (float)($e['stunden'] ?? 0);
                 $anteil     = $anteile[$i] ?? 1.0;
                 // Urlaub/Krank werden serverseitig immer mit Soll/Tag gutgeschrieben (Gleitzeit-neutral), halber Urlaubstag mit halbem Soll
-                if (in_array($typ, self::CREDITED_ABSENCE_TYPEN, true)) {
+                // Abgeschlossene Jahre: gespeicherte Gutschrift beibehalten (nicht mit neuem Soll neu berechnen).
+                if (in_array($typ, self::CREDITED_ABSENCE_TYPEN, true) && empty($e['_gesperrt'])) {
                     $stundenVal = $this->absenceStundenForDate((string)($e['datum'] ?? ''), $zeitCfg) * $anteil;
                 }
                 $eid  = isset($e['id']) && $e['id'] !== null ? (int)$e['id'] : 0;
@@ -2066,6 +2095,11 @@ class ZeiterfassungActions
         $pause   = (float)$feld('pause', $old['pause']);
         $anteil  = Sollzeit::tagesanteil(['typ' => $typ, 'tagesanteil' => $feld('tagesanteil', $old['tagesanteil'])]);
 
+        $abschluss = $this->abschlussJahr();
+        if (self::imAbgeschlossenenJahr((string)$old['datum'], $abschluss) || self::imAbgeschlossenenJahr($datum, $abschluss)) {
+            $this->abschlussFehler($abschluss);
+        }
+
         // Urlaub/Krank serverseitig immer mit Soll/Tag gutschreiben (Gleitzeit-neutral), halber Urlaubstag mit halbem Soll
         $zeitCfg = $this->loadUserZeitConfig($target);
         if (in_array($typ, self::CREDITED_ABSENCE_TYPEN, true)) {
@@ -2187,6 +2221,11 @@ class ZeiterfassungActions
 
         if (empty($dates)) jsonOut(['error' => 'Keine Arbeitstage im gewählten Zeitraum.'], 400);
 
+        $abschluss = $this->abschlussJahr($settings);
+        foreach ($dates as $d) {
+            if (self::imAbgeschlossenenJahr($d, $abschluss)) $this->abschlussFehler($abschluss);
+        }
+
         // Urlaubslimit prüfen (bestehende + neue Tage pro Jahr)
         if ($typ === 'urlaub') {
             $newByYear = [];
@@ -2277,6 +2316,8 @@ class ZeiterfassungActions
         if (!$old) jsonOut(['error' => 'Eintrag nicht gefunden.'], 404);
 
         $settings = Auth::loadSettings($this->db);
+        $abschluss = $this->abschlussJahr($settings);
+        if (self::imAbgeschlossenenJahr((string)$old['datum'], $abschluss)) $this->abschlussFehler($abschluss);
         $sync     = ['removed' => 0];
         $dataRev  = null;
         $this->db->beginTransaction();
@@ -2286,6 +2327,10 @@ class ZeiterfassungActions
                 $logStmt->execute([$target, $entryId, 'delete', json_encode($old, JSON_UNESCAPED_UNICODE), '', $_SESSION['username'], date('Y-m-d H:i:s')]);
             }
 
+            foreach (Database::fetchAll($this->db, "SELECT * FROM zeiterfassung WHERE username = ? AND entryId = ?", [$target, $entryId]) as $voll) {
+                $this->inPapierkorb($target, $voll, (string)($_SESSION['username'] ?? ''), date('Y-m-d H:i:s'));
+            }
+            $this->papierkorbBereinigen();
             $this->db->prepare("DELETE FROM zeiterfassung WHERE username = ? AND entryId = ?")->execute([$target, $entryId]);
 
             // Abgleich: zugehörige Auto-Import-Buchung entfernen – auch wenn es der letzte
@@ -2306,6 +2351,262 @@ class ZeiterfassungActions
     }
 
     /** Audit-Trail für bulk save (delete-all-reinsert pattern) */
+    // -------------------------------------------------------
+    // PAPIERKORB & ABSCHLUSS-SPERRE
+    // -------------------------------------------------------
+
+    /** Aufbewahrungsdauer gelöschter Stundenbuchungen im Papierkorb. */
+    public const PAPIERKORB_TAGE = 90;
+
+    /** Spalten, die beim Wiederherstellen aus dem Papierkorb übernommen werden. */
+    private const PAPIERKORB_SPALTEN = [
+        'entryId', 'datum', 'typ', 'baustelleId', 'stunden', 'bemerkung', 'von', 'bis', 'pause', 'stundenKatId',
+        'clientUuid', 'status', 'errorCode', 'errorMessage', 'baustelleName', 'createdAt', 'updatedAt', 'quelle', 'tagesanteil',
+    ];
+
+    /** Bis einschließlich dieses Jahres sind Stundenbuchungen abgeschlossen (0 = kein Abschluss). */
+    private function abschlussJahr(?array $settings = null): int
+    {
+        $settings ??= Auth::loadSettings($this->db);
+        return max(0, (int)($settings['zeiterfassung_abschluss_jahr'] ?? 0));
+    }
+
+    public static function imAbgeschlossenenJahr(string $datum, int $abschlussJahr): bool
+    {
+        if ($abschlussJahr <= 0 || !preg_match('/^(\d{4})-/', $datum, $m)) return false;
+        return (int)$m[1] <= $abschlussJahr;
+    }
+
+    public static function abschlussFehlerText(int $abschlussJahr): string
+    {
+        return "Die Stundenbuchungen bis einschließlich {$abschlussJahr} sind abgeschlossen und können nicht mehr "
+            . 'geändert oder gelöscht werden. Ein Administrator kann den Abschluss im Jahreswechsel-Assistenten aufheben.';
+    }
+
+    private function abschlussFehler(int $abschlussJahr): never
+    {
+        jsonOut([
+            'error'         => self::abschlussFehlerText($abschlussJahr),
+            'code'          => 'jahr_abgeschlossen',
+            'abschlussJahr' => $abschlussJahr,
+        ], 403);
+    }
+
+    /**
+     * save_zeiterfassung ersetzt alle Buchungen eines Benutzers. Buchungen abgeschlossener Jahre
+     * müssen unverändert mitgesendet werden (Abgleich über entryId, ohne entryId über clientUuid);
+     * neue, geänderte oder fehlende Buchungen dieser Jahre lehnt der Server ab. Fehlen sie in einem
+     * Teil-Stand (fullSnapshot = false), werden sie unverändert übernommen. Gespeichert werden immer
+     * die Werte aus der Datenbank – auch die Gutschrift für Urlaub/Krank wird nicht neu berechnet.
+     *
+     * @param list<mixed> $entries
+     * @return list<mixed>
+     */
+    private function abschlussImSaveSichern(string $username, array $entries, bool $fullSnapshot, int $abschlussJahr): array
+    {
+        if ($abschlussJahr <= 0) return $entries;
+        $gesperrt = [];
+        foreach (Database::fetchAll($this->db, "SELECT entryId, datum, typ, baustelleId, stunden, bemerkung, von, bis, pause, stundenKatId, clientUuid, tagesanteil FROM zeiterfassung WHERE username = ? ORDER BY pk", [$username]) as $r) {
+            if (self::imAbgeschlossenenJahr((string)$r['datum'], $abschlussJahr)) $gesperrt[] = $r;
+        }
+        $nachId = [];
+        $nachUuid = [];
+        foreach ($gesperrt as $k => $r) {
+            if ($r['entryId'] !== null) $nachId[(int)$r['entryId']] = $k;
+            if ((string)$r['clientUuid'] !== '') $nachUuid[(string)$r['clientUuid']] = $k;
+        }
+
+        $getroffen = [];
+        foreach ($entries as $i => $e) {
+            if (!is_array($e)) continue;
+            $eid  = isset($e['id']) && $e['id'] !== '' ? (int)$e['id'] : 0;
+            $uuid = trim((string)($e['clientUuid'] ?? ''));
+            $k = $eid > 0 ? ($nachId[$eid] ?? null) : ($uuid !== '' ? ($nachUuid[$uuid] ?? null) : null);
+            if ($k === null) {
+                if (self::imAbgeschlossenenJahr((string)($e['datum'] ?? ''), $abschlussJahr)) $this->abschlussFehler($abschlussJahr);
+                continue;
+            }
+            if (isset($getroffen[$k]) || !self::unveraendert($gesperrt[$k], $e)) $this->abschlussFehler($abschlussJahr);
+            $getroffen[$k] = true;
+            $entries[$i] = self::eintragAusZeile($gesperrt[$k]);
+        }
+        foreach ($gesperrt as $k => $r) {
+            if (isset($getroffen[$k])) continue;
+            if ($fullSnapshot) $this->abschlussFehler($abschlussJahr);
+            $entries[] = self::eintragAusZeile($r);
+        }
+        return $entries;
+    }
+
+    /** Vergleicht eine gespeicherte Buchung mit dem gesendeten Stand (nur fachliche Felder). */
+    private static function unveraendert(array $r, array $e): bool
+    {
+        $text = static fn(mixed $v): string => trim((string)($v ?? ''));
+        $id   = static fn(mixed $v): ?int => ($v === null || $v === '') ? null : (int)$v;
+        $typ  = $text($r['typ']);
+        if ($text($e['datum'] ?? '') !== $text($r['datum']) || $text($e['typ'] ?? '') !== $typ) return false;
+        if ($id($e['baustelleId'] ?? null) !== $id($r['baustelleId'])) return false;
+        if ($text($e['bemerkung'] ?? '') !== $text($r['bemerkung'])) return false;
+        if ($text($e['von'] ?? '') !== $text($r['von']) || $text($e['bis'] ?? '') !== $text($r['bis'])) return false;
+        if (abs((float)($e['pause'] ?? 0) - (float)$r['pause']) > 0.001) return false;
+        if (!in_array($typ, self::CREDITED_ABSENCE_TYPEN, true) && abs((float)($e['stunden'] ?? 0) - (float)$r['stunden']) > 0.005) return false;
+        if ($typ === 'urlaub' && array_key_exists('tagesanteil', $e)
+            && abs(Sollzeit::tagesanteil($e) - (float)$r['tagesanteil']) > 0.001) return false;
+        return true;
+    }
+
+    /** Gespeicherte Zeile im Eingabeformat von save_zeiterfassung. */
+    private static function eintragAusZeile(array $r): array
+    {
+        return [
+            'id'           => $r['entryId'] !== null ? (int)$r['entryId'] : null,
+            'datum'        => (string)$r['datum'],
+            'typ'          => (string)$r['typ'],
+            'baustelleId'  => $r['baustelleId'] !== null ? (int)$r['baustelleId'] : null,
+            'stunden'      => (float)$r['stunden'],
+            'bemerkung'    => (string)$r['bemerkung'],
+            'von'          => (string)$r['von'],
+            'bis'          => (string)$r['bis'],
+            'pause'        => (float)$r['pause'],
+            'stundenKatId' => $r['stundenKatId'] !== null ? (int)$r['stundenKatId'] : null,
+            'clientUuid'   => (string)$r['clientUuid'],
+            'tagesanteil'  => (float)$r['tagesanteil'],
+            '_gesperrt'    => true,
+        ];
+    }
+
+    /** Legt eine vollständige Zeile aus `zeiterfassung` im Papierkorb ab. */
+    private function inPapierkorb(string $username, array $zeile, string $geloeschtVon, string $now): void
+    {
+        unset($zeile['pk']);
+        $this->db->prepare(
+            "INSERT INTO zeiterfassung_papierkorb (username, entryId, datum, typ, stunden, baustelleName, daten, geloeschtVon, geloeschtAm)
+             VALUES (?,?,?,?,?,?,?,?,?)"
+        )->execute([
+            $username,
+            $zeile['entryId'] !== null ? (int)$zeile['entryId'] : null,
+            (string)($zeile['datum'] ?? ''),
+            (string)($zeile['typ'] ?? ''),
+            (float)($zeile['stunden'] ?? 0),
+            (string)($zeile['baustelleName'] ?? ''),
+            json_encode($zeile, JSON_UNESCAPED_UNICODE),
+            $geloeschtVon,
+            $now,
+        ]);
+    }
+
+    private static function papierkorbGrenze(): string
+    {
+        return date('Y-m-d H:i:s', strtotime('-' . self::PAPIERKORB_TAGE . ' days'));
+    }
+
+    /** Entfernt Papierkorb-Einträge, die älter als die Aufbewahrungsdauer sind. */
+    private function papierkorbBereinigen(): void
+    {
+        $this->db->prepare("DELETE FROM zeiterfassung_papierkorb WHERE geloeschtAm < ?")->execute([self::papierkorbGrenze()]);
+    }
+
+    /** zeiterfassung_papierkorb – gelöschte Stundenbuchungen der letzten 90 Tage */
+    public function papierkorbListe(): void
+    {
+        Auth::requireAuth();
+        if (!Auth::canDo($this->db, 'canSeeStundenauswertung')) {
+            jsonOut(['error' => 'Keine Berechtigung.'], 403);
+        }
+        $rows = Database::fetchAll(
+            $this->db,
+            "SELECT id, username, entryId, datum, typ, stunden, baustelleName, geloeschtVon, geloeschtAm
+               FROM zeiterfassung_papierkorb WHERE geloeschtAm >= ? ORDER BY geloeschtAm DESC, id DESC",
+            [self::papierkorbGrenze()]
+        );
+        $abschluss = $this->abschlussJahr();
+        $eintraege = array_map(static fn(array $r): array => [
+            'id'            => (int)$r['id'],
+            'username'      => (string)$r['username'],
+            'entryId'       => $r['entryId'] !== null ? (int)$r['entryId'] : null,
+            'datum'         => (string)$r['datum'],
+            'typ'           => (string)$r['typ'],
+            'stunden'       => (float)$r['stunden'],
+            'baustelleName' => (string)$r['baustelleName'],
+            'geloeschtVon'  => (string)$r['geloeschtVon'],
+            'geloeschtAm'   => (string)$r['geloeschtAm'],
+            'gesperrt'      => self::imAbgeschlossenenJahr((string)$r['datum'], $abschluss),
+        ], $rows);
+        jsonOut(['ok' => true, 'eintraege' => $eintraege, 'aufbewahrungTage' => self::PAPIERKORB_TAGE]);
+    }
+
+    /** zeiterfassung_wiederherstellen – Eintrag aus dem Papierkorb zurückholen */
+    public function papierkorbWiederherstellen(): void
+    {
+        Auth::requireAuth();
+        if (!Auth::canDo($this->db, 'canSeeStundenauswertung')) {
+            jsonOut(['error' => 'Keine Berechtigung.'], 403);
+        }
+        Auth::requirePost();
+        $id = (int)($this->body['id'] ?? 0);
+        if ($id <= 0) jsonOut(['error' => 'Ungültige Parameter.'], 400);
+
+        $p = Database::fetchOne($this->db, "SELECT * FROM zeiterfassung_papierkorb WHERE id = ? AND geloeschtAm >= ?", [$id, self::papierkorbGrenze()]);
+        if (!$p) jsonOut(['error' => 'Eintrag nicht im Papierkorb gefunden.'], 404);
+        $zeile = json_decode((string)$p['daten'], true);
+        if (!is_array($zeile)) jsonOut(['error' => 'Eintrag im Papierkorb ist unvollständig.'], 422);
+
+        $target   = (string)$p['username'];
+        $settings = Auth::loadSettings($this->db);
+        $abschluss = $this->abschlussJahr($settings);
+        if (self::imAbgeschlossenenJahr((string)($zeile['datum'] ?? ''), $abschluss)) $this->abschlussFehler($abschluss);
+
+        $werte = [];
+        foreach (self::PAPIERKORB_SPALTEN as $sp) {
+            if (array_key_exists($sp, $zeile)) $werte[$sp] = $zeile[$sp];
+        }
+        $now = date('Y-m-d H:i:s');
+        $werte['updatedAt'] = $now;
+        $werte['status'] = BuchungValidator::STATUS_VALID;
+        $werte['errorCode'] = '';
+        $werte['errorMessage'] = '';
+
+        $dataRev = null;
+        $this->db->beginTransaction();
+        try {
+            // Zwischenzeitlich vergebene entryId/clientUuid nicht doppelt belegen.
+            $eid = isset($werte['entryId']) ? (int)$werte['entryId'] : 0;
+            if ($eid <= 0 || Database::fetchOne($this->db, "SELECT 1 AS x FROM zeiterfassung WHERE username = ? AND entryId = ?", [$target, $eid])) {
+                $m = Database::fetchOne($this->db, "SELECT COALESCE(MAX(entryId),0) AS m FROM zeiterfassung WHERE username = ?", [$target]);
+                $eid = max((int)($m['m'] ?? 0), $eid) + 1;
+            }
+            $werte['entryId'] = $eid;
+            $uuid = trim((string)($werte['clientUuid'] ?? ''));
+            if ($uuid === '' || Database::fetchOne($this->db, "SELECT 1 AS x FROM zeiterfassung WHERE username = ? AND clientUuid = ?", [$target, $uuid])) {
+                $werte['clientUuid'] = self::newUuid();
+            }
+
+            $spalten = array_keys($werte);
+            $this->db->prepare(
+                'INSERT INTO zeiterfassung (username, ' . implode(', ', $spalten) . ') VALUES (?' . str_repeat(', ?', count($spalten)) . ')'
+            )->execute(array_merge([$target], array_values($werte)));
+            $this->db->prepare("DELETE FROM zeiterfassung_papierkorb WHERE id = ?")->execute([$id]);
+
+            if (!empty($settings['erweiterte_zeiterfassung'])) {
+                $this->db->prepare("INSERT INTO zeiterfassung_log (username, entryId, aktion, alteWerte, neueWerte, geaendertVon, geaendertAm) VALUES (?,?,?,?,?,?,?)")
+                    ->execute([$target, $eid, 'restore', '', json_encode($werte, JSON_UNESCAPED_UNICODE), (string)($_SESSION['username'] ?? ''), $now]);
+            }
+
+            if ($this->syncNachAdminAenderung($target, [])['changed']) {
+                $dataRev = \App\DataService::bumpRev($this->db, (string)($_SESSION['username'] ?? ''));
+            }
+            self::bumpZeitRev($this->db, $target);
+            $this->papierkorbBereinigen();
+            $this->db->commit();
+        } catch (\Throwable $ex) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            error_log('[bk] zeiterfassung_wiederherstellen fehlgeschlagen: ' . $ex->getMessage());
+            jsonOut(['error' => 'Eintrag konnte nicht wiederhergestellt werden.'], 500);
+        }
+
+        jsonOut(['ok' => true, 'username' => $target, 'entryId' => $eid, 'dataRev' => $dataRev]);
+    }
+
     // -------------------------------------------------------
     // JAHRESWECHSEL-ASSISTENT
     // -------------------------------------------------------

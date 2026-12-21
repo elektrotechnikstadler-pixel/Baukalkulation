@@ -40,6 +40,24 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
+## v3.0.53 – Papierkorb für Stundenbuchungen, Sperre abgeschlossener Jahre
+
+### Neu
+- **Papierkorb für Stundenbuchungen:** Gelöschte Einträge (Stundenerfassung, Stundenauswertung,
+  Jahresplanung, Mobil) werden 90 Tage in der neuen Tabelle `zeiterfassung_papierkorb` aufbewahrt
+  und lassen sich in der Stundenauswertung über „🗑 Papierkorb“ wiederherstellen
+  (Recht „Stundenauswertung sehen“). Neue Aktionen `zeiterfassung_papierkorb` (GET) und
+  `zeiterfassung_wiederherstellen` (POST). Die Tabelle ist im Backup enthalten (nur beim Ersetzen eingespielt).
+- **Abgeschlossene Jahre gesperrt:** Stundenbuchungen bis einschließlich `zeiterfassung_abschluss_jahr`
+  sind serverseitig gegen Ändern, Löschen, Nachtragen, Umbuchen (`move_position`) und Wiederherstellen
+  gesperrt (HTTP 403, Code `jahr_abgeschlossen`). Unverändert mitgesendete Einträge beim Speichern
+  bleiben erlaubt; gespeicherte Urlaubs-/Krankstunden werden nicht mehr neu berechnet.
+  Der Abschluss lässt sich nur noch ausdrücklich im Jahreswechsel-Assistenten aufheben
+  (`zeiterfassung_abschluss_aufheben`), nicht versehentlich über ein Speichern alter Einstellungen.
+
+### Behoben
+- Löschen eines eigenen Eintrags in der Stundenerfassung (PC) fragte nicht nach.
+
 ## v3.0.52 – Sicherheitsupdate cakephp/database
 
 ### Sicherheit
