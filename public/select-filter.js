@@ -31,12 +31,11 @@
     sel.parentNode.insertBefore(input, sel);
 
     let alle = [];
-    let eigen = false;
+    let beobachter = null;
     const merken = () => { alle = Array.from(sel.options).map(o => o.cloneNode(true)); };
     const anwenden = () => {
       const q = input.value;
       const wert = sel.value;
-      eigen = true;
       while (sel.firstChild) sel.removeChild(sel.firstChild);
       alle.forEach(o => {
         if (!q || o.value === '' || o.value === '0' || o.value === wert || passt(o.textContent + ' ' + (o.dataset.nr || ''), q)) {
@@ -44,16 +43,17 @@
         }
       });
       sel.value = wert;
-      eigen = false;
+      // Eigene Änderungen verwerfen – der Observer läuft asynchron, sonst Endlosschleife (Seite hängt).
+      if (beobachter) beobachter.takeRecords();
     };
     merken();
     input.addEventListener('input', anwenden);
     if (global.MutationObserver) {
-      new global.MutationObserver(() => {
-        if (eigen) return;
+      beobachter = new global.MutationObserver(() => {
         merken();
         if (input.value) anwenden();
-      }).observe(sel, { childList: true });
+      });
+      beobachter.observe(sel, { childList: true });
     }
     sel._bkFilter = { input, anwenden, merken };
     return input;

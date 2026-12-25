@@ -14,8 +14,8 @@
 - **Fahrplan Sicherheit/Performance/Struktur (AP-01 … AP-27):** in
   `AP-20261221-roadmap-verbesserung.md` aufgenommen; Teilpakete einzeln freigeben. Vorrang
   AP-01 (Login: Sperrfrist statt dauerhafter Kontosperre nach 3 Fehlversuchen, Proxy-IP) und
-  AP-02 (CSRF-Token zusätzlich zur Origin-Prüfung). Offen: ob Klicktests (AP-12) teilweise
-  automatisch in der CI laufen sollen. (Stand 2026-12-21)
+  AP-02 (CSRF-Token zusätzlich zur Origin-Prüfung). Entschieden: bisherige Regeln bleiben
+  (Klicktests nur auf Anforderung, AP-09/10/22 als Stufen des Vite-AP). (Stand 2026-12-25)
 - **Rechnungs-PDF in der Git-Historie:** `R26000174.pdf` ist aus dem Projekt entfernt, steckt aber
   noch in Commit `e2ec875` (Tag `v2.10.99-pre-restructure`). Endgültig entfernen hieße, die
   Historie umzuschreiben (alle Commit-Kennungen und der Tag ändern sich) – Entscheidung offen.
@@ -44,6 +44,18 @@
   Zeit vor der Datenbankumstellung. (Stand 2026-10-07)
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
+
+## v3.0.54 – Auswahlfilter Kunde/Projekt hängt nicht mehr
+
+### Behoben
+- **Suchfeld vor Kunde-/Projekt-Auswahllisten** (z. B. Wissenssammlung „Dokument/Notiz anlegen“,
+  Desktop und Mobil): Tippen ließ die Seite einfrieren – der Filter löste sich über den
+  (asynchronen) MutationObserver endlos selbst erneut aus und ersetzte dabei die Gesamtliste durch
+  die gefilterte. Eigene Änderungen werden jetzt verworfen (`takeRecords`). Upload in der
+  Wissenssammlung geprüft (Backend-Tests und Browser-Durchlauf mit Kunde/Projekt-Zuordnung).
+
+### Geändert
+- Fahrplan AP-20261221-roadmap-verbesserung: Entscheidung „bisherige Regeln beibehalten“ eingetragen.
 
 ## v3.0.53 – Papierkorb für Stundenbuchungen, Sperre abgeschlossener Jahre
 

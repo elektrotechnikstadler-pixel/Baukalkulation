@@ -16,14 +16,18 @@ am Stück** umgesetzt: Jedes Teilpaket AP-01 … AP-27 bekommt bei Start ein eig
 Reihenfolge laut Abschnitt „Sinnvolle Reihenfolge“; Sicherheitspakete AP-01 … AP-04 zuerst.
 
 **Vorrang:** Bei Widersprüchen gelten `AGENTS.md`, `.github/ki/erkenntnisse.md` und bereits
-freigegebene APs, bis der Nutzer ausdrücklich anders entscheidet. Bekannte Widersprüche:
+freigegebene APs, bis der Nutzer ausdrücklich anders entscheidet.
 
-| Stelle im Fahrplan | Geltende Regel | Bis zur Entscheidung |
+**Entscheidung Nutzer (2026-12-25):** „die bisherigen Regeln beibehalten, arbeitsplan so abspeichern“ –
+die Spalte „Entschieden“ gilt verbindlich; der Fahrplan bleibt als Text unverändert gespeichert.
+Bekannte Widersprüche:
+
+| Stelle im Fahrplan | Geltende Regel | Entschieden (bisherige Regel gilt) |
 |---|---|---|
-| AP-12 „Klicktests in Push- und Pull-Request-CI“, „Keine Browser-Suite nur manuell“ | AGENTS.md: Klicktests nur auf ausdrückliche Aufforderung; `ci.yml` Job `clicktest` nur bei `workflow_dispatch` | Klicktests bleiben manuell; AP-12 vor Start mit dem Nutzer klären (z. B. kleine kritische Teilmenge automatisch) |
-| AP-09 „Vue-Komponenten“, Bereiche „vollständig migrieren“ | AP-20261221-vite-umstieg (E-109): schrittweise, Bereich nur bei ohnehin nötiger Änderung oder freigegebener Stufe; kein Framework-Wechsel ohne Freigabe (Vue bisher nur `SessionBadge.vue`) | AP-09/AP-10 laufen **als Stufen des Vite-AP** (V2–V4), nicht parallel |
-| Repository-Regel „Frontend-Änderungen mit Vite- und Playwright-Tests prüfen“ | Testregeln Vite-AP 2.5: `tests/js` immer, Kapitel-Klicktests nur auf Anforderung | Testregeln des Vite-AP gelten |
-| AP-08 „ZeiterfassungActions aufteilen“ | Nur mit eigener Freigabe; große Refactorings nie nebenbei (Ausführungsvorgabe 4) | Erst nach AP-07 |
+| AP-12 „Klicktests in Push- und Pull-Request-CI“, „Keine Browser-Suite nur manuell“ | AGENTS.md: Klicktests nur auf ausdrückliche Aufforderung; `ci.yml` Job `clicktest` nur bei `workflow_dispatch` | Klicktests bleiben manuell (nur auf ausdrückliche Aufforderung); AP-12 entfällt in der CI-Form |
+| AP-09 „Vue-Komponenten“, Bereiche „vollständig migrieren“ | AP-20261221-vite-umstieg (E-109): schrittweise, Bereich nur bei ohnehin nötiger Änderung oder freigegebener Stufe; kein Framework-Wechsel ohne Freigabe (Vue bisher nur `SessionBadge.vue`) | AP-09/AP-10/AP-22 laufen **als Stufen des Vite-AP** (V2–V4), nicht parallel; Vue/Framework nur mit Freigabe |
+| Repository-Regel „Frontend-Änderungen mit Vite- und Playwright-Tests prüfen“ | Testregeln Vite-AP 2.5: `tests/js` immer, Kapitel-Klicktests nur auf Anforderung | Testregeln des Vite-AP gelten (`tests/js` immer, Klicktests nur auf Anforderung) |
+| AP-08 „ZeiterfassungActions aufteilen“ | Nur mit eigener Freigabe; große Refactorings nie nebenbei (Ausführungsvorgabe 4) | Erst nach AP-07, mit eigener Freigabe |
 
 **Ist-Abgleich (Stichprobe 2026-12-21, vor Start je Teilpaket vollständig wiederholen):**
 

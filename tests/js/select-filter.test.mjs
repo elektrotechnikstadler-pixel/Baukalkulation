@@ -92,3 +92,30 @@ test('Kunde/Projekt-Auswahlen sind mit Suchfeld markiert', async () => {
   assert.match(aufmass, /id="afBaustelle"[^>]*data-bk-filter/);
   for (const h of [index, mobile, sw]) assert.match(h, /select-filter\.js\?v=\d+/);
 });
+
+test('Eigene Änderungen lösen den (asynchronen) Observer nicht erneut aus – keine Endlosschleife', () => {
+  const beobachter = [];
+  class MO {
+    constructor(cb) { this.cb = cb; this.records = []; beobachter.push(this); }
+    observe(el) { const melden = () => this.records.push({}); for (const m of ['appendChild', 'removeChild']) { const f = el[m].bind(el); el[m] = c => { melden(); return f(c); }; } }
+    takeRecords() { const r = this.records; this.records = []; return r; }
+  }
+  const ctx = { MutationObserver: MO };
+  vm.createContext(ctx);
+  vm.runInContext(js, ctx);
+  const sel = new Select();
+  sel.ownerDocument = { createElement: t => new El(t) };
+  new El('label').appendChild(sel);
+  KUNDEN.forEach(([v, t]) => { const o = new El('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
+  const input = ctx.bkSelectFilter(sel);
+  // Microtask-Zustellung nachbilden: solange Records anstehen, Callback aufrufen
+  const zustellen = () => { let n = 0; for (const b of beobachter) { while (b.records.length) { if (++n > 20) return false; b.cb(b.takeRecords()); } } return true; };
+  input.value = 'schmid';
+  input.listeners.input();
+  assert.ok(zustellen(), 'Observer feuert endlos');
+  assert.deepEqual(sel.options.map(o => o.value), ['', '2', '3']);
+  input.value = '';
+  input.listeners.input();
+  assert.ok(zustellen());
+  assert.deepEqual(sel.options.map(o => o.value), ['', '1', '2', '3'], 'Gesamtliste darf nicht durch gefilterte ersetzt werden');
+});
