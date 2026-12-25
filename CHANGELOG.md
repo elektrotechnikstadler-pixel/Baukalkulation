@@ -12,7 +12,7 @@
   Freigabe. Erster Anwendungsfall ist die Mail-Integration (Januar 2027): ihr Frontend entsteht direkt
   als Vite-ES-Modul mit Tests nach Abschnitt 2.4a. (Stand 2026-12-21)
 - **Fahrplan Sicherheit/Performance/Struktur (AP-01 … AP-27):** in
-  `AP-20261221-roadmap-verbesserung.md` aufgenommen; Teilpakete einzeln freigeben. Vorrang
+  `AP-20261225-januar-roadmap-und-email.md` aufgenommen; Teilpakete einzeln freigeben. Vorrang
   AP-01 (Login: Sperrfrist statt dauerhafter Kontosperre nach 3 Fehlversuchen, Proxy-IP) und
   AP-02 (CSRF-Token zusätzlich zur Origin-Prüfung). Offen: ob Klicktests (AP-12) teilweise
   automatisch in der CI laufen sollen. (Stand 2026-12-21)

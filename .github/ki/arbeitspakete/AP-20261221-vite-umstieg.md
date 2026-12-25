@@ -178,4 +178,4 @@ E-090 (Tests nur mit Begründung ändern), E-106/E-107 (Service Worker), E-108 (
 
 ## 6. Lernpunkte
 
-> **Bezug Fahrplan (2026-12-21):** AP-09 (Legacy/Vite konsolidieren), AP-10 (PDF/Excel/pdf.js lazy laden) und AP-22 (Barrierefreiheit) aus `AP-20261221-roadmap-verbesserung.md` werden als Stufen dieses APs umgesetzt, nicht parallel.
+> **Bezug Fahrplan (2026-12-21):** AP-09 (Legacy/Vite konsolidieren), AP-10 (PDF/Excel/pdf.js lazy laden) und AP-22 (Barrierefreiheit) aus `AP-20261225-januar-roadmap-und-email.md` werden als Stufen dieses APs umgesetzt, nicht parallel.
