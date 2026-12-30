@@ -45,6 +45,14 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
+## v3.0.55 – Mobil: Lexware-Rechnungen im offenen Betrag
+
+### Behoben
+- **Mobil (`mobile.html`):** Bezahlte Rechnungen und Abschläge aus Lexware Office wurden beim offenen Betrag
+  (Projektliste, Projektdetail, Abschläge) nicht abgezogen – Desktop tat das bereits. Mobil lädt jetzt dieselben
+  Netto-Summen (`bezahlt_summen`, nur mit Preisrecht und aktivem Modul), merkt sich den letzten Stand für offline und
+  zeigt den Betrag unter „Abschläge“ als eigene Zeile „Lexware Office“.
+
 ## v3.0.54 – Auswahlfilter Kunde/Projekt hängt nicht mehr
 
 ### Behoben

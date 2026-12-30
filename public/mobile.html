@@ -2082,6 +2082,7 @@ function applyPermissions() {
 
 function applyModuleSettings() {
   const s = appSettings;
+  lexSummenLadenMobile();
   if (s.modul_wochenplanung === false) {
     const el = document.getElementById('btnWochenplanungMobile');
     if (el) el.style.display = 'none';
@@ -2859,8 +2860,35 @@ function calcTotals(b) {
     if (p) pSum += p.preis * anz;
   });
   (b.abschlaege  || []).forEach(r => { absSum += r.betrag; });
+  // Bezahlte Rechnungen/Abschläge aus Lexware Office, netto – wie Desktop (projektLexwareBezahlt)
+  const lexSum = lexBezahltMobile(b.id);
+  absSum += lexSum;
   const grand = matSum + azSum + pSum;
-  return { matSum, azSum, pSum, grand, absSum, offen: grand - absSum };
+  return { matSum, azSum, pSum, grand, absSum, lexSum, offen: grand - absSum };
+}
+
+// ── Lexware Office: bezahlte Beträge je Projekt (lokaler Spiegel, Endpunkt bezahlt_summen) ──
+// Zuletzt geladener Stand bleibt für offline erhalten.
+let lexSummenMobile = (() => { try { return JSON.parse(localStorage.getItem('bk_lex_bezahlt') || '{}') || {}; } catch (e) { return {}; } })();
+function lexBezahltMobile(projektId) {
+  if (appSettings.modul_lexoffice !== true || !canDo('canSeePrices')) return 0;
+  return Number(lexSummenMobile[String(projektId)]) || 0;
+}
+async function lexSummenLadenMobile() {
+  if (appSettings.modul_lexoffice !== true || !canDo('canSeePrices')) return;
+  try {
+    const r = await fetch('api.php?action=module&module=lexoffice&sub=bezahlt_summen');
+    const j = await r.json();
+    if (!r.ok || !j.ok) return;
+    const neu = j.summen || {};
+    if (JSON.stringify(neu) === JSON.stringify(lexSummenMobile)) return;
+    lexSummenMobile = neu;
+    try { localStorage.setItem('bk_lex_bezahlt', JSON.stringify(neu)); } catch (e) { /* Speicher voll */ }
+    const sichtbar = id => { const el = document.getElementById(id); return !!el && !el.classList.contains('hidden'); };
+    if (sichtbar('viewList')) renderList();
+    if (sichtbar('viewDetail')) renderDetail();
+    if (sichtbar('viewAbschlaege')) renderAbschlaege();
+  } catch (e) { /* offline: letzter Stand bleibt */ }
 }
 
 function confirmDelete(message, onConfirm) {
@@ -3098,6 +3126,7 @@ async function showDetail(id) {
   document.getElementById('detailTitle').textContent = b.name;
   showView('viewDetail');
   renderDetail();
+  lexSummenLadenMobile();
 }
 
 function renderDetail() {
@@ -4230,8 +4259,19 @@ function renderAbschlaege() {
       </div>
     </div>`;
 
+  if (t.lexSum > 0.005) {
+    html += `<div class="section-label">Lexware Office</div><div class="card price-sensitive">
+        <div class="list-row">
+          <div class="list-row-icon">🧾</div>
+          <div class="list-row-body">
+            <div class="list-row-title">Bezahlte Rechnungen/Abschläge</div>
+            <div class="list-row-sub">netto · aus Lexware Office</div>
+          </div>
+          <div class="list-row-right"><div class="list-row-amount">${fmt(t.lexSum)}</div></div>
+        </div></div>`;
+  }
   if ((b.abschlaege||[]).length === 0) {
-    html += `<div class="empty-state" style="padding:30px 24px"><div class="icon" style="font-size:2.5rem">${ico('creditCard','ico-2xl')}</div><h3>Keine Abschläge</h3><p>Tippen Sie auf + um einen Abschlag hinzuzufügen.</p></div>`;
+    if (t.lexSum <= 0.005) html += `<div class="empty-state" style="padding:30px 24px"><div class="icon" style="font-size:2.5rem">${ico('creditCard','ico-2xl')}</div><h3>Keine Abschläge</h3><p>Tippen Sie auf + um einen Abschlag hinzuzufügen.</p></div>`;
   } else {
     if ((b.abschlaege||[]).some(r => r.art === 'schluss')) {
       html += `<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:10px;background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;color:#E65100;font-size:.82rem;font-weight:600;">⚠️ Schlussrechnung gestellt – Änderungen mit Bedacht.</div>`;

@@ -237,12 +237,13 @@ unkritisch.
 | G-O3 | **Azure-App-Registrierung für Microsoft-OAuth** (EM-O8, EM-7.1) | Client-ID, Redirect-URI, Berechtigungen, ggf. Admin-Zustimmung | **offen**, vor R6 |
 | G-O4 | **Gemini-Tarif / DSGVO-Prüfung** (EM-O13) | bezahlter Tarif, Auftragsverarbeitung, Mitarbeiterinformation | **offen**, vor R10 |
 | G-O5 | Backup-Entscheidungen EM-F3/EM-F4 (Textkörper, `data/email/` im NAS-Abgleich) | Empfehlung liegt vor | **offen**, vor R2 |
-| G-O6 | `AP-12` Klicktests in CI ↔ AGENTS.md (K2) | Klärung mit Nutzer | **offen**, vor `AP-12` |
+| G-O6 | `AP-12` Klicktests in CI ↔ AGENTS.md (K2) | Nutzer 2026-12-25: „bisherige Regeln beibehalten“ – Klicktests bleiben manuell (Anhang A, Abschnitt 0) | **geklärt** |
 | G-O7 | Vite-Fragen (Vite-AP 2.10: TypeScript oder JSDoc, Altlasten `.vue`/`.ts`, Start V0+V1 mit E-Mail) | Vorschlag: JSDoc, Altlasten entfernen, V0+V1 im Januar zusammen mit E-Mail | **offen**, vor `V0` |
 | G-O8 | Anbieterdaten (Server/Ports/Basic-Auth-Lage) und Lexware-Files-API gegen aktuelle Quellen prüfen (EM-5.11, EM-S.7) | Angaben stammen aus Wissensstand/sekundären Quellen | **offen**, vor EM-1.9/EM-5.6 |
 | G-O9 | Lizenz-/Tier-Zuordnung (EM-O9), Testpostfach (EM-O6), NAS/PHP (EM-O5), Lexware-Key/Plan (EM-O7), Zeitplan (EM-O14) | siehe Kenntnisstand | **geklärt** |
 | G-O10 | Rechtekonzept Details (wer sieht gemeinsame Konten, Vertretung; EM-O10, EM-F2) | Grundsatz geklärt | Details beim Bau |
 | G-O11 | Update-/Release-Prozess (neue Abhängigkeit, Crontab-Zeile, Image; EM-O11; `AP-18`, `AP-24`) | Hinweise in 6.6 | in EM-6.6 |
+| G-O12 | **Summen-Parität Desktop ↔ Mobil** (E-111): `mobile.html` rechnet offene Beträge mit eigener `calcTotals`; bezahlte Lexware-Beträge fehlten dort bis v3.0.55. Bei jeder Änderung an Projekt-/Abschlagssummen (EM-5 Lexware-Upload, `AP-08`, Vite-Stufe V3) Mobil mitziehen bzw. gemeinsame Rechenfunktion nach `src/frontend/shared/` | Regel in `frontend.instructions.md` | bei jeder Summen-Änderung |
 
 Die vollständige, ursprüngliche Liste (EM-O1 … EM-O14 mit Befunden zu Dockerfile, Backup, NAS-Abgleich) steht
 unverändert in Anhang B am Ende.
