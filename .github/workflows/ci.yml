@@ -107,7 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
           cache: npm
@@ -141,7 +141,7 @@ jobs:
           coverage: none
       - name: Composer audit
         run: composer audit --locked --no-dev
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
       - name: npm audit
@@ -205,7 +205,7 @@ jobs:
           php-version: '8.3'
           extensions: pdo_sqlite, mbstring, fileinfo, gd, zip, curl, sodium
           coverage: none
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
           cache: npm
