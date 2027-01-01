@@ -7,6 +7,7 @@ use App\Services\AuditService;
 use App\Services\ClientIp;
 use App\Services\Jobs\Watchdog;
 use App\Services\LicenseService;
+use App\Services\CsrfSchutz;
 use App\Services\LoginSchutz;
 
 class AuthActions
@@ -133,6 +134,7 @@ class AuthActions
         $_SESSION['username']      = $username;
         $_SESSION['role']          = 'admin';
         $_SESSION['_login_time']   = time();
+        CsrfSchutz::cookieSetzen(CsrfSchutz::erneuern(), CsrfSchutz::istHttps($_SERVER));
         jsonOut(['ok' => true]);
     }
 
@@ -185,6 +187,7 @@ class AuthActions
             $_SESSION['_last_activity'] = time();
             // K2: Login-Zeitstempel für Session-Invalidierungs-Check
             $_SESSION['_login_time']   = time();
+            CsrfSchutz::cookieSetzen(CsrfSchutz::erneuern(), CsrfSchutz::istHttps($_SERVER));
             AuditService::log('login', 'Erfolgreich, IP=' . $ip);
             $resp = ['ok' => true];
             if (!empty($u['mustChangePassword'])) $resp['mustChangePassword'] = true;
@@ -210,6 +213,9 @@ class AuthActions
     /** logout */
     public function logout(): void
     {
+        // AP-02: nur per POST (mit CSRF-Token) – fremde Seiten sollen niemanden abmelden können.
+        Auth::requirePost();
+        CsrfSchutz::cookieSetzen('', CsrfSchutz::istHttps($_SERVER));
         session_unset();
         session_destroy();
         jsonOut(['ok' => true]);

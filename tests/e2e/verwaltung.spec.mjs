@@ -3,6 +3,7 @@
 // „Überwachung & Systemmeldungen“, „Datensicherheit“, „Über“ (Desktop/Tablet)
 // ============================================================
 
+import fs from 'node:fs';
 import { test, expect, loginUi, anleitung, kopfmenue, verwaltungBereich } from './fixtures.mjs';
 
 test.beforeEach(({}, testInfo) => {
@@ -90,6 +91,16 @@ test('Verwaltung → Allgemein: Bereiche, Suche und KI-Modell', anleitung('#eins
     await main.getByRole('button', { name: 'Modelle laden' }).click();
     // Ohne gespeicherten Key (bzw. ohne Internet) erscheint eine Meldung statt einer Liste
     await expect(page.locator('#settGeminiModelleStatus')).not.toHaveText(/^$|werden geladen/);
+});
+
+test('System-Protokoll als CSV herunterladen (CSRF-Token per fetch)', anleitung('#datensicherheit'), async ({ page, seed }) => {
+    await loginUi(page, seed.admin);
+    await verwaltungBereich(page, 'System & Update');
+    const download = page.waitForEvent('download');
+    await page.locator('main').getByRole('button', { name: '⬇ CSV herunterladen (Excel)' }).click();
+    const datei = await download;
+    expect(datei.suggestedFilename()).toMatch(/^audit_log_.*\.csv$/);
+    expect(fs.readFileSync(await datei.path(), 'utf8')).toContain('login');
 });
 
 test('Datensicherung & NAS: Zeitplan, NAS-Abgleich und Schlüssel', anleitung('#sicherung', '#sich-automatisch', '#sich-nas', '#sich-schluessel'),

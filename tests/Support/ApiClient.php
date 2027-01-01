@@ -10,6 +10,9 @@ final class ApiClient
     /** @var array<string,string> */
     private array $cookies = [];
 
+    /** Wie `public/csrf.js`: schreibende Anfragen senden das Token aus dem Cookie `bk_csrf` (AP-02). */
+    public bool $csrfSenden = true;
+
     public function __construct(private readonly string $baseUrl) {}
 
     public function get(string $action, array $query = []): ApiResponse
@@ -53,6 +56,16 @@ final class ApiClient
     }
 
     /** Anderen Endpunkt (z. B. `din1090_api.php`) mit derselben Session aufrufen; ohne `action`-Parameter. */
+    public function cookie(string $name): ?string
+    {
+        return $this->cookies[$name] ?? null;
+    }
+
+    public function cookieEntfernen(string $name): void
+    {
+        unset($this->cookies[$name]);
+    }
+
     public function skript(string $method, string $script, array $query = [], ?array $body = null): ApiResponse
     {
         $opts = $body === null ? [] : [CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE)];
@@ -77,6 +90,10 @@ final class ApiClient
         $url = $script === null
             ? $this->baseUrl . '/api.php?' . http_build_query(['action' => $action] + $query)
             : $this->baseUrl . '/' . $script . ($query ? '?' . http_build_query($query) : '');
+        if ($this->csrfSenden && !in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)
+            && isset($this->cookies['bk_csrf']) && !preg_grep('/^X-CSRF-Token:/i', $headers)) {
+            $headers[] = 'X-CSRF-Token: ' . rawurldecode($this->cookies['bk_csrf']);
+        }
         if ($this->cookies) {
             $pairs = [];
             foreach ($this->cookies as $k => $v) {

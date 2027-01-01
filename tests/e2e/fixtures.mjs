@@ -67,17 +67,28 @@ async function waitUntilReachable(baseUrl, deadlineMs = 15000) {
 class ApiSeeder {
     constructor(baseUrl) {
         this.baseUrl = baseUrl;
-        this.cookie = '';
+        this.cookies = new Map();
     }
 
     async post(action, body) {
+        const cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+        const token = this.cookies.get('bk_csrf');
         const res = await fetch(`${this.baseUrl}/api.php?action=${action}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...(this.cookie ? { Cookie: this.cookie } : {}) },
+            headers: {
+                'Content-Type': 'application/json',
+                ...(cookie ? { Cookie: cookie } : {}),
+                // AP-02: wie public/csrf.js
+                ...(token ? { 'X-CSRF-Token': decodeURIComponent(token) } : {}),
+            },
             body: JSON.stringify(body ?? {}),
         });
-        const setCookie = res.headers.get('set-cookie');
-        if (setCookie) this.cookie = setCookie.split(';')[0];
+        for (const c of res.headers.getSetCookie()) {
+            const [name, ...rest] = c.split(';')[0].split('=');
+            const wert = rest.join('=');
+            if (wert === '' || wert === 'deleted') this.cookies.delete(name.trim());
+            else this.cookies.set(name.trim(), wert);
+        }
         const json = await res.json().catch(() => ({}));
         if (!res.ok || json?.ok === false || json?.error) {
             throw new Error(`Seed-Aufruf '${action}' fehlgeschlagen (${res.status}): ${JSON.stringify(json)}`);

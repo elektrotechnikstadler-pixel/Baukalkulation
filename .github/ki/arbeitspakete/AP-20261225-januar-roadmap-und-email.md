@@ -108,7 +108,7 @@ Rechtefundament des Moduls vor Funktionen, riskante Funktionen (Versand, Upload,
 
 | Welle | Zeitraum (Plan) | Inhalt (Reihenfolge) | Begründung / Abhängigkeit |
 |---|---|---|---|
-| W0 | Januar, Woche 1 | `AP-01` ✅ (2027-01-01, `AP-20270101-roadmap-ap01-login-sperren`), `AP-02`, `V0` | Sicherheit; `AP-02` vor allem neuen API-Frontend; V0 klein |
+| W0 | Januar, Woche 1 | `AP-01` ✅ (2027-01-01, `AP-20270101-roadmap-ap01-login-sperren`), `AP-02` ✅ (2027-01-01, `AP-20270101-roadmap-ap02-csrf-token`), `V0` | Sicherheit; `AP-02` vor allem neuen API-Frontend; V0 klein |
 | W1 | Januar, Woche 2 | `AP-04`, `V1`, EM-1.1 → EM-1.3 | `AP-04` vor EM-2.10; V1 vor EM-1.8; Migrationsfundament |
 | W2 | Januar, Woche 3–4 (Rest Februar) | EM-1.4 → EM-1.9, EM-2.x, EM-4.x, EM-6.x (Teil A), Mail-Teil `AP-25` (EM-O1/EM-O2) | **EM-Release A** (Lesen und Zuordnen); Datenschutz-Hinweis vor Freigabe |
 | W3 | Februar | `AP-03`, `AP-05`, `AP-06`, **EM-Release C** (EM-5.x), Anschluss K5 | `AP-03` nach `AP-02`; `AP-05` nach `AP-02`; Rechnung/Upload braucht Trockenlauf EM-5.12 |

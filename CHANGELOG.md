@@ -45,7 +45,16 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Login-Schutz (AP-01)
+## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02)
+
+### Sicherheit
+- **CSRF-Token (AP-02):** Zusätzlich zur Origin-Prüfung verlangt der Server bei jeder schreibenden Anfrage
+  angemeldeter Nutzer (`api.php`, `din1090_api.php`, auch Module) das Sicherheitstoken der Sitzung
+  (Kopfzeile `X-CSRF-Token`, neues Skript `csrf.js` ergänzt sie automatisch). Das Token wird bei jeder Anmeldung
+  erneuert. Ausgenommen: Anmeldung, Ersteinrichtung, OCI-Rückgabe des Lieferanten.
+- **Abmelden nur per POST:** `logout` per GET liefert 405 (Mobile Light nutzt jetzt POST) – fremde Seiten können
+  niemanden mehr abmelden.
+
 
 ### Geändert
 - **Login:** Statt dauerhafter Kontosperre nach 3 Fehlversuchen gilt eine **Sperrfrist**: 5 Fehlversuche je
@@ -61,6 +70,10 @@
 - Bereits bestehende Sperren aus früheren Versionen (`isLocked`) bleiben bis zum Entsperren durch einen Admin.
 - API additiv: `list_users` liefert zusätzlich `gesperrtBis` (Unix-Zeit oder `null`); ältere Clients unverändert.
 - Neue Migration: Index `login_attempts(username, ts)`; `login_attempts` ist wie bisher nicht Teil von Backups.
+- **Nach dem Update jede geöffnete Seite einmal neu laden** (auch Smartphone/PWA): noch alte Seiten senden kein
+  Token und erhalten beim Speichern „Sicherheitstoken fehlt … bitte die Seite neu laden“. Bestehende Anmeldungen
+  bleiben gültig. Übergangsweise `BK_CSRF_PRUEFUNG=melden` (nur protokollieren). Eigene Skripte gegen `api.php`
+  müssen das Token aus dem Cookie `bk_csrf` als `X-CSRF-Token` senden.
 
 ## v3.0.55 – Mobil: Lexware-Rechnungen im offenen Betrag
 

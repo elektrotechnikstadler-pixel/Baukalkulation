@@ -113,6 +113,9 @@ if (!empty($_SESSION['authenticated'])) {
     }
 }
 
+// ── CSRF-Token je Session für schreibende Anfragen (AP-02, identisch mit api.php) ──
+\App\Services\CsrfSchutz::durchsetzen('din1090', $isHttps);
+
 // ── Auth-Check (identisch mit api.php: Rollenänderung/sessionInvalidatedAt
 // wirken jetzt auch hier; nach dem Timeout-Zweig oben, damit eine durch
 // Inaktivität geleerte Session nicht mit der Default-Rolle "normal" weiterläuft) ──

@@ -12240,17 +12240,24 @@ function vwSucheEingabe(wert) {
   if (hinweis) hinweis.classList.toggle('vw-hidden', treffer.length > 0);
 }
 
-function downloadAuditLog(format) {
-  const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = 'api.php?action=download_audit_log';
-  form.style.display = 'none';
-  const inp = document.createElement('input');
-  inp.type = 'hidden'; inp.name = 'body'; inp.value = JSON.stringify({ format });
-  form.appendChild(inp);
-  document.body.appendChild(form);
-  form.submit();
-  setTimeout(() => document.body.removeChild(form), 2000);
+// Per fetch statt Formular-POST: nur so geht das CSRF-Token (csrf.js) mit (AP-02).
+async function downloadAuditLog(format) {
+  try {
+    const r = await fetch('api.php?action=download_audit_log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format }),
+    });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); alert('Download fehlgeschlagen: ' + (j.error || r.status)); return; }
+    const blob    = await r.blob();
+    const link    = document.createElement('a');
+    link.href     = URL.createObjectURL(blob);
+    link.download = r.headers.get('Content-Disposition')?.match(/filename="?([^"]+)"?/)?.[1] || `audit_log.${format}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  } catch (e) {
+    alert('Fehler beim Download:\n' + e.message);
+  }
 }
 
 function firmaField(key, label, s) {

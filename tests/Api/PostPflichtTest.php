@@ -43,7 +43,7 @@ final class PostPflichtTest extends ApiTestCase
         // M6 (Vorschau per GET bleibt, confirm=1 nur POST – siehe GET_AUSNAHME-Kommentar unten)
         'repair_archiv_projekte', 'clear_archive',
         // AuthActions
-        'setup', 'login', 'change_password',
+        'setup', 'login', 'change_password', 'logout', // logout seit AP-02 nur POST
         // UserActions
         'add_user', 'delete_user', 'set_role', 'set_kuerzel', 'set_personalnummer',
         'set_visibility', 'set_show_in_zeitverwaltung', 'set_show_in_wochenplanung',
@@ -97,7 +97,6 @@ final class PostPflichtTest extends ApiTestCase
      * siehe Kommentar je Eintrag) – Ausgangspunkt M7/AP-20261119-sammel-aenderungen.
      */
     private const GET_AUSNAHME = [
-        'logout',                   // mobile_light.html:450
         'project_presence',         // script.js:1681 – reiner Read
         'oci_prepare', 'oci_start', 'oci_hook', // Punchout-Flow (Browser-Navigation/Lieferanten-POST)
         'metallzuschlag_auto_fetch', // nur mit force schreibend (dann Auth::requirePost())

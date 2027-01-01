@@ -75,9 +75,9 @@ if ($isHttps) {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }
 
-// ── CSRF-Schutz: Origin-Header bei POST-Requests prüfen ──────
-// SameSite=Lax (gesetzt bei Session-Cookie) ist der primäre CSRF-Schutz.
-// Zusätzlich: Origin-Header prüfen falls vorhanden.
+// ── CSRF-Schutz, Stufe 1: Origin-Header bei POST-Requests prüfen ──
+// SameSite=Lax (Session-Cookie) und Origin-Prüfung; Stufe 2 (Token je Session) folgt nach dem
+// Sessionstart weiter unten (CsrfSchutz, AP-02).
 // Ausnahme: oci_hook empfängt legitime Cross-Origin-POSTs vom Lieferanten-Browser.
 $_csrfExemptActions = ['oci_hook'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SERVER['HTTP_ORIGIN'])
@@ -147,6 +147,10 @@ if (!empty($_SESSION['authenticated'])) {
         }
     }
 }
+
+// ── CSRF-Schutz, Stufe 2: Token je Session für schreibende Anfragen (AP-02) ──
+// Vor session_write_close(), damit ein neu erzeugtes Token in der Session landet.
+\App\Services\CsrfSchutz::durchsetzen(is_string($_GET['action'] ?? null) ? $_GET['action'] : '', $isHttps);
 
 // ── ModuleLoader (v2.0.0) ────────────────────────────────────
 // Lädt modules/<name>/module.json, führt deren Migrationen aus und

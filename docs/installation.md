@@ -240,6 +240,11 @@ sudo chown www-data:www-data data/audit_pepper.txt
 
   Nur eintragen, wenn Clients die App **ausschließlich** über den Proxy erreichen – sonst könnten
   Geräte im selben Netz eine falsche IP vorgeben.
+- **CSRF-Token:** Jede schreibende Anfrage angemeldeter Nutzer muss das Sicherheitstoken der Sitzung
+  mitsenden (Kopfzeile `X-CSRF-Token`, der Browser erledigt das automatisch). Nach einem Update einmal
+  die Seite neu laden. Eigene Skripte gegen `api.php` lesen das Token aus dem Cookie `bk_csrf`.
+  Notfalls (ältere Geräte) `BK_CSRF_PRUEFUNG=melden` setzen: dann wird nur protokolliert
+  (`[CSRF]` im PHP-Fehlerlog) statt abgewiesen.
 
 ---
 
