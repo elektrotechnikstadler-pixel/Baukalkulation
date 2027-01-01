@@ -45,7 +45,19 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02), OCI-Härtung (AP-03), Upload-Prüfung (AP-04), Fehlermodell/Request-ID/Audit (AP-05)
+## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02), OCI-Härtung (AP-03), Upload-Prüfung (AP-04), Fehlermodell/Request-ID/Audit (AP-05), Hintergrundaufträge (AP-06)
+
+### Verbesserungen
+- **Hintergrundaufträge (AP-06):** KI-Belegerkennung, „Erinnerung jetzt senden“ (Zeit/Material),
+  „Backup-Mail jetzt senden“, „Stundenauswertung jetzt senden“ und die Mitarbeiter-Stundenmail laufen nicht mehr
+  in der Web-Anfrage, sondern als Auftrag in einer Warteschlange (Tabelle `hintergrund_auftraege`, Antwort HTTP 202
+  mit `auftragId`, Status per `hintergrund_status`). Ein Auftrag läuft als eigener PHP-Prozess mit Zeit- und
+  Speicherlimit; vorübergehende Fehler (KI nicht erreichbar, Absturz) werden mit wachsender Wartezeit wiederholt.
+  Die Oberfläche zeigt den Fortschritt und bleibt bedienbar; Administratoren sehen die Aufträge unter
+  „Verwaltung → Allgemein → Hintergrundaufträge“ und können sie abbrechen oder neu starten. Höchstens 5 offene
+  Aufträge je Benutzer, `BK_HINTERGRUND_PARALLEL` (Standard 2) gleichzeitig. Texterkennung (`pdftotext`,
+  `tesseract`) läuft mit Zeitlimit (kein Hängenbleiben der Anfrage). Ohne Docker: Cron-Zeile
+  `bin/console hintergrund:abarbeiten` (siehe Installation).
 
 ### Sicherheit
 - **Einheitliches Fehlermodell, Request-ID und Audit (AP-05):** Jede API-Antwort trägt die Kopfzeile `X-Request-ID`

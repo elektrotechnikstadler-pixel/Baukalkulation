@@ -73,6 +73,17 @@ abstract class ApiTestCase extends TestCase
     }
 
     /** Legt eine Baustelle über den Voll-Save an und liefert die neue Revision. */
+    /**
+     * AP-06: Arbeiter einmal laufen lassen (Tests: BK_HINTERGRUND_SOFORT=0) und den Auftragsstatus liefern.
+     * @return array<string,mixed>
+     */
+    protected function hintergrundAbarbeiten(string $auftragId, ?ApiClient $client = null): array
+    {
+        [$code, $out] = $this->server->runCli('bin/console', ['hintergrund:abarbeiten', '--max-sekunden=30']);
+        self::assertSame(0, $code, $out);
+        return $this->assertOk(($client ?? $this->api)->get('hintergrund_status', ['id' => $auftragId]))['auftrag'];
+    }
+
     protected function saveBaustellen(array $baustellen, ?int $baseRev = null, ?ApiClient $client = null): array
     {
         $client ??= $this->api;

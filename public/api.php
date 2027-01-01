@@ -446,6 +446,12 @@ $routes = [
     'ai_scan_material'             => ['App\\Handlers\\AiActions',             'scanMaterial'],
     'ai_list_models'               => ['App\\Handlers\\AiActions',             'listModels'],
 
+    // Hintergrundaufträge (AP-06)
+    'hintergrund_status'           => ['App\\Handlers\\HintergrundActions',    'status'],
+    'hintergrund_liste'            => ['App\\Handlers\\HintergrundActions',    'liste'],
+    'hintergrund_neustart'         => ['App\\Handlers\\HintergrundActions',    'neustart'],
+    'hintergrund_abbrechen'        => ['App\\Handlers\\HintergrundActions',    'abbrechen'],
+
     // Export
     'export_inform_csv'            => ['App\\Handlers\\ExportActions',         'exportInformCsv'],
     'subunternehmer_report'        => ['App\\Handlers\\ExportActions',         'subunternehmerReport'],

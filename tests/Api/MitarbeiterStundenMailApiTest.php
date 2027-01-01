@@ -71,9 +71,15 @@ final class MitarbeiterStundenMailApiTest extends ApiTestCase
     {
         $this->mitarbeiterAnlegen();
 
-        $r = $this->assertStatus(200, $this->api->post('ma_stundenmail_senden', []));
+        // AP-06: Versand läuft als Hintergrundauftrag – Antwort 202 mit Auftrags-ID, Ergebnis per hintergrund_status.
+        $start = $this->assertStatus(202, $this->api->post('ma_stundenmail_senden', []));
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $start['auftragId']);
+        $auftrag = $this->hintergrundAbarbeiten($start['auftragId']);
+        self::assertSame('fertig', $auftrag['status']);
+        $r = $auftrag['ergebnis'];
 
         self::assertFalse($r['ok']);
+        self::assertSame($start['stichtag'], $r['stichtag']);
         self::assertSame([], $r['gesendet']);
         self::assertSame('monteur', $r['fehler'][0]['username']);
         self::assertStringContainsString('SMTP', $r['fehler'][0]['grund']);

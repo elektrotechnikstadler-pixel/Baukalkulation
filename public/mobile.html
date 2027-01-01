@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <script src="csrf.js?v=1"></script>
+  <script src="hintergrund.js?v=1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -3701,7 +3702,7 @@ function openKiScanModal() {
         </div>
         <div id="kiScanStatus" style="display:none;text-align:center;padding:12px;color:var(--text-muted);font-size:.9rem;">
           <span style="display:inline-block;animation:spin 1s linear infinite;margin-right:6px;">⏳</span>
-          KI analysiert Dokument…
+          <span id="kiScanStatusText">KI analysiert Dokument…</span>
         </div>
         <div id="kiScanError" style="display:none;padding:10px 12px;background:#ffebee;border-radius:6px;color:#b71c1c;font-size:.85rem;margin-bottom:10px;"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
@@ -3771,13 +3772,11 @@ async function _kiScanRun() {
       fr.onerror = () => reject(new Error('Datei konnte nicht gelesen werden (' + (fr.error?.name || 'Lesefehler') + '). Bitte Datei erneut auswählen.'));
       fr.readAsDataURL(file);
     });
-    const resp = await fetch('api.php?action=ai_scan_material', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mimeType: file.type, data: b64 }),
+    // AP-06: Scan läuft als Hintergrundauftrag – kein minutenlang offener Request, Fortschritt per Statusabfrage.
+    const textEl = document.getElementById('kiScanStatusText');
+    const j = await window.bkHintergrund.ausfuehren('ai_scan_material', { mimeType: file.type, data: b64, hintergrund: true }, {
+      onStatus: a => { if (textEl) textEl.textContent = window.bkHintergrund.statusText(a); },
     });
-    const j = await resp.json();
-    if (!resp.ok || !j.ok) throw new Error(j.error || 'Unbekannter Fehler');
     document.getElementById('kiScanOverlay')?.remove();
     if (!j.items || j.items.length === 0) {
       showToast(j.hint || 'Keine Materialpositionen erkannt.');

@@ -317,6 +317,23 @@ sperrt sich gegen Überlappung). Nur bei Installation ohne Docker muss der Plane
 * * * * * php /pfad/zur/app/bin/console system:planer
 ```
 
+### Hintergrundaufträge
+
+KI-Belegerkennung, „… jetzt senden“ (Erinnerungen, Backup-Mail, Stundenauswertung) und die
+Mitarbeiter-Stundenmail laufen als Hintergrundauftrag. Die App stößt beim Einreihen sofort einen
+Arbeiterprozess an; zusätzlich arbeitet eine Cron-Zeile liegengebliebene und wiederholte Aufträge ab
+(bei Docker in `Dockerfile.app` enthalten). Ohne Docker – als Webserver-Benutzer einplanen:
+
+```bash
+* * * * * php /pfad/zur/app/bin/console hintergrund:abarbeiten
+```
+
+Optionale Umgebungsvariablen: `BK_HINTERGRUND_PARALLEL` (gleichzeitige Aufträge, Standard 2, höchstens 8),
+`BK_HINTERGRUND_SPEICHER_MB` (Speicherlimit je Auftrag, Standard 256), `BK_HINTERGRUND_WARTEZEIT_SEK`
+(Basis der Wartezeit vor Wiederholung, Standard 30), `BK_HINTERGRUND_SOFORT=0` (nur per Cron abarbeiten,
+z. B. wenn der Webserver keine Prozesse starten darf), `BK_PHP_BINARY` (PHP-CLI, falls nicht automatisch
+gefunden).
+
 Die Uhrzeit und Aufbewahrung der Serversicherung selbst stellt man in der App unter
 „Verwaltung → Allgemein → Datensicherung & NAS“ ein (nur Administratoren).
 

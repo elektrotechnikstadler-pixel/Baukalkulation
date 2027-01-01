@@ -54,6 +54,8 @@ final class PostPflichtTest extends ApiTestCase
         // SystemJobActions
         'system_einstellungen_speichern', 'job_anfordern', 'ueberwachung_testmail',
         'nas_verbindung_testen', 'secret_key_anzeigen',
+        // HintergrundActions (AP-06)
+        'hintergrund_neustart', 'hintergrund_abbrechen',
         // EmailActions
         'send_vde', 'send_rechnung', 'send_angebot', 'send_din1090', 'test_smtp',
         // BaustelleActions
@@ -127,7 +129,7 @@ final class PostPflichtTest extends ApiTestCase
         'update_status', 'erinnerung_log', 'load_erinnerung_settings', 'ma_stundenmail_vorschau', 'datanorm_search',
         'metallzuschlag_get', 'hicad_list', 'material_top_used', 'export_inform_csv',
         'subunternehmer_report', 'generate_zugferd', 'render_beleg_pdf', 'oci_list_lieferanten',
-        'load_kunden_namen',
+        'load_kunden_namen', 'hintergrund_status', 'hintergrund_liste',
     ];
 
     // ── (a) Klassifizierungs-Wächter ─────────────────────────────────────────

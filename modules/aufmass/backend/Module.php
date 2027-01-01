@@ -439,11 +439,11 @@ class Module extends AbstractModule
         $text = '';
         $ocrInput = $processedPath ?? $tmpPath;
         try {
-            $escaped = escapeshellarg($ocrInput);
-            $raw = (string)shell_exec("timeout 30 tesseract $escaped stdout --psm 3 --oem 1 -l deu+eng 2>/dev/null");
+            // AP-06: ExternerProzess statt shell_exec – hartes Zeitlimit auch ohne coreutils-timeout, 1 OCR-Thread.
+            $raw = \App\Services\Hintergrund\ExternerProzess::text(['tesseract', $ocrInput, 'stdout', '--psm', '3', '--oem', '1', '-l', 'deu+eng'], 30);
             if (trim($raw) === '') {
                 // Fallback: sparse text (--psm 11) für spärliche Beschriftungen
-                $raw = (string)shell_exec("timeout 30 tesseract $escaped stdout --psm 11 --oem 1 -l deu+eng 2>/dev/null");
+                $raw = \App\Services\Hintergrund\ExternerProzess::text(['tesseract', $ocrInput, 'stdout', '--psm', '11', '--oem', '1', '-l', 'deu+eng'], 30);
             }
             $text = mb_substr(trim($raw), 0, 2000, 'UTF-8');
         } finally {

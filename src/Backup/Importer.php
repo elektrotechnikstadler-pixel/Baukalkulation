@@ -26,6 +26,8 @@ final class Importer
         // Job-Zustand/-Protokoll ist serverlokal (R12/AK 12) – system_einstellungen bleibt
         // wie settings/erinnerung_settings Teil der Sicherung und wird daher NICHT übersprungen.
         'job_status', 'job_laeufe', 'job_auftraege', 'meldungen_outbox',
+        // AP-06: Hintergrundaufträge sind serverlokal.
+        'hintergrund_auftraege',
     ];
     /** Zeiterfassungs-Historie nur bei "Komplett ersetzen". */
     private const REPLACE_ONLY_TABLES = ['zeiterfassung_log', 'zeiterfassung_meta', 'zeiterfassung_papierkorb'];

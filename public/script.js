@@ -3538,7 +3538,7 @@ function openKiScanModal(globalMode = false) {
         </div>
         <div id="kiScanStatus" style="display:none;text-align:center;padding:12px;color:var(--text-muted);font-size:.9rem;">
           <span style="display:inline-block;animation:spin 1s linear infinite;margin-right:6px;">⏳</span>
-          KI analysiert Dokument…
+          <span id="kiScanStatusText">KI analysiert Dokument…</span>
         </div>
         <div id="kiScanError" style="display:none;padding:10px 12px;background:#ffebee;border-radius:6px;color:#b71c1c;font-size:.85rem;margin-bottom:10px;"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
@@ -3608,13 +3608,11 @@ async function _kiScanRun() {
       fr.onerror = () => reject(new Error('Datei konnte nicht gelesen werden (' + (fr.error?.name || 'Lesefehler') + '). Bitte Datei erneut auswählen.'));
       fr.readAsDataURL(file);
     });
-    const resp = await fetch('api.php?action=ai_scan_material', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mimeType: file.type, data: b64 }),
+    // AP-06: Scan läuft als Hintergrundauftrag – kein minutenlang offener Request, Fortschritt per Statusabfrage.
+    const textEl = document.getElementById('kiScanStatusText');
+    const j = await window.bkHintergrund.ausfuehren('ai_scan_material', { mimeType: file.type, data: b64, hintergrund: true }, {
+      onStatus: a => { if (textEl) textEl.textContent = window.bkHintergrund.statusText(a); },
     });
-    const j = await resp.json();
-    if (!resp.ok || !j.ok) throw new Error(j.error || 'Unbekannter Fehler');
     document.getElementById('kiScanOverlay')?.remove();
     window._kiScanAbsender = j.absender || null;
     if (!j.items || j.items.length === 0) {
@@ -11539,6 +11537,7 @@ async function showAllgemeinSettings() {
       loadServersicherung();
       loadNasAbgleich();
       loadUeberwachung();
+      loadHintergrundAuftraege();
       wpLoadDisplayTokenLink();
       ladeBenutzerverwaltung();
     }
@@ -12038,6 +12037,13 @@ function renderAllgemeinSettings(view, s) {
   ${currentRole === 'admin' ? `<div class="vw-karte" data-bereich="ueberwachung" style="padding:20px;border-top:1px solid #e0e0e0">
     <h2 style="font-size:1rem;margin-bottom:16px">🔔 Überwachung &amp; Systemmeldungen</h2>
     <div id="ueberwachungCard" style="border:1px solid #e0e0e0;border-radius:8px;padding:16px;background:#fafafa">
+      <em>Laden…</em>
+    </div>
+  </div>` : ''}
+
+  ${currentRole === 'admin' ? `<div class="vw-karte" data-bereich="ueberwachung" style="padding:20px;border-top:1px solid #e0e0e0">
+    <h2 style="font-size:1rem;margin-bottom:16px">⏳ Hintergrundaufträge <button class="btn btn-secondary btn-sm" style="margin-left:8px" onclick="loadHintergrundAuftraege()">↻</button></h2>
+    <div id="hintergrundCard" style="border:1px solid #e0e0e0;border-radius:8px;padding:16px;background:#fafafa">
       <em>Laden…</em>
     </div>
   </div>` : ''}
@@ -22075,6 +22081,56 @@ function renderUeberwachung(card, j) {
   `;
 }
 
+// AP-06: Übersicht der Hintergrundaufträge (letzte 100) mit Neustart/Abbruch.
+const HG_STATUS_FARBE = { wartend: '#1565c0', laufend: '#ef6c00', fertig: '#2e7d32', fehlgeschlagen: '#c62828', abgebrochen: '#757575' };
+
+function hgZeile(a) {
+  const farbe = HG_STATUS_FARBE[a.status] || '#333';
+  const aktion = (a.status === 'fehlgeschlagen' || a.status === 'abgebrochen')
+    ? `<button class="btn btn-secondary btn-sm" onclick="hintergrundAktion('hintergrund_neustart','${esc(a.id)}')">Erneut starten</button>`
+    : (a.status === 'wartend' || a.status === 'laufend')
+      ? `<button class="btn btn-secondary btn-sm" onclick="hintergrundAktion('hintergrund_abbrechen','${esc(a.id)}')">Abbrechen</button>` : '';
+  const info = a.status === 'laufend' || a.status === 'wartend' ? window.bkHintergrund.statusText(a) : (a.meldung || '');
+  return `<tr style="border-top:1px solid #eee">
+    <td style="padding:3px 8px;white-space:nowrap">${esc(a.erstelltAm)}</td>
+    <td style="padding:3px 8px">${esc(a.bezeichnung)}</td>
+    <td style="padding:3px 8px">${esc(a.angefordertVon || '—')}</td>
+    <td style="padding:3px 8px;color:${farbe};font-weight:600">${esc(a.status)}${a.versuche > 1 ? ` (${a.versuche}/${a.maxVersuche})` : ''}</td>
+    <td style="padding:3px 8px">${esc(info)}${a.requestId ? `<div style="color:#999;font-size:.7rem">Request ${esc(a.requestId)}</div>` : ''}</td>
+    <td style="padding:3px 8px;text-align:right">${aktion}</td>
+  </tr>`;
+}
+
+async function loadHintergrundAuftraege() {
+  const card = document.getElementById('hintergrundCard');
+  if (!card) return;
+  try {
+    const r = await fetch('api.php?action=hintergrund_liste');
+    const j = await r.json();
+    if (!j.ok) { card.innerHTML = '<p style="color:#c62828">' + esc(j.error || 'Fehler beim Laden.') + '</p>'; return; }
+    const liste = j.auftraege || [];
+    card.innerHTML = `<p style="font-size:.78rem;color:#666;margin:0 0 8px">KI-Belegerkennung, Erinnerungen und E-Mail-Versand laufen außerhalb der Web-Anfrage (höchstens ${esc(String(j.parallel))} gleichzeitig). Abgeschlossene Aufträge werden nach 7 Tagen entfernt.</p>
+      <table style="width:100%;border-collapse:collapse;font-size:.78rem">
+        <thead><tr style="text-align:left;color:#666"><th style="padding:3px 8px">Erstellt</th><th style="padding:3px 8px">Auftrag</th><th style="padding:3px 8px">Von</th><th style="padding:3px 8px">Status</th><th style="padding:3px 8px">Hinweis</th><th></th></tr></thead>
+        <tbody>${liste.length ? liste.map(hgZeile).join('') : '<tr><td colspan="6" style="padding:6px 8px;color:#888">Keine Aufträge.</td></tr>'}</tbody>
+      </table>`;
+  } catch (e) {
+    card.innerHTML = '<p style="color:#c62828">Netzwerkfehler.</p>';
+  }
+}
+
+async function hintergrundAktion(action, id) {
+  try {
+    const r = await fetch('api.php?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+    const j = await r.json();
+    if (!j.ok) { showNotification(j.error || 'Fehler.', 'error'); return; }
+    showNotification(action === 'hintergrund_neustart' ? 'Auftrag neu eingereiht.' : 'Abbruch angefordert.');
+  } catch (e) {
+    showNotification('Fehler: ' + e.message, 'error');
+  }
+  loadHintergrundAuftraege();
+}
+
 async function loadUeberwachung() {
   const card = document.getElementById('ueberwachungCard');
   if (!card) return;
@@ -22335,11 +22391,10 @@ async function maMailVorschau() {
 async function maMailJetztSenden() {
   const username = document.getElementById('erMaMailUser')?.value || '';
   if (!confirm(username ? `Stundenauswertung jetzt an ${username} senden?` : 'Stundenauswertung jetzt an alle Mitarbeiter mit E-Mail senden?')) return;
-  showNotification('Stundenauswertungen werden gesendet …', 'info');
+  showNotification('Stundenauswertungen werden im Hintergrund gesendet …', 'info');
   try {
-    const r = await fetch('api.php?action=ma_stundenmail_senden', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) });
-    const j = await r.json();
-    if (j.error) { showNotification(j.error, 'error'); return; }
+    // AP-06: Versand als Hintergrundauftrag; Ergebnis per Statusabfrage.
+    const j = await window.bkHintergrund.ausfuehren('ma_stundenmail_senden', { username });
     const teile = [`${(j.gesendet || []).length} gesendet`];
     if ((j.uebersprungen || []).length) teile.push(`${j.uebersprungen.length} übersprungen (${j.uebersprungen.map(u => u.username + ': ' + u.grund).join('; ')})`);
     if ((j.fehler || []).length) teile.push(`${j.fehler.length} Fehler (${j.fehler.map(u => u.username + ': ' + u.grund).join('; ')})`);
@@ -22347,60 +22402,41 @@ async function maMailJetztSenden() {
   } catch (e) { showNotification('Fehler: ' + e.message, 'error'); }
 }
 
-async function triggerStundenErinnerung() {
-  const pre = document.getElementById('erinnerungTestOutput');
-  if (pre) { pre.style.display = ''; pre.textContent = 'Wird ausgeführt…'; }
+// AP-06: Wartungsskripte laufen als Hintergrundauftrag; Ausgabe kommt aus dem Auftragsergebnis.
+async function _triggerAuftrag(action, onStatus) {
   try {
-    const r = await fetch('api.php?action=trigger_erinnerung', { method: 'POST' });
-    const j = await r.json();
-    if (pre) pre.textContent = j.output || (j.ok ? 'Erfolgreich.' : 'Fehler.');
-  } catch(e) {
-    if (pre) pre.textContent = 'Fehler: ' + e.message;
+    const j = await window.bkHintergrund.ausfuehren(action, {}, { onStatus });
+    return { ok: j.ok !== false, output: j.output || '', fehler: '' };
+  } catch (e) {
+    return { ok: false, output: (e.ergebnis && e.ergebnis.output) || '', fehler: e.message || String(e) };
   }
 }
 
-async function triggerMaterialErinnerung() {
+async function _triggerErinnerungMitAusgabe(action) {
   const pre = document.getElementById('erinnerungTestOutput');
   if (pre) { pre.style.display = ''; pre.textContent = 'Wird ausgeführt…'; }
-  try {
-    const r = await fetch('api.php?action=trigger_material_erinnerung', { method: 'POST' });
-    const j = await r.json();
-    if (pre) pre.textContent = j.output || (j.ok ? 'Erfolgreich.' : 'Fehler.');
-  } catch(e) {
-    if (pre) pre.textContent = 'Fehler: ' + e.message;
-  }
+  const r = await _triggerAuftrag(action, a => { if (pre) pre.textContent = window.bkHintergrund.statusText(a); });
+  if (pre) pre.textContent = [r.fehler, r.output].filter(Boolean).join('\n') || (r.ok ? 'Erfolgreich.' : 'Fehler.');
 }
+
+function triggerStundenErinnerung() { return _triggerErinnerungMitAusgabe('trigger_erinnerung'); }
+
+function triggerMaterialErinnerung() { return _triggerErinnerungMitAusgabe('trigger_material_erinnerung'); }
 
 async function triggerBackupEmail() {
   if (!confirm('Backup-E-Mail jetzt senden? (Uhrzeit- und Zyklus-Sperre wird ignoriert)')) return;
-  showNotification('Backup wird erstellt und gesendet …', 'info');
-  try {
-    const r = await fetch('api.php?action=trigger_backup_email', { method: 'POST' });
-    const j = await r.json();
-    if (j.ok) {
-      showNotification('Backup-E-Mail erfolgreich gesendet.');
-    } else {
-      showNotification('Fehler beim Senden: ' + (j.output || j.error || 'Unbekannter Fehler'), 'error');
-    }
-  } catch(e) {
-    showNotification('Fehler: ' + e.message, 'error');
-  }
+  showNotification('Backup wird im Hintergrund erstellt und gesendet …', 'info');
+  const r = await _triggerAuftrag('trigger_backup_email');
+  if (r.ok) showNotification('Backup-E-Mail erfolgreich gesendet.');
+  else showNotification('Fehler beim Senden: ' + ([r.fehler, r.output].filter(Boolean).join(' – ') || 'Unbekannter Fehler'), 'error');
 }
 
 async function triggerStundenauswertungEmail() {
   if (!confirm('Stundenauswertung des Vormonats jetzt als PDF senden? (Fälligkeits-Sperre wird ignoriert)')) return;
-  showNotification('Stundenauswertung wird erstellt und gesendet …', 'info');
-  try {
-    const r = await fetch('api.php?action=trigger_stundenauswertung_email', { method: 'POST' });
-    const j = await r.json();
-    if (j.ok) {
-      showNotification('Stundenauswertung-E-Mail erfolgreich gesendet.');
-    } else {
-      showNotification('Fehler beim Senden: ' + (j.output || j.hint || j.error || 'Unbekannter Fehler'), 'error');
-    }
-  } catch(e) {
-    showNotification('Fehler: ' + e.message, 'error');
-  }
+  showNotification('Stundenauswertung wird im Hintergrund erstellt und gesendet …', 'info');
+  const r = await _triggerAuftrag('trigger_stundenauswertung_email');
+  if (r.ok) showNotification('Stundenauswertung-E-Mail erfolgreich gesendet.');
+  else showNotification('Fehler beim Senden: ' + ([r.fehler, r.output].filter(Boolean).join(' – ') || 'Unbekannter Fehler'), 'error');
 }
 
 // -- Metallzuschlag-Modal (Kupfer-DEL) ------------------------

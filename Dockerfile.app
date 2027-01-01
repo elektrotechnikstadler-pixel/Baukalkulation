@@ -125,6 +125,7 @@ RUN printf '%s\n' \
     '*/15 * * * * www-data . /etc/baukalkulation.env; php /var/www/html/cron_stundenauswertung_email.php >> /var/www/html/data/cron.log 2>&1' \
     '* * * * * www-data . /etc/baukalkulation.env; php /var/www/html/bin/console system:planer >> /var/www/html/data/cron.log 2>&1' \
     '* * * * * www-data . /etc/baukalkulation.env; php /var/www/html/bin/console nas:abgleich >> /var/www/html/data/cron.log 2>&1' \
+    '* * * * * www-data . /etc/baukalkulation.env; php /var/www/html/bin/console hintergrund:abarbeiten >> /var/www/html/data/cron.log 2>&1' \
     > /etc/cron.d/baukalkulation-cron \
     && chmod 0644 /etc/cron.d/baukalkulation-cron
 

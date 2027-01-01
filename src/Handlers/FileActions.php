@@ -2,6 +2,7 @@
 namespace App\Handlers;
 
 use App\Auth;
+use App\Services\Hintergrund\ExternerProzess;
 use App\Services\UploadPruefung;
 
 class FileActions
@@ -55,7 +56,7 @@ class FileActions
      * H2 (v1.8.0): DoS-Härtung
      *  - Dateigröße begrenzt (PDF 20 MB, Bild 8 MB) – verhindert dass ein
      *    riesiges Bild den OCR-Prozess minutenlang blockiert.
-     *  - tesseract/pdftotext laufen mit 30 s Timeout (Linux: timeout-Kommando).
+     *  - tesseract/pdftotext laufen mit 30 s Timeout (AP-06: ExternerProzess, plattformunabhängig, 1 OCR-Thread).
      */
     private function extractText(string $filePath, string $ext): string
     {
@@ -71,9 +72,8 @@ class FileActions
                     return '';
                 }
                 // Erst mit pdftotext (poppler), dann Fallback pdfparser
-                $escaped = escapeshellarg($filePath);
                 $text = feature_enabled('ocr')
-                    ? (string)shell_exec("timeout 30 pdftotext -l 3 $escaped - 2>/dev/null")
+                    ? ExternerProzess::text(['pdftotext', '-l', '3', $filePath, '-'], 30)
                     : '';
                 if (mb_strlen(trim($text)) < 20 && feature_enabled('pdfparser')) {
                     // Hochgeladene PDFs sind nicht vertrauenswürdig: Dekomprimierungsbomben
@@ -94,8 +94,7 @@ class FileActions
                 }
                 // Tesseract OCR (Deutsch + Englisch) – nur wenn im Build aktiviert.
                 if (feature_enabled('ocr')) {
-                    $escaped = escapeshellarg($filePath);
-                    $text = (string)shell_exec("timeout 30 tesseract $escaped stdout -l deu+eng 2>/dev/null");
+                    $text = ExternerProzess::text(['tesseract', $filePath, 'stdout', '-l', 'deu+eng'], 30);
                     $text = mb_substr($text, 0, 5000);
                 }
             }

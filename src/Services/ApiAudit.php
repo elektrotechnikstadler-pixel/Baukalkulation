@@ -20,7 +20,7 @@ final class ApiAudit
         'delete_kunde', 'export_kunde', 'dsgvo_delete_kunde', 'delete_rechnung', 'delete_file',
         'set_permissions', 'save_settings', 'upload_logo', 'save_storage_paths', 'browse_directory',
         'download_audit_log', 'update_start', 'datanorm_clear', 'oci_save_lieferant', 'oci_delete_lieferant',
-        'get_wochenplan_display_token',
+        'get_wochenplan_display_token', 'hintergrund_neustart',
     ];
 
     public static function istSensibel(string $aktion): bool

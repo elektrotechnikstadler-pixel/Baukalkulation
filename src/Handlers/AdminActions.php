@@ -5,6 +5,7 @@ use App\Auth;
 use App\Database;
 use App\Services\AuditService;
 use App\Services\FirmenLogo;
+use App\Services\Hintergrund\Warteschlange;
 use App\Services\SystemInfo;
 use App\Services\UpdateAuftrag;
 use App\Services\UpdatePruefung;
@@ -307,85 +308,44 @@ class AdminActions
         jsonOut(['ok' => true, 'log' => $log]);
     }
 
+    /**
+     * AP-06: Die Trigger laufen als Hintergrundauftrag (Kindprozess mit Zeitlimit) statt per exec() im Request.
+     * Antwort 202 {ok, auftragId}; Ergebnis {ok, output} per hintergrund_status.
+     */
     public function triggerErinnerung(): void
     {
-        Auth::requireRole('admin');
-        // L5 (AP-20261119-sammel-aenderungen B2c): bisher per GET auslösbar.
-        Auth::requirePost();
-        if (!function_exists('exec')) {
-            jsonOut(['ok' => false, 'hint' => 'exec() ist auf diesem Server nicht verfügbar.']);
-        }
-        $consolePath = realpath(__DIR__ . '/../../bin/console');
-        if ($consolePath === false || !file_exists($consolePath)) {
-            jsonOut(['ok' => false, 'hint' => 'bin/console nicht gefunden.']);
-        }
-        $phpBin = PHP_BINARY;
-        if (empty(trim($phpBin))) {
-            $which = trim((string)shell_exec('which php 2>/dev/null'));
-            $phpBin = $which ?: '/usr/local/bin/php';
-        }
-        $output = []; $code = 0;
-        exec(escapeshellarg($phpBin) . ' ' . escapeshellarg($consolePath) . ' zeit:erinnerung --force 2>&1', $output, $code);
-        jsonOut(['ok' => $code === 0, 'output' => implode("\n", $output)]);
+        $this->triggerAuftrag('zeit_erinnerung');
     }
 
     public function triggerMaterialErinnerung(): void
     {
-        Auth::requireRole('admin');
-        Auth::requirePost();
-        $output = []; $code = 0;
-        exec('php ' . escapeshellarg(__DIR__ . '/../../cron_material_erinnerung.php') . ' 2>&1', $output, $code);
-        jsonOut(['ok' => $code === 0, 'output' => implode("\n", $output)]);
+        $this->triggerAuftrag('material_erinnerung');
     }
 
     public function triggerBackupEmail(): void
     {
-        Auth::requireRole('admin');
-        Auth::requirePost();
-
-        $cronPath = realpath(__DIR__ . '/../../cron_backup_email.php');
-        if ($cronPath === false || !file_exists($cronPath)) {
-            jsonOut(['ok' => false, 'hint' => 'cron_backup_email.php nicht gefunden (Installation unvollständig)']);
-        }
-        if (!function_exists('exec')) {
-            jsonOut(['ok' => false, 'hint' => 'exec() ist auf diesem Server nicht verfügbar.']);
-        }
-
-        // PHP_BINARY kann in mod_php (Apache-Modul) leer sein – expliziter Fallback
-        $phpBin = PHP_BINARY;
-        if (empty(trim($phpBin))) {
-            $which = trim((string)shell_exec('which php 2>/dev/null'));
-            $phpBin = $which ?: '/usr/local/bin/php';
-        }
-
-        $output = []; $code = 0;
-        exec(escapeshellarg($phpBin) . ' ' . escapeshellarg($cronPath) . ' --force 2>&1', $output, $code);
-        jsonOut(['ok' => $code === 0, 'output' => implode("\n", $output)]);
+        $this->triggerAuftrag('backup_email');
     }
 
     public function triggerStundenauswertungEmail(): void
     {
-        Auth::requireRole('admin');
-        Auth::requirePost();
-
-        $cronPath = realpath(__DIR__ . '/../../cron_stundenauswertung_email.php');
-        if ($cronPath === false || !file_exists($cronPath)) {
-            jsonOut(['ok' => false, 'hint' => 'cron_stundenauswertung_email.php nicht gefunden.']);
-        }
-        if (!function_exists('exec')) {
-            jsonOut(['ok' => false, 'hint' => 'exec() ist auf diesem Server nicht verfügbar.']);
-        }
-        $phpBin = PHP_BINARY;
-        if (empty(trim($phpBin))) {
-            $which = trim((string)shell_exec('which php 2>/dev/null'));
-            $phpBin = $which ?: '/usr/local/bin/php';
-        }
-        $output = []; $code = 0;
-        exec(escapeshellarg($phpBin) . ' ' . escapeshellarg($cronPath) . ' --force 2>&1', $output, $code);
-        jsonOut(['ok' => $code === 0, 'output' => implode("\n", $output)]);
+        $this->triggerAuftrag('stundenauswertung_email');
     }
 
-    /** ma_stundenmail_senden – persönliche Stundenauswertung jetzt an alle/einen Mitarbeiter senden (Stichtag = gestern). */
+    private function triggerAuftrag(string $typ): void
+    {
+        Auth::requireRole('admin');
+        // L5 (AP-20261119-sammel-aenderungen B2c): nicht per GET auslösbar.
+        Auth::requirePost();
+        $id = Warteschlange::fuerRequest($this->db, $typ, []);
+        AuditService::log('hintergrund_auftrag', 'Typ=' . $typ . ' Auftrag=' . $id);
+        jsonOut(['ok' => true, 'auftragId' => $id], 202);
+    }
+
+    /**
+     * ma_stundenmail_senden – persönliche Stundenauswertung jetzt an alle/einen Mitarbeiter senden (Stichtag = gestern).
+     * AP-06: Empfängerprüfung synchron (404), Versand als Hintergrundauftrag → 202 {ok, auftragId, stichtag}.
+     */
     public function maStundenmailSenden(): void
     {
         Auth::requireRole('admin');
@@ -396,8 +356,9 @@ class AdminActions
             jsonOut(['error' => 'Kein passender Mitarbeiter mit Zeiterfassung gefunden.'], 404);
         }
         $stichtag = (new \DateTimeImmutable('yesterday'))->format('Y-m-d');
-        $ergebnis = \App\Services\MitarbeiterStundenMail::versenden($this->db, $liste, $stichtag);
-        jsonOut(['ok' => $ergebnis['fehler'] === [], 'stichtag' => $stichtag] + $ergebnis);
+        $id = Warteschlange::fuerRequest($this->db, 'ma_stundenmail', ['username' => $username, 'stichtag' => $stichtag]);
+        AuditService::log('hintergrund_auftrag', 'Typ=ma_stundenmail Auftrag=' . $id);
+        jsonOut(['ok' => true, 'auftragId' => $id, 'stichtag' => $stichtag], 202);
     }
 
     /** ma_stundenmail_vorschau – Mailinhalt eines Mitarbeiters ohne Versand (Stichtag = gestern oder ?stichtag=). */

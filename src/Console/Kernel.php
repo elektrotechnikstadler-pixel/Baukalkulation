@@ -8,6 +8,8 @@ use App\Console\Command\BackupImportCommand;
 use App\Console\Command\DbMigrateCommand;
 use App\Console\Command\DbStatusCommand;
 use App\Console\Command\DbTransferCommand;
+use App\Console\Command\HintergrundAbarbeitenCommand;
+use App\Console\Command\HintergrundAusfuehrenCommand;
 use App\Console\Command\NasAbgleichCommand;
 use App\Console\Command\SicherungErstellenCommand;
 use App\Console\Command\SystemPlanerCommand;
@@ -33,6 +35,8 @@ final class Kernel extends Application
             new SystemPlanerCommand(),
             new SicherungErstellenCommand(),
             new NasAbgleichCommand(),
+            new HintergrundAbarbeitenCommand(),
+            new HintergrundAusfuehrenCommand(),
         ]);
     }
 

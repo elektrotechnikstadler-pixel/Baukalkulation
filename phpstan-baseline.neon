@@ -127,12 +127,6 @@ parameters:
 			path: src/Handlers/AdminActions.php
 
 		-
-			message: '#^Call to function is_array\(\) with array\<mixed\> will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: src/Handlers/AiActions.php
-
-		-
 			message: '#^Offset ''baustelleId'' on array\{baustelleId\: int, name\: mixed, parentId\: mixed, file\: string, reactivated\?\: true\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1

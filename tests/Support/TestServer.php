@@ -51,6 +51,11 @@ final class TestServer
         $env['BK_LEXOFFICE_FAKE_DIR'] = $this->appRoot . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'fixtures' . DIRECTORY_SEPARATOR . 'lexoffice' . DIRECTORY_SEPARATOR . 'fake';
         // Gemini-Modellabruf in Tests nie gegen Google (AP-20261119-sammel-aenderungen B6, E-034/E-037).
         $env['BK_GEMINI_FAKE_DIR'] = $this->appRoot . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'fixtures' . DIRECTORY_SEPARATOR . 'gemini' . DIRECTORY_SEPARATOR . 'fake';
+        // Hintergrundaufträge (AP-06): Tests stoßen den Arbeiter selbst an (runCli hintergrund:abarbeiten) – deterministisch,
+        // kein entkoppelter Prozess, der nach dem Test weiter in die DB schreibt. Testaufträge an, kein Wiederholungsabstand.
+        $env['BK_HINTERGRUND_SOFORT'] = '0';
+        $env['BK_HINTERGRUND_TESTAUFGABEN'] = '1';
+        $env['BK_HINTERGRUND_WARTEZEIT_SEK'] = '0';
 
         $cmd = [
             ...self::phpCommand(),
@@ -158,6 +163,11 @@ final class TestServer
         $env['BK_LEXOFFICE_FAKE_DIR'] = $this->appRoot . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'fixtures' . DIRECTORY_SEPARATOR . 'lexoffice' . DIRECTORY_SEPARATOR . 'fake';
         // Gemini-Modellabruf in Tests nie gegen Google (AP-20261119-sammel-aenderungen B6, E-034/E-037).
         $env['BK_GEMINI_FAKE_DIR'] = $this->appRoot . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'fixtures' . DIRECTORY_SEPARATOR . 'gemini' . DIRECTORY_SEPARATOR . 'fake';
+        // Hintergrundaufträge (AP-06): Tests stoßen den Arbeiter selbst an (runCli hintergrund:abarbeiten) – deterministisch,
+        // kein entkoppelter Prozess, der nach dem Test weiter in die DB schreibt. Testaufträge an, kein Wiederholungsabstand.
+        $env['BK_HINTERGRUND_SOFORT'] = '0';
+        $env['BK_HINTERGRUND_TESTAUFGABEN'] = '1';
+        $env['BK_HINTERGRUND_WARTEZEIT_SEK'] = '0';
         $proc = proc_open(
             array_merge(self::phpCommand(), [$this->appRoot . DIRECTORY_SEPARATOR . $script], $args),
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
