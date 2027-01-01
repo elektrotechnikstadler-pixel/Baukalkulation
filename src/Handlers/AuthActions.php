@@ -13,7 +13,7 @@ use App\Services\LoginSchutz;
 class AuthActions
 {
     /** bcrypt-Hash eines Zufallswerts – nur für gleiche Laufzeit bei unbekannten Namen. */
-    private const DUMMY_HASH = '$2y$10$91VPI3.0Sd2iX/TitFGX6.wGIXx4PQAubJIXw6NqTfrcWvZdzYHGG';
+    private const DUMMY_HASH = '$2y$10$91VPI3.0Sd2iX/TitFGX6.wGIXx4PQAubJIXw6NqTfrcWvZdzYHGG'; // nosemgrep: generic.secrets.security.detected-bcrypt-hash.detected-bcrypt-hash
 
     public function __construct(private \PDO $db, private array $body) {}
 
