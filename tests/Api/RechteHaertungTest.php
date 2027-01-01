@@ -841,7 +841,7 @@ final class RechteHaertungTest extends ApiTestCase
             'baustelleId' => $baustelleId,
             'category'    => $category,
             'fileName'    => $fileName,
-            'fileData'    => base64_encode('Testinhalt'),
+            'fileData'    => base64_encode(str_ends_with($fileName, '.pdf') ? "%PDF-1.4\n%%EOF\n" : 'Testinhalt'),
         ]));
     }
 
@@ -991,7 +991,7 @@ final class RechteHaertungTest extends ApiTestCase
         $rev = $this->assertOk($this->api->get('load'))['data']['rev'];
         $this->saveBaustellen([['id' => 1, 'name' => 'Nord']], $rev);
 
-        $this->assertOk($monteur->post('save_generated_file', ['baustelleId' => 1, 'category' => 'Ausgangsbelege', 'fileName' => 're.pdf', 'fileData' => base64_encode('x')]));
+        $this->assertOk($monteur->post('save_generated_file', ['baustelleId' => 1, 'category' => 'Ausgangsbelege', 'fileName' => 're.pdf', 'fileData' => base64_encode("%PDF-1.4\n%%EOF\n")]));
     }
 
     public function testM11SaveGeneratedFileMitOrdnerrechtKommtDurch(): void

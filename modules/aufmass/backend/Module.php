@@ -358,13 +358,13 @@ class Module extends AbstractModule
         if (empty($_FILES['foto']) || !isset($_FILES['foto']['tmp_name'])) {
             \jsonOut(['error' => 'Kein Bild übermittelt.'], 400);
         }
-        $file = $_FILES['foto'];
-        if ($file['error'] !== UPLOAD_ERR_OK) {
-            \jsonOut(['error' => 'Upload-Fehler (Code ' . (int)$file['error'] . ').'], 400);
+        // AP-04: zentrale Prüfung, nur Rasterbilder (kein SVG).
+        try {
+            $geprueft = \App\Services\UploadPruefung::datei($_FILES['foto'], 8 * \App\Services\UploadPruefung::MB, array_keys(\App\Services\UploadPruefung::RASTERBILDER), false);
+        } catch (\App\Services\UploadFehler $e) {
+            \jsonOut(['error' => $e->status === 413 ? 'Bild zu groß (max. 8 MB).' : 'Nur Rasterbilder erlaubt (JPG, PNG, WebP, GIF, BMP, TIFF).'], 400);
         }
-        if ($file['size'] > 8 * 1024 * 1024) {
-            \jsonOut(['error' => 'Bild zu groß (max. 8 MB).'], 400);
-        }
+        $file = ['tmp_name' => $geprueft['pfad'], 'error' => UPLOAD_ERR_OK, 'size' => $geprueft['groesse']];
 
         $allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/bmp', 'image/tiff'];
         $mime = '';
@@ -381,7 +381,7 @@ class Module extends AbstractModule
             'image/gif' => 'gif', 'image/bmp' => 'bmp', 'image/tiff' => 'tiff',
         ];
         $ext     = $extMap[$mime] ?? 'jpg';
-        $tmpPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'aufmass_ocr_' . bin2hex(random_bytes(8)) . '.' . $ext;
+        $tmpPath = \App\Services\UploadPruefung::tempDatei('aufmass_ocr', $ext);
 
         if (!move_uploaded_file($file['tmp_name'], $tmpPath)) {
             \jsonOut(['error' => 'Bild konnte nicht verarbeitet werden.'], 500);
@@ -420,7 +420,7 @@ class Module extends AbstractModule
                     imagefilter($img, IMG_FILTER_GRAYSCALE);
                     imagefilter($img, IMG_FILTER_CONTRAST, -20);
                     imagefilter($img, IMG_FILTER_SHARPEN);
-                    $processedPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ocr_p_' . bin2hex(random_bytes(4)) . '.png';
+                    $processedPath = \App\Services\UploadPruefung::tempDatei('ocr_p', 'png');
                     imagepng($img, $processedPath, 3);
                     imagedestroy($img);
                     // Safeguard: leere Datei nicht verwenden

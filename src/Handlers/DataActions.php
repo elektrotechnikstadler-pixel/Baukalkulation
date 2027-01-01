@@ -477,7 +477,7 @@ class DataActions
         $date = preg_replace('/[^0-9\-_a-zA-Z]/', '', $_GET['date'] ?? '');
 
         $tmpDir  = null;
-        $zipPath = sys_get_temp_dir() . '/bk_dl_' . bin2hex(random_bytes(6)) . '.zip';
+        $zipPath = \App\Services\UploadPruefung::tempDatei('bk_dl', 'zip');
         try {
             if ($date && is_dir(BACKUP_DIR . $date)) {
                 $srcDir = BACKUP_DIR . $date . '/';
@@ -539,8 +539,10 @@ class DataActions
         if (!$uploaded || ($uploaded['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             jsonOut(['error' => 'Kein gültiges ZIP hochgeladen (Upload-Fehler).'], 400);
         }
+        // AP-04: Größe/ZIP-Inhalt zentral prüfen; Limit wie PHP-Upload-Grenze der Installation.
+        $geprueft = \App\Services\UploadPruefung::datei($uploaded, 2048 * \App\Services\UploadPruefung::MB, ['application/zip', 'application/x-zip-compressed'], false);
         try {
-            return BackupArchive::fromZip($uploaded['tmp_name'], isset($_POST['password']) ? (string)$_POST['password'] : null);
+            return BackupArchive::fromZip($geprueft['pfad'], isset($_POST['password']) ? (string)$_POST['password'] : null);
         } catch (InvalidBackupException $e) {
             jsonOut(['error' => $e->getMessage(), 'passwordRequired' => $e->passwordRequired], 400);
         }

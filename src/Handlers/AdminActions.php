@@ -108,21 +108,17 @@ class AdminActions
         Auth::requireRole('admin');
         Auth::requirePost();
         if (empty($_FILES['logo'])) jsonOut(['error' => 'Keine Datei.'], 400);
-        $file = $_FILES['logo'];
         // SVG absichtlich ausgeschlossen: SVG-Dateien können JavaScript enthalten
         // und würden beim direkten Aufruf der get_logo-URL XSS ermöglichen.
-        $allowed = ['image/png','image/jpeg','image/gif','image/webp'];
-        // MIME-Type ermitteln (Fallback falls ext-fileinfo fehlt)
-        if (class_exists('finfo')) {
-            $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $mime = $finfo->file($file['tmp_name']);
-        } else {
-            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            $mimeMap = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp'];
-            $mime = $mimeMap[$ext] ?? '';
+        $logoMimes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+        try {
+            $geprueft = \App\Services\UploadPruefung::datei($_FILES['logo'], 2 * \App\Services\UploadPruefung::MB, $logoMimes);
+        } catch (\App\Services\UploadFehler $e) {
+            $meldung = $e->status === 413 ? 'Max. 2 MB.' : 'Nur Bilder (PNG, JPG, GIF, WebP). SVG wird aus Sicherheitsgründen nicht unterstützt.';
+            jsonOut(['error' => $meldung], 400);
         }
-        if (!in_array($mime, $allowed)) jsonOut(['error' => 'Nur Bilder (PNG, JPG, GIF, WebP). SVG wird aus Sicherheitsgründen nicht unterstützt.'], 400);
-        if ($file['size'] > 2 * 1024 * 1024) jsonOut(['error' => 'Max. 2 MB.'], 400);
+        $file = ['tmp_name' => $geprueft['pfad'], 'name' => $geprueft['name'], 'size' => $geprueft['groesse']];
+        $mime = $geprueft['mime'] !== '' ? $geprueft['mime'] : 'image/png';
 
         // Alte Logos entfernen
         foreach (glob(DATA_DIR . 'firma_logo.*') as $old) @unlink($old);

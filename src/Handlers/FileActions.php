@@ -2,12 +2,15 @@
 namespace App\Handlers;
 
 use App\Auth;
+use App\Services\UploadPruefung;
 
 class FileActions
 {
     public function __construct(private \PDO $db, private array $body) {}
 
     /** Die 7 Standard-Dokumentenordner (v2.0.1: + Sonstiges) */
+    private const MAX_DATEI = 20 * UploadPruefung::MB;
+
     private const DOC_CATEGORIES = [
         'Eingangsbelege', 'Ausgangsbelege', 'Angebote', 'Dateien', 'Fotos', 'Protokolle', 'Sonstiges'
     ];
@@ -204,29 +207,11 @@ class FileActions
         }
         if (empty($_FILES['file'])) jsonOut(['error' => 'Keine Datei hochgeladen.'], 400);
 
-        // Ordner-Berechtigung prüfen
         $category = trim($_POST['category'] ?? '');
-        $file = $_FILES['file'];
-        $origName = basename($file['name']);
-
-        // SEC: Ausführbare Dateierweiterungen ablehnen – verhindert PHP-Ausführung
-        // im Fall einer Fehlkonfiguration des Webservers (defense-in-depth;
-        // data/.htaccess sperrt PHP-Ausführung bereits auf Webserver-Ebene).
-        $uploadExt = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-        $blockedExts = ['php','php3','php4','php5','php7','php8','phtml','phar',
-                        'shtml','cgi','pl','py','rb','sh','bash','htaccess'];
-        if (in_array($uploadExt, $blockedExts, true)) {
-            jsonOut(['error' => 'Dieser Dateityp ist nicht erlaubt.'], 400);
-        }
-
-        // Upload-Fehler prüfen
-        if ($file['error'] !== UPLOAD_ERR_OK) {
-            jsonOut(['error' => 'Upload-Fehler (Code ' . $file['error'] . ').'], 400);
-        }
-        // Dateigröße begrenzen (20 MB)
-        if ($file['size'] > 20 * 1024 * 1024) {
-            jsonOut(['error' => 'Datei zu groß (max. 20 MB).'], 400);
-        }
+        // AP-04: zentrale Prüfung von Größe, Endung und tatsächlichem Inhalt.
+        $geprueft = UploadPruefung::datei($_FILES['file'], self::MAX_DATEI);
+        $origName = $geprueft['name'];
+        $file = ['tmp_name' => $geprueft['pfad'], 'size' => $geprueft['groesse']];
 
         // Auto-Klassifikation wenn keine Kategorie vorgegeben
         if (!$category || !in_array($category, self::DOC_CATEGORIES)) {
@@ -244,8 +229,9 @@ class FileActions
         $this->ensureFolderStructure($baseDir);
 
         $dir = $baseDir . $category . '/';
-        $safeName = date('Y-m-d_His') . '_' . preg_replace('/[^a-zA-Z0-9äöüÄÖÜß._\-]/u', '_', $origName);
-        $dest = $dir . $safeName;
+        UploadPruefung::kontingentPruefen(UPLOADS_DIR, $geprueft['groesse']);
+        $safeName = date('Y-m-d_His') . '_' . UploadPruefung::dateiname($origName);
+        $dest = UploadPruefung::zielPruefen($dir . $safeName, UPLOADS_DIR);
         if (!move_uploaded_file($file['tmp_name'], $dest)) jsonOut(['error' => 'Upload fehlgeschlagen.'], 500);
         jsonOut(['ok' => true, 'fileName' => $safeName, 'originalName' => $origName, 'size' => $file['size'], 'category' => $category]);
     }
@@ -267,10 +253,6 @@ class FileActions
         if (!Auth::canSeeBaustelle($this->db, $baustelleId)) {
             jsonOut(['error' => 'Keine Berechtigung für diese Baustelle.'], 403);
         }
-        // Größe prüfen (base64 ist ~33% größer als Binärdaten)
-        if (strlen($base64Data) > 28 * 1024 * 1024) {
-            jsonOut(['error' => 'Datei zu groß (max. 20 MB).'], 400);
-        }
         if (!in_array($category, self::DOC_CATEGORIES)) $category = 'Dateien';
         // M11/F-B2-4 (B2a, 2026-11-19): Ordner-Schreibrecht erforderlich;
         // bei Rechnungs-/Angebots-PDFs gilt das jeweilige Belegrecht als Ersatz.
@@ -283,13 +265,14 @@ class FileActions
         $this->ensureFolderStructure($baseDir);
 
         $dir = $baseDir . $category . '/';
-        $safeName = preg_replace('/[^a-zA-Z0-9äöüÄÖÜß._\-]/u', '_', $fileName);
-        $dest = $dir . $safeName;
+        // AP-04: strikt dekodieren und Inhalt wie beim Upload prüfen.
+        $decoded = UploadPruefung::base64((string)$base64Data, self::MAX_DATEI);
+        UploadPruefung::inhalt($decoded, $fileName, self::MAX_DATEI);
+        UploadPruefung::kontingentPruefen(UPLOADS_DIR, strlen($decoded));
+        $safeName = UploadPruefung::dateiname($fileName);
+        $dest = UploadPruefung::zielPruefen($dir . $safeName, UPLOADS_DIR);
 
-        $decoded = base64_decode($base64Data);
-        if ($decoded === false) jsonOut(['error' => 'Ungültige Dateidaten.'], 400);
-
-        file_put_contents($dest, $decoded);
+        if (file_put_contents($dest, $decoded) === false) jsonOut(['error' => 'Datei konnte nicht gespeichert werden.'], 500);
         jsonOut(['ok' => true, 'fileName' => $safeName, 'category' => $category]);
     }
 
@@ -618,13 +601,14 @@ class FileActions
         Auth::requireAuth();
         Auth::requirePost();
         $fileContent = $this->body['content'] ?? '';
-        $fileName    = basename($this->body['fileName'] ?? ('Export_' . date('Y-m-d') . '.xlsx'));
-        $fileName    = preg_replace('/[^a-zA-Z0-9äöüÄÖÜß_\-. ]/u', '_', $fileName);
+        $fileName    = UploadPruefung::dateiname((string)($this->body['fileName'] ?? ''), 'Export_' . date('Y-m-d') . '.xlsx');
         if (!$fileContent) jsonOut(['error' => 'Keine Daten.'], 400);
-        $decoded = base64_decode($fileContent);
-        if ($decoded === false) jsonOut(['error' => 'Ungültige Daten.'], 400);
+        $decoded = UploadPruefung::base64((string)$fileContent, self::MAX_DATEI);
+        UploadPruefung::inhalt($decoded, $fileName, self::MAX_DATEI);
         if (!is_dir(EXPORT_DIR)) mkdir(EXPORT_DIR, 0750, true);
-        file_put_contents(EXPORT_DIR . $fileName, $decoded);
+        if (file_put_contents(UploadPruefung::zielPruefen(EXPORT_DIR . $fileName, EXPORT_DIR), $decoded) === false) {
+            jsonOut(['error' => 'Datei konnte nicht gespeichert werden.'], 500);
+        }
         jsonOut(['ok' => true, 'file' => $fileName]);
     }
 
@@ -642,6 +626,13 @@ class FileActions
         // M10 (B2a, 2026-11-19): Sichtbarkeitsprüfung (L9).
         if (!Auth::canSeeBaustelle($this->db, $baustelleId)) {
             jsonOut(['error' => 'Keine Berechtigung für diese Baustelle.'], 403);
+        }
+
+        // AP-04: nur echte PDFs neben dem Bericht ablegen – vor dem Schreiben prüfen.
+        $pdfData = null;
+        if ($pdfBase64) {
+            $pdfData = UploadPruefung::base64((string)$pdfBase64, self::MAX_DATEI);
+            UploadPruefung::inhalt($pdfData, 'bericht.pdf', self::MAX_DATEI, ['application/pdf']);
         }
 
         $folderName = $this->getBaustelleFolder($baustelleId);
@@ -689,10 +680,9 @@ class FileActions
         file_put_contents($dir . $fileName, $html);
 
         $pdfFileName = '';
-        if ($pdfBase64) {
+        if ($pdfData !== null) {
             $pdfFileName = str_replace('.html', '.pdf', $fileName);
-            $pdfData = base64_decode($pdfBase64, true);
-            if ($pdfData !== false) file_put_contents($dir . $pdfFileName, $pdfData);
+            file_put_contents($dir . $pdfFileName, $pdfData);
         }
         jsonOut(['ok' => true, 'fileName' => $fileName, 'pdfFileName' => $pdfFileName, 'folder' => $folderName]);
     }

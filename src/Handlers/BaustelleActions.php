@@ -73,8 +73,8 @@ class BaustelleActions
 
             $excelData = $it['excelData'] ?? '';
             if ($excelData) {
-                $decoded = base64_decode($excelData);
-                if ($decoded !== false) {
+                $decoded = base64_decode((string)$excelData, true);
+                if ($decoded !== false && strlen($decoded) <= 50 * \App\Services\UploadPruefung::MB) {
                     file_put_contents(ARCHIVE_DIR . $archiveName . '.xlsx', $decoded);
                 }
             }
@@ -231,8 +231,10 @@ class BaustelleActions
         if (!$uploaded || ($uploaded['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             jsonOut(['error' => 'Keine gültige Datei hochgeladen.'], 400);
         }
+        // AP-04: Größe/Inhalt vor dem Einlesen prüfen (kein Speicherproblem bei Riesendateien).
+        $geprueft = \App\Services\UploadPruefung::datei($uploaded, 50 * \App\Services\UploadPruefung::MB, null, false);
 
-        $raw  = file_get_contents($uploaded['tmp_name']);
+        $raw  = file_get_contents($geprueft['pfad']);
         $snap = json_decode((string)$raw, true);
         if (!is_array($snap) || !isset($snap['baustelle']) || !is_array($snap['baustelle'])) {
             jsonOut(['error' => 'Ungültige Archiv-Datei (kein baustelle-Block).'], 400);
@@ -260,11 +262,14 @@ class BaustelleActions
         if (!$uploaded || ($uploaded['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             jsonOut(['error' => 'Kein gültiges ZIP hochgeladen.'], 400);
         }
+        $geprueft = \App\Services\UploadPruefung::datei($uploaded, 200 * \App\Services\UploadPruefung::MB, ['application/zip', 'application/x-zip-compressed'], false);
 
         $zip = new \ZipArchive();
-        if ($zip->open($uploaded['tmp_name']) !== true) {
+        if ($zip->open($geprueft['pfad']) !== true) {
             jsonOut(['error' => 'ZIP konnte nicht geöffnet werden.'], 400);
         }
+        // AP-04: Zip-Bomben-Schutz vor dem Entpacken.
+        \App\Services\UploadPruefung::zipPruefen($zip, 5000, 1024 * \App\Services\UploadPruefung::MB);
 
         $imported = 0; $skipped = 0;
         for ($i = 0; $i < $zip->numFiles; $i++) {
@@ -895,7 +900,9 @@ class BaustelleActions
         $archiveDir = DATA_DIR . 'archiv_material/';
         if (!is_dir($archiveDir)) mkdir($archiveDir, 0750, true);
         $fileName = 'OffenesMaterial_' . date('Y-m-d_His') . '.xlsx';
-        file_put_contents($archiveDir . $fileName, base64_decode($excelBase64));
+        $excelBin = \App\Services\UploadPruefung::base64((string)$excelBase64, 50 * \App\Services\UploadPruefung::MB);
+        \App\Services\UploadPruefung::inhalt($excelBin, $fileName, 50 * \App\Services\UploadPruefung::MB);
+        file_put_contents($archiveDir . $fileName, $excelBin);
 
         // fehlendesMaterial in allen aktiven Baustellen leeren (archivierte bleiben eingefroren)
         $rows = $this->db->query("SELECT id, data FROM baustellen WHERE archiviert = 0")->fetchAll();

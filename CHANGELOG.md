@@ -45,9 +45,16 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02)
+## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02), Upload-Prüfung (AP-04)
 
 ### Sicherheit
+- **Zentrale Upload-Prüfung (AP-04):** Alle Upload-Wege (Projektdateien, erzeugte PDFs, Tagesbericht, Wochenexport,
+  Firmenlogo, Datanorm, Archiv-JSON/-ZIP, Sicherung, OCR-/KI-Fotos, Wissenssammlung) prüfen über eine gemeinsame
+  Komponente Größe, Dateiname, Endung und tatsächlichen Inhalt. Neu abgewiesen: Inhalt passt nicht zur Endung
+  (z. B. Text als `.pdf`, PHP als `.jpg`), Doppelendungen wie `bild.php.jpg`, `.htaccess`, ungültiges Base64,
+  ZIP-Archive mit zu vielen Einträgen oder zu großem entpacktem Inhalt. Ablagepfade werden auf das Datenverzeichnis
+  begrenzt; temporäre Dateien werden auch bei Abbruch entfernt. Optionales Speicherkontingent
+  `BK_UPLOAD_KONTINGENT_MB`.
 - **CSRF-Token (AP-02):** Zusätzlich zur Origin-Prüfung verlangt der Server bei jeder schreibenden Anfrage
   angemeldeter Nutzer (`api.php`, `din1090_api.php`, auch Module) das Sicherheitstoken der Sitzung
   (Kopfzeile `X-CSRF-Token`, neues Skript `csrf.js` ergänzt sie automatisch). Das Token wird bei jeder Anmeldung
@@ -74,6 +81,9 @@
   Token und erhalten beim Speichern „Sicherheitstoken fehlt … bitte die Seite neu laden“. Bestehende Anmeldungen
   bleiben gültig. Übergangsweise `BK_CSRF_PRUEFUNG=melden` (nur protokollieren). Eigene Skripte gegen `api.php`
   müssen das Token aus dem Cookie `bk_csrf` als `X-CSRF-Token` senden.
+- Uploads: Dateien, die vorher trotz falscher Endung angenommen wurden (z. B. ein Foto im HEIC-Format mit
+  Endung `.jpg`), werden jetzt mit „Dateiinhalt passt nicht zur Endung“ abgelehnt – Datei mit richtiger Endung
+  erneut hochladen. Bereits gespeicherte Dateien bleiben unverändert.
 
 ## v3.0.55 – Mobil: Lexware-Rechnungen im offenen Betrag
 

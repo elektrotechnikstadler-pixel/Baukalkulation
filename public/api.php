@@ -22,8 +22,14 @@ set_error_handler(function ($severity, $message, $file, $line) {
     throw new \ErrorException($message, 0, $severity, $file, $line);
 });
 set_exception_handler(function (\Throwable $e) {
-    http_response_code(500);
     header('Content-Type: application/json; charset=utf-8');
+    // AP-04: abgelehnte Uploads sind Anwenderfehler mit lesbarer Meldung.
+    if ($e instanceof \App\Services\UploadFehler) {
+        http_response_code($e->status);
+        echo json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    http_response_code(500);
     // Details ins Logfile UND temporär an Client für Debugging
     $detail = $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine();
     error_log('[Baukalkulation] ' . $detail);

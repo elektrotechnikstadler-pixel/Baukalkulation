@@ -728,11 +728,12 @@ class Module extends AbstractModule
         $name = basename(str_replace('\\', '/', trim((string)($this->body['dateiName'] ?? ''))));
         $data = (string)($this->body['data'] ?? '');
         if ($name === '' || $data === '') \jsonOut(['error' => 'Keine Datei übermittelt.'], 400);
-        if (strlen($data) > (int)ceil(self::MAX_DATEI / 3) * 4 + 4) \jsonOut(['error' => 'Datei zu groß (max. 20 MB).'], 400);
-        $bin = base64_decode($data, true);
-        if ($bin === false || $bin === '') \jsonOut(['error' => 'Ungültige Dateidaten.'], 400);
+        // AP-04: zentrale Prüfung (Größe vor dem Dekodieren, Endung, tatsächlicher Inhalt).
+        $bin = \App\Services\UploadPruefung::base64($data, self::MAX_DATEI);
         $endung = self::lower(pathinfo($name, PATHINFO_EXTENSION));
         if ($endung === '' || in_array($endung, self::GESPERRTE_ENDUNGEN, true)) \jsonOut(['error' => 'Dieser Dateityp ist nicht erlaubt.'], 400);
+        \App\Services\UploadPruefung::inhalt($bin, $name, self::MAX_DATEI);
+        \App\Services\UploadPruefung::kontingentPruefen(UPLOADS_DIR, strlen($bin));
 
         if (!isset($this->body['titel']) || trim((string)$this->body['titel']) === '') {
             $this->body['titel'] = pathinfo($name, PATHINFO_FILENAME);

@@ -295,21 +295,15 @@ class CatalogActions
         if (empty($_FILES)) jsonOut(['error' => 'Keine Dateien hochgeladen.'], 400);
 
         $allowed = ['datanorm.001', 'datanorm.wrg', 'datpreis.001'];
-        $maxSize = 100 * 1024 * 1024; // 100 MB (passt zu upload_max_filesize)
+        $maxSize = 100 * \App\Services\UploadPruefung::MB; // passt zu upload_max_filesize
         $saved = [];
 
         foreach ($_FILES as $field => $f) {
             if (!is_array($f) || empty($f['tmp_name'])) continue;
             // PHP liefert bei mehreren Files unter einem Feld arrays – wir behandeln nur Einzeldateien.
-            if (is_array($f['tmp_name'])) {
-                jsonOut(['error' => 'Bitte je Feld genau eine Datei senden.'], 400);
-            }
-            if (($f['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-                jsonOut(['error' => "Upload-Fehler bei '$field' (Code " . (int)$f['error'] . ").", 'field' => $field], 400);
-            }
-            if (($f['size'] ?? 0) > $maxSize) {
-                jsonOut(['error' => "Datei '$field' überschreitet 200 MB."], 400);
-            }
+            // AP-04: zentrale Prüfung (Einzeldatei, Größe, kein ausführbarer Inhalt).
+            $geprueft = \App\Services\UploadPruefung::datei($f, $maxSize, null, false);
+            $f['tmp_name'] = $geprueft['pfad'];
 
             // Zielnamen ermitteln: zuerst Feldname, dann Original-Dateiname
             $candidate = strtolower(trim($field));

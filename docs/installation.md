@@ -245,6 +245,10 @@ sudo chown www-data:www-data data/audit_pepper.txt
   die Seite neu laden. Eigene Skripte gegen `api.php` lesen das Token aus dem Cookie `bk_csrf`.
   Notfalls (ältere Geräte) `BK_CSRF_PRUEFUNG=melden` setzen: dann wird nur protokolliert
   (`[CSRF]` im PHP-Fehlerlog) statt abgewiesen.
+- **Datei-Uploads:** Alle Uploads werden zentral geprüft (Größe, Endung, tatsächlicher Inhalt). Abgewiesen
+  werden ausführbare Dateien (auch als Zwischenendung wie `bild.php.jpg`), `.htaccess` und Dateien, deren Inhalt
+  nicht zur Endung passt (z. B. Text als `.pdf`). Optional begrenzt `BK_UPLOAD_KONTINGENT_MB` den Gesamtspeicher
+  für Projektdateien und Wissenssammlung (leer = unbegrenzt).
 
 ---
 
