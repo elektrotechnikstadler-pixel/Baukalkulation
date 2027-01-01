@@ -45,7 +45,7 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02), OCI-Härtung (AP-03), Upload-Prüfung (AP-04), Fehlermodell/Request-ID/Audit (AP-05), Hintergrundaufträge (AP-06), API-Dispatcher (AP-07), Klassen aufgeteilt (AP-08)
+## v3.0.56 – Sicherheit und Struktur: Login-Schutz, CSRF-Token, Upload-Prüfung, Hintergrundaufträge, API-Umbau (AP-01 … AP-08)
 
 ### Verbesserungen
 - **Große Backend-Klassen aufgeteilt (AP-08):** `ZeiterfassungActions` (2.912 Zeilen) ist in fünf Fachservices
@@ -127,6 +127,13 @@
 - Uploads: Dateien, die vorher trotz falscher Endung angenommen wurden (z. B. ein Foto im HEIC-Format mit
   Endung `.jpg`), werden jetzt mit „Dateiinhalt passt nicht zur Endung“ abgelehnt – Datei mit richtiger Endung
   erneut hochladen. Bereits gespeicherte Dateien bleiben unverändert.
+- Neue Migrationen (laufen beim Update automatisch, nur ergänzend): Spalte `request_id` im Audit-Log, Tabelle
+  `hintergrund_auftraege`. Keine Daten werden geändert oder gelöscht; alte Sicherungen bleiben importierbar.
+  Vor dem Update trotzdem eine Sicherung erstellen.
+- Hintergrundaufträge: Installationen **ohne Docker** brauchen zusätzlich die Cron-Zeile
+  `bin/console hintergrund:abarbeiten` (siehe Installation); im Docker-Image läuft sie bereits.
+- API: KI-Belegerkennung und „… jetzt senden“ antworten mit HTTP 202 und `auftragId`; eigene Skripte fragen den
+  Status per `hintergrund_status` ab.
 
 ## v3.0.55 – Mobil: Lexware-Rechnungen im offenen Betrag
 
