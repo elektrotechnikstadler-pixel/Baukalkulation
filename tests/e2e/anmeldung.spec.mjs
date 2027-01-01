@@ -25,6 +25,8 @@ test.describe('Anmeldung', () => {
             await page.getByRole('button', { name: 'Abmelden' }).click();
         } else {
             await expect(page).toHaveURL(/index\.html/);
+            // Erst nach der asynchronen Initialisierung klicken – sonst schließt sie das Menü wieder (wie loginUi).
+            await expect(page.locator('body')).toHaveAttribute('data-app-bereit', '1', { timeout: 15000 });
             // exact:true, da 'Verwaltung' sonst auch im Dropdown 'Zeitverwaltung' matcht.
             await page.getByRole('button', { name: 'Verwaltung ▾', exact: true }).click();
             await page.getByRole('button', { name: 'Abmelden' }).click();
