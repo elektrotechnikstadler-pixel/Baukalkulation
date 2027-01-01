@@ -24,6 +24,13 @@ function werktagZurueck(n) {
     }
 }
 
+// Nur der laufende Monat ist aufgeklappt – am Monatsanfang liegt der gewählte Werktag im Vormonat.
+async function monatAufklappen(page, chevronId) {
+    const chevron = page.locator(`#${chevronId}`);
+    await expect(chevron).toBeVisible();
+    if ((await chevron.textContent())?.trim() === '▸') await chevron.click();
+}
+
 async function baustelleWaehlen(page, name) {
     const suche = page.getByPlaceholder('🔍 Name, Projekt-Nr. oder Kunde…');
     await suche.fill(name);
@@ -59,7 +66,8 @@ test('Start: Baustellen suchen und Stunden erfassen', anleitung('#start', '#zeit
     }
 
     const bemerkung = `Klicktest mobil ${Date.now()}`;
-    await sheet.locator('#seDatum').fill(werktagZurueck(1));
+    const datum = werktagZurueck(1);
+    await sheet.locator('#seDatum').fill(datum);
     await sheet.locator('#seStunden').fill('6.5');
     await sheet.locator('#seBaustelleBtn').click();
     await baustelleWaehlen(page, seed.projekt.name);
@@ -67,6 +75,7 @@ test('Start: Baustellen suchen und Stunden erfassen', anleitung('#start', '#zeit
     await sheet.locator('#seBemerkung').fill(bemerkung);
     await sheet.getByRole('button', { name: '✓ Speichern' }).click();
     await expect(sheet).toBeHidden();
+    await monatAufklappen(page, `seMonthChevron-${datum.slice(0, 7)}`);
     await expect(page.getByText(bemerkung)).toBeVisible();
 
     await page.getByPlaceholder('Einträge durchsuchen…').fill('xyz-kein-treffer');
@@ -84,7 +93,8 @@ test('Mobile Light: Stunden eintragen', anleitung('#ze-erfassen'), async ({ page
         await expect(page.getByText('Neuer Eintrag')).toBeVisible();
 
         const bemerkung = `Klicktest light ${Date.now()}`;
-        await page.locator('#fDatum').fill(werktagZurueck(2));
+        const datum = werktagZurueck(2);
+        await page.locator('#fDatum').fill(datum);
         await page.locator('#fStunden').fill('7');
         await page.locator('#fBsBtn').click();
         await baustelleWaehlen(page, seed.projekt.name);
@@ -92,6 +102,7 @@ test('Mobile Light: Stunden eintragen', anleitung('#ze-erfassen'), async ({ page
         await page.locator('#fBemerkung').fill(bemerkung);
         await page.getByRole('button', { name: 'Speichern', exact: true }).click();
         await expect(page.getByText('Gespeichert!')).toBeVisible();
+        await monatAufklappen(page, `lightMonthChevron-${datum.slice(0, 7)}`);
         await expect(page.getByText(bemerkung)).toBeVisible();
         await expect(page.locator('#fBemerkung')).toHaveValue('');
     } finally {
