@@ -6,3 +6,9 @@
 ec045dd58b813a273ad061c018e4b1288597f1f8:.github/ki/arbeitspakete/AP-20260929-kupferpreis.md:generic-api-key:146
 # Testpasswort eines Wegwerf-Benutzers (KundenTest, v3.0.41)
 3bc6c6cd954e2b707d270135eabeaa9c2f541f65:tests/Api/KundenTest.php:generic-api-key:83
+# Synthetische Testpasswörter in den Login-Schutz-Tests (AP-01)
+bff6a2a4c198276d3d6f3a5f6f1080cd0e041dc9:tests/Api/AuthTest.php:generic-api-key:96
+bff6a2a4c198276d3d6f3a5f6f1080cd0e041dc9:tests/Api/AuthTest.php:generic-api-key:110
+bff6a2a4c198276d3d6f3a5f6f1080cd0e041dc9:tests/Api/AuthTest.php:generic-api-key:123
+bff6a2a4c198276d3d6f3a5f6f1080cd0e041dc9:tests/Api/AuthTest.php:generic-api-key:126
+bff6a2a4c198276d3d6f3a5f6f1080cd0e041dc9:tests/Api/AuthTest.php:generic-api-key:176
