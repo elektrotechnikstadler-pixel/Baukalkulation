@@ -45,9 +45,17 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02), OCI-Härtung (AP-03), Upload-Prüfung (AP-04)
+## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02), OCI-Härtung (AP-03), Upload-Prüfung (AP-04), Fehlermodell/Request-ID/Audit (AP-05)
 
 ### Sicherheit
+- **Einheitliches Fehlermodell, Request-ID und Audit (AP-05):** Jede API-Antwort trägt die Kopfzeile `X-Request-ID`
+  (eine gültige ID eines vorgeschalteten Proxys wird übernommen), Fehlerantworten zusätzlich `requestId` im JSON –
+  dieselbe ID steht im PHP-Fehlerlog und in jedem Audit-Eintrag (neue Spalte `request_id`, auch im Audit-Download).
+  Technische Fehler (Datenbank, PHP) geben nur noch „… (Fehler-ID …)“ aus, interne Pfade werden aus Meldungen
+  entfernt. Sensible Aktionen (Benutzer, Rechte, Sicherungen, Archiv, Kunden/DSGVO, Einstellungen, Zeiterfassung
+  Admin, OCI-Lieferanten) werden zentral protokolliert, wenn sie abgewiesen werden (z. B. HTTP 403) oder der Handler
+  selbst nichts protokolliert (`api_aufruf`). Sicherheits-Header kommen aus PHP auch ohne Apache; JSON-Antworten
+  erhalten eine strikte CSP, die App-CSP zusätzlich `object-src 'none'; base-uri 'self'`.
 - **OCI-Punchout gehärtet (AP-03):** Die Artikelrückgabe des Lieferanten wird nur noch nach gestartetem
   Punchout, genau einmal (auch bei gleichzeitigen Aufrufen) und innerhalb eines Zeitfensters angenommen
   (`BK_OCI_HOOK_FENSTER`, Standard 60 min). Ungültige Tokens zählen zum IP-Limit (429) und werden im Audit-Log
@@ -69,6 +77,8 @@
 
 
 ### Behoben
+- **Fehler mit HTTP 200 (AP-05):** HiCAD-Import und Wochen-/Tagesprüfung meldeten Fehler mit Status 200; jetzt
+  400/404/422/500. Die Meldung „cron_backup_email.php nicht gefunden“ enthält keinen Serverpfad mehr.
 - **OCI-Rückgabe ohne Artikel:** Lieferanten, die die Artikel als `NEW_ITEM-DESCRIPTION[1]` senden (OCI-Standard),
   kamen mit 0 Artikeln an, weil PHP die eckigen Klammern als Array einliest. Beide Schreibweisen werden jetzt
   gelesen. Außerdem wurden laufende Punchouts nach 30 min beim nächsten Start eines anderen Nutzers verworfen.

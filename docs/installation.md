@@ -255,6 +255,10 @@ sudo chown www-data:www-data data/audit_pepper.txt
   (`BK_LOGIN_IP_*`, Antwort 429) und landen im Audit-Log (`oci_hook_abgewiesen`). Lieferanten-Passwörter werden
   verschlüsselt gespeichert (Schlüssel `secret.key`/`BK_SECRET_KEY`); nach dem Einspielen einer Sicherung einer
   anderen Installation müssen sie in der Verwaltung neu eingegeben werden.
+- **Request-ID / Fehlersuche:** Jede API-Antwort enthält die Kopfzeile `X-Request-ID`, Fehlerantworten zusätzlich
+  `requestId` (in der Oberfläche als „Fehler-ID“). Mit dieser ID findet man den Eintrag im PHP-Fehlerlog
+  (`[req <id>]`) und im Audit-Log (Spalte „Request-ID“). Ein Reverse-Proxy darf eine eigene `X-Request-ID`
+  mitgeben (8–64 Zeichen `A-Z a-z 0-9 . _ -`), sie wird dann durchgereicht.
 
 ---
 

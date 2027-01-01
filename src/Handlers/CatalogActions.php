@@ -203,7 +203,7 @@ class CatalogActions
         $q = trim($this->body['q'] ?? $_GET['q'] ?? '');
         if (mb_strlen($q) < 2) jsonOut(['results' => []]);
         $indexFile = DATA_DIR . 'datanorm_index.tsv';
-        if (!file_exists($indexFile)) jsonOut(['results' => [], 'hint' => 'Index nicht vorhanden.']);
+        if (!file_exists($indexFile)) jsonOut(['results' => [], 'hint' => 'Index nicht vorhanden.'], 404);
         $terms = array_filter(array_map('trim', explode(' ', mb_strtolower($q, 'UTF-8'))));
         if (empty($terms)) jsonOut(['results' => []]);
         $results = [];
@@ -848,17 +848,17 @@ class CatalogActions
                 $this->hicadImportFromCsv($csv);
                 return;
             }
-            jsonOut(['ok' => false, 'error' => 'Weder "Materialbibliothek HiCAD" noch "Materialbibliothek_Uebersicht.csv" vorhanden.']);
+            jsonOut(['ok' => false, 'error' => 'Weder "Materialbibliothek HiCAD" noch "Materialbibliothek_Uebersicht.csv" vorhanden.'], 404);
         }
 
         try {
             $entries = $this->parseHicadIplCatalog($dir);
         } catch (\Throwable $e) {
-            jsonOut(['ok' => false, 'error' => 'IPL-Parser: ' . $e->getMessage()]);
+            jsonOut(['ok' => false, 'error' => 'IPL-Parser: ' . \App\Services\Fehlerausgabe::oeffentlich($e, 'Datei nicht lesbar')], 422);
         }
 
         if (empty($entries)) {
-            jsonOut(['ok' => false, 'error' => 'Keine Einträge in HALBZEUGE.IPL gefunden.']);
+            jsonOut(['ok' => false, 'error' => 'Keine Einträge in HALBZEUGE.IPL gefunden.'], 422);
         }
 
         // Gewichte (kg/m) aus Online-Katalog matchen (falls verfügbar)
@@ -906,7 +906,7 @@ class CatalogActions
             $this->db->commit();
         } catch (\Throwable $e) {
             $this->db->rollBack();
-            jsonOut(['ok' => false, 'error' => 'Speichern fehlgeschlagen: ' . $e->getMessage()]);
+            jsonOut(['ok' => false, 'error' => 'Speichern fehlgeschlagen: ' . \App\Services\Fehlerausgabe::oeffentlich($e, 'Datenbankfehler')], 500);
         }
 
         $state = [
@@ -935,7 +935,7 @@ class CatalogActions
     {
         $fh = @fopen($csvFile, 'r');
         if (!$fh) {
-            jsonOut(['ok' => false, 'error' => 'CSV konnte nicht geöffnet werden.']);
+            jsonOut(['ok' => false, 'error' => 'CSV konnte nicht geöffnet werden.'], 500);
         }
 
         $header  = null;
@@ -988,7 +988,7 @@ class CatalogActions
         fclose($fh);
 
         if (empty($entries)) {
-            jsonOut(['ok' => false, 'error' => 'CSV enthält keine Einträge.']);
+            jsonOut(['ok' => false, 'error' => 'CSV enthält keine Einträge.'], 422);
         }
 
         $now     = date('c');
@@ -1021,7 +1021,7 @@ class CatalogActions
             $this->db->commit();
         } catch (\Throwable $e) {
             $this->db->rollBack();
-            jsonOut(['ok' => false, 'error' => 'Speichern fehlgeschlagen: ' . $e->getMessage()]);
+            jsonOut(['ok' => false, 'error' => 'Speichern fehlgeschlagen: ' . \App\Services\Fehlerausgabe::oeffentlich($e, 'Datenbankfehler')], 500);
         }
 
         $state = [

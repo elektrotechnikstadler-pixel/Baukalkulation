@@ -268,7 +268,7 @@ class AdminActions
         if (!in_array($format, ['csv', 'txt'], true)) $format = 'csv';
 
         $rows = $this->db->query(
-            "SELECT ts, username, action, details FROM audit_log ORDER BY id ASC"
+            "SELECT ts, username, action, details, request_id FROM audit_log ORDER BY id ASC"
         )->fetchAll(\PDO::FETCH_ASSOC);
         foreach ($rows as &$r) {
             $r['zeit'] = date('Y-m-d H:i:s', (int)$r['ts']);
@@ -284,14 +284,15 @@ class AdminActions
         if ($format === 'csv') {
             $out = fopen('php://output', 'w');
             fputs($out, "\xEF\xBB\xBF"); // UTF-8 BOM für Excel
-            fputcsv($out, ['Zeitpunkt', 'Benutzer', 'Aktion', 'Details'], ';');
+            fputcsv($out, ['Zeitpunkt', 'Benutzer', 'Aktion', 'Details', 'Request-ID'], ';');
             foreach ($rows as $r) {
-                fputcsv($out, [$r['zeit'], $r['username'], $r['action'], $r['details']], ';');
+                fputcsv($out, [$r['zeit'], $r['username'], $r['action'], $r['details'], $r['request_id']], ';');
             }
             fclose($out);
         } else {
             foreach ($rows as $r) {
-                echo $r['zeit'] . ' | ' . $r['username'] . ' | ' . $r['action'] . ' | ' . $r['details'] . "\n";
+                echo $r['zeit'] . ' | ' . $r['username'] . ' | ' . $r['action'] . ' | ' . $r['details']
+                    . ($r['request_id'] !== '' ? ' | req=' . $r['request_id'] : '') . "\n";
             }
         }
         exit;
@@ -344,7 +345,7 @@ class AdminActions
 
         $cronPath = realpath(__DIR__ . '/../../cron_backup_email.php');
         if ($cronPath === false || !file_exists($cronPath)) {
-            jsonOut(['ok' => false, 'hint' => 'cron_backup_email.php nicht gefunden (' . __DIR__ . '/../../cron_backup_email.php)']);
+            jsonOut(['ok' => false, 'hint' => 'cron_backup_email.php nicht gefunden (Installation unvollständig)']);
         }
         if (!function_exists('exec')) {
             jsonOut(['ok' => false, 'hint' => 'exec() ist auf diesem Server nicht verfügbar.']);

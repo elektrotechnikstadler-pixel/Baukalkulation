@@ -419,8 +419,7 @@ class DataActions
             BackupWriter::writeDir($this->db, BACKUP_DIR . $dirName);
         } catch (\Throwable $e) {
             BackupArchive::removeDir(BACKUP_DIR . $dirName . '/');
-            error_log('backupCreate fehlgeschlagen: ' . $e->getMessage());
-            jsonOut(['error' => 'Sicherung fehlgeschlagen: ' . $e->getMessage()], 500);
+            jsonOut(['error' => 'Sicherung fehlgeschlagen: ' . \App\Services\Fehlerausgabe::oeffentlich($e, 'interner Fehler')], 500);
         }
 
         // Nur alte MANUELLE Sicherungen bereinigen – Tages- und Pre-Restore-
@@ -456,8 +455,8 @@ class DataActions
             jsonOut(['error' => 'Abgebrochen: ' . $e->getMessage() . ' Es wurden KEINE Daten verändert.', 'passwordRequired' => $e->passwordRequired], 400);
         } catch (\Throwable $e) {
             $archive->cleanup();
-            error_log("Wiederherstellung ({$reason}) fehlgeschlagen: " . $e->getMessage());
-            jsonOut(['error' => 'Wiederherstellung abgebrochen: ' . $e->getMessage() . ' Es wurden KEINE Daten verändert.'], 500);
+            error_log("Wiederherstellung ({$reason}) fehlgeschlagen");
+            jsonOut(['error' => 'Wiederherstellung abgebrochen: ' . \App\Services\Fehlerausgabe::oeffentlich($e, 'interner Fehler') . ' Es wurden KEINE Daten verändert.'], 500);
         }
         $archive->cleanup();
         // Neue Revision mitgeben, damit das anschließende Speichern des Clients nicht als Konflikt gilt.
@@ -491,9 +490,8 @@ class DataActions
             }
             BackupWriter::zipDir($srcDir, $zipPath);
         } catch (\Throwable $e) {
-            error_log('backupDownload fehlgeschlagen: ' . $e->getMessage());
             if (is_file($zipPath)) unlink($zipPath);
-            jsonOut(['error' => 'Sicherung fehlgeschlagen: ' . $e->getMessage()], 500);
+            jsonOut(['error' => 'Sicherung fehlgeschlagen: ' . \App\Services\Fehlerausgabe::oeffentlich($e, 'interner Fehler')], 500);
         } finally {
             if ($tmpDir !== null) BackupArchive::removeDir($tmpDir);
         }

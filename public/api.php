@@ -22,19 +22,8 @@ set_error_handler(function ($severity, $message, $file, $line) {
     throw new \ErrorException($message, 0, $severity, $file, $line);
 });
 set_exception_handler(function (\Throwable $e) {
-    header('Content-Type: application/json; charset=utf-8');
-    // AP-04: abgelehnte Uploads sind Anwenderfehler mit lesbarer Meldung.
-    if ($e instanceof \App\Services\UploadFehler) {
-        http_response_code($e->status);
-        echo json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-    http_response_code(500);
-    // Details ins Logfile UND temporär an Client für Debugging
-    $detail = $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine();
-    error_log('[Baukalkulation] ' . $detail);
-    echo json_encode(['error' => 'Interner Serverfehler. Bitte Administrator kontaktieren.'], JSON_UNESCAPED_UNICODE);
-    exit;
+    // AP-05: einheitliche Fehlerform {error, requestId}, Details nur ins Log.
+    \App\Services\Fehlerausgabe::behandeln($e, 'Baukalkulation');
 });
 
 // ── Composer Autoloader ──────────────────────────────────────
@@ -74,12 +63,9 @@ session_start();
 // DB-Connect, da der Timeout (Minuten) aus den Admin-Einstellungen gelesen wird.
 
 header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: SAMEORIGIN');
-header('Referrer-Policy: same-origin');
-if ($isHttps) {
-    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
-}
+// AP-05: Sicherheits-Header zentral, Request-ID für Antwort, Log und Audit.
+\App\Services\SicherheitsHeader::senden($isHttps);
+\App\Services\RequestKontext::starten($_SERVER, is_string($_GET['action'] ?? null) ? $_GET['action'] : '');
 
 // ── CSRF-Schutz, Stufe 1: Origin-Header bei POST-Requests prüfen ──
 // SameSite=Lax (Session-Cookie) und Origin-Prüfung; Stufe 2 (Token je Session) folgt nach dem
@@ -97,9 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SERVER['HTTP_ORIGIN'])
         $isPrivateOrigin = preg_match('/^(localhost|127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/', $originHost);
         $isPrivateServer = preg_match('/^(localhost|127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/', $serverHost);
         if (!$isPrivateOrigin || !$isPrivateServer) {
-            http_response_code(403);
-            echo json_encode(['error' => 'Cross-Origin-Anfrage abgelehnt.']);
-            exit;
+            jsonOut(['error' => 'Cross-Origin-Anfrage abgelehnt.'], 403);
         }
     }
 }
@@ -479,9 +463,10 @@ $routes = [
 
 // ── Dispatch ─────────────────────────────────────────────────
 if (isset($routes[$action])) {
+    \App\Services\ApiAudit::beobachten($action);
     [$class, $method] = $routes[$action];
     // Klasse stammt aus der festen Routing-Tabelle, nie direkt aus der Anfrage.
     (new $class($db, $body))->$method(); // nosemgrep: php.lang.security.injection.tainted-object-instantiation.tainted-object-instantiation
 } else {
-    jsonOut(['error' => 'Unbekannte Aktion: ' . htmlspecialchars($action, ENT_QUOTES, 'UTF-8')], 400);
+    jsonOut(['error' => 'Unbekannte Aktion: ' . htmlspecialchars(is_string($action) ? $action : '', ENT_QUOTES, 'UTF-8')], 400);
 }

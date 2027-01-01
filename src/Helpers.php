@@ -16,6 +16,16 @@
  */
 function jsonOut(mixed $data, int $code = 200): never {
     http_response_code($code);
+    // AP-05: Fehlerantworten tragen die Request-ID (Zuordnung zu Log/Audit); JSON braucht keinerlei Ressourcen.
+    if ($code >= 400 && is_array($data) && isset($data['error']) && !isset($data['requestId'])) {
+        $rid = \App\Services\RequestKontext::id();
+        if ($rid !== '') {
+            $data['requestId'] = $rid;
+        }
+    }
+    if (!headers_sent()) {
+        header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+    }
     $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json === false) {
         $json = json_encode(['error' => 'JSON-Encoding fehlgeschlagen.'], JSON_UNESCAPED_UNICODE);

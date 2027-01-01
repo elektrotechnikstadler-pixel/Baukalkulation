@@ -2758,14 +2758,14 @@ class ZeiterfassungActions
 
         if (!$username || !$kw) {
             http_response_code(400);
-            jsonOut(['ok' => false, 'error' => 'username und kw sind Pflichtfelder']);
+            jsonOut(['ok' => false, 'error' => 'username und kw sind Pflichtfelder'], 400);
             return;
         }
 
         // KW-Format validieren (YYYY-WNN)
         if (!preg_match('/^\d{4}-W\d{1,2}$/', $kw)) {
             http_response_code(400);
-            jsonOut(['ok' => false, 'error' => 'Ungültiges KW-Format (erwartet: YYYY-WNN)']);
+            jsonOut(['ok' => false, 'error' => 'Ungültiges KW-Format (erwartet: YYYY-WNN)'], 400);
             return;
         }
 
@@ -2882,14 +2882,14 @@ class ZeiterfassungActions
 
         if (!$username || !$datum) {
             http_response_code(400);
-            jsonOut(['ok' => false, 'error' => 'username und datum sind Pflichtfelder']);
+            jsonOut(['ok' => false, 'error' => 'username und datum sind Pflichtfelder'], 400);
             return;
         }
 
         // Datum-Format validieren (YYYY-MM-DD)
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $datum)) {
             http_response_code(400);
-            jsonOut(['ok' => false, 'error' => 'Ungültiges Datum-Format (erwartet: YYYY-MM-DD)']);
+            jsonOut(['ok' => false, 'error' => 'Ungültiges Datum-Format (erwartet: YYYY-MM-DD)'], 400);
             return;
         }
 

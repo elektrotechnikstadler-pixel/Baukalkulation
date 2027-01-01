@@ -12,11 +12,7 @@ set_error_handler(function ($severity, $message, $file, $line) {
     throw new \ErrorException($message, 0, $severity, $file, $line);
 });
 set_exception_handler(function (\Throwable $e) {
-    http_response_code(500);
-    header('Content-Type: application/json; charset=utf-8');
-    error_log('[DIN1090] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
-    echo json_encode(['error' => 'Interner Serverfehler.'], JSON_UNESCAPED_UNICODE);
-    exit;
+    \App\Services\Fehlerausgabe::behandeln($e, 'DIN1090');
 });
 
 // ── Composer Autoloader (Hauptapp) ───────────────────────────
@@ -46,12 +42,8 @@ session_start();
 // (konfigurierbarer Wert aus den Admin-Einstellungen).
 
 header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: SAMEORIGIN');
-header('Referrer-Policy: same-origin');
-if ($isHttps) {
-    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
-}
+\App\Services\SicherheitsHeader::senden($isHttps);
+\App\Services\RequestKontext::starten($_SERVER, is_string($_GET['action'] ?? null) ? 'din1090_' . $_GET['action'] : 'din1090');
 
 // ── CSRF-Schutz: Origin-Header bei POST prüfen (identisch mit api.php) ──
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SERVER['HTTP_ORIGIN'])) {

@@ -1,7 +1,7 @@
 {
     "_hinweis": "Bekannte, noch ungetestete Endpunkte/Aktionen (AP-20261119-testabdeckung-klicktests, B0.4). Diese Liste darf nur schrumpfen - analog phpstan-baseline.neon. tests/Unit/EndpunktInventarTest.php schlaegt fehl, wenn ein Eintrag inzwischen getestet ist (dann hier entfernen) oder ein neuer Endpunkt weder getestet noch hier gelistet ist.",
     "api": [
-        "delete_user", "list_users_basic", "set_kuerzel", "set_personalnummer",
+        "list_users_basic", "set_kuerzel", "set_personalnummer",
         "admin_reset_password", "set_subunternehmer",
         "project_presence", "test_smtp", "set_theme", "project_heartbeat",
         "archive_offenes_material", "set_sollstunden",
@@ -12,8 +12,8 @@
         "diagnose_fehlbuchungen", "get_zeiterfassung_historie",
         "repair_bookings_bulk", "get_sollstunden", "set_sollstunden_tag",
         "set_soll_tage_woche", "get_sollstunden_extended", "get_gleitzeitkonto_buchungen",
-        "load_wochenpruefung", "save_wochenpruefung",
-        "load_tagespruefung", "save_tagespruefung",
+        "load_wochenpruefung",
+        "load_tagespruefung",
         "load_wochenplanung",
         "export_wochenplan_ical", "archive_all_schnellnotizen", "delete_schnellnotiz",
         "load_termine", "delete_termin",

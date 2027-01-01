@@ -553,8 +553,7 @@ class BaustelleActions
             $this->db->commit();
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
-            error_log('[bk] clear_archive fehlgeschlagen: ' . $e->getMessage());
-            jsonOut(['error' => 'Archiv leeren fehlgeschlagen: ' . $e->getMessage()], 500);
+            jsonOut(['error' => 'Archiv leeren fehlgeschlagen: ' . \App\Services\Fehlerausgabe::oeffentlich($e, 'Datenbankfehler')], 500);
         }
 
         jsonOut([
@@ -726,8 +725,7 @@ class BaustelleActions
             $this->db->commit();
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
-            error_log('[bk] repair_archiv_projekte fehlgeschlagen: ' . $e->getMessage());
-            jsonOut(['error' => 'Reparatur fehlgeschlagen: ' . $e->getMessage()], 500);
+            jsonOut(['error' => 'Reparatur fehlgeschlagen: ' . \App\Services\Fehlerausgabe::oeffentlich($e, 'Datenbankfehler')], 500);
         }
 
         jsonOut([

@@ -135,7 +135,9 @@ final class AuthTest extends ApiTestCase
 
         $bekannt = $client->post('login', ['username' => 'monteur', 'password' => 'falsch']);
         $unbekannt = $client->post('login', ['username' => 'niemand', 'password' => 'falsch']);
-        $this->assertSame([$bekannt->status, $bekannt->json()], [$unbekannt->status, $unbekannt->json()]);
+        // AP-05: requestId ist pro Anfrage verschieden und verrät nichts.
+        $ohneId = static fn(array $j): array => array_diff_key($j, ['requestId' => 1]);
+        $this->assertSame([$bekannt->status, $ohneId($bekannt->json())], [$unbekannt->status, $ohneId($unbekannt->json())]);
 
         for ($i = 0; $i < 4; $i++) {
             $this->assertStatus(401, $client->post('login', ['username' => 'niemand', 'password' => 'falsch']));

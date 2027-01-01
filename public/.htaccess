@@ -22,7 +22,7 @@ DirectoryIndex index.html index.php
     # Content Security Policy
     # 'unsafe-inline' + 'unsafe-eval' nötig da das Frontend Vanilla-JS mit inline-Scripts nutzt.
     # frame-ancestors 'self' verhindert Einbetten in fremde Seiten (ergänzt X-Frame-Options).
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-ancestors 'self';"
+    Header always set Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-ancestors 'self';"
 </IfModule>
 
 # Zugriff auf sensible Dateien blockieren (Apache 2.4)

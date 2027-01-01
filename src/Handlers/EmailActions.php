@@ -340,7 +340,7 @@ class EmailActions
             // Fehlgeschlagener SMTP-Verbindungstest ist ein Upstream-/Konfigurations-
             // problem des Mailservers, kein interner App-Fehler → 502 statt 500,
             // damit Monitoring/Tests es nicht als Server-Crash werten.
-            \jsonOut(['error' => 'SMTP-Test fehlgeschlagen: ' . $e->getMessage()], 502);
+            \jsonOut(['error' => 'SMTP-Test fehlgeschlagen: ' . \App\Services\Fehlerausgabe::oeffentlich($e, 'Verbindungsfehler')], 502);
         }
 
         \jsonOut(['ok' => true, 'sentTo' => $to]);
