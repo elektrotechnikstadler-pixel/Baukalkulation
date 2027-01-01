@@ -1000,7 +1000,7 @@ class CatalogActions
         $now     = date('c');
         $matched = 0;
         foreach ($entries as $e) {
-            if (($e['kgProM'] ?? 0) > 0) $matched++;
+            if ($e['kgProM'] > 0) $matched++;
         }
 
         $this->db->beginTransaction();
@@ -1018,7 +1018,7 @@ class CatalogActions
                     $e['tabelle'],
                     $e['bezeichnung'],
                     $e['typ'],
-                    ($e['kgProM'] ?? 0) > 0 ? round((float)$e['kgProM'], 4) : null,
+                    $e['kgProM'] > 0 ? round($e['kgProM'], 4) : null,
                     $e['material'] ?: 'S235',
                     'hicad-csv',
                     $now,

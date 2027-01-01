@@ -209,6 +209,7 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
+      - run: composer install --no-interaction --no-progress
       - run: npm ci
       - name: Playwright-Browser installieren
         run: npx playwright install --with-deps chromium firefox webkit

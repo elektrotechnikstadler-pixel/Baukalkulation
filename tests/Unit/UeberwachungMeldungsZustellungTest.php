@@ -603,8 +603,7 @@ final class UeberwachungMeldungsZustellungTest extends TestCase
     {
         $stmt = $db->prepare('SELECT * FROM meldungen_outbox WHERE job = ? AND typ = ? ORDER BY id ASC');
         $stmt->execute([$job, $typ]);
-        $rows = $stmt->fetchAll();
-        return is_array($rows) ? $rows : [];
+        return $stmt->fetchAll();
     }
 
     /** @return array<string,mixed> */

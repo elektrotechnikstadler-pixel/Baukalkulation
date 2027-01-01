@@ -128,7 +128,7 @@ class AdminActions
         foreach (glob(DATA_DIR . 'firma_logo.*') as $old) @unlink($old);
 
         // Raster-Bilder mit GD optimieren (max 600px breit, als PNG speichern)
-        if ($mime !== 'image/svg+xml' && function_exists('imagecreatefromstring')) {
+        if (function_exists('imagecreatefromstring')) {
             $imgData = file_get_contents($file['tmp_name']);
             $src = @imagecreatefromstring($imgData);
             if ($src) {
@@ -159,10 +159,10 @@ class AdminActions
             }
         }
 
-        // Fallback: Datei direkt speichern (SVG oder wenn GD fehlt)
+        // Fallback: Datei direkt speichern (GD fehlt oder Bild nicht lesbar)
         $ext = match($mime) {
             'image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif',
-            'image/webp' => 'webp', default => 'png'
+            default => 'webp'
         };
         $dest = DATA_DIR . 'firma_logo.' . $ext;
         if (!move_uploaded_file($file['tmp_name'], $dest)) jsonOut(['error' => 'Upload fehlgeschlagen.'], 500);

@@ -70,6 +70,7 @@ final class Watchdog
         }
     }
 
+    /** @phpstan-impure Liest die Datei bei jedem Aufruf neu (zweiter Prozess kann sie geändert haben). */
     private static function stampLesen(string $stampPfad): int
     {
         return is_file($stampPfad) ? (int)trim((string)file_get_contents($stampPfad)) : 0;
