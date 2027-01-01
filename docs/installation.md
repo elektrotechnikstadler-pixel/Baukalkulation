@@ -249,6 +249,12 @@ sudo chown www-data:www-data data/audit_pepper.txt
   werden ausführbare Dateien (auch als Zwischenendung wie `bild.php.jpg`), `.htaccess` und Dateien, deren Inhalt
   nicht zur Endung passt (z. B. Text als `.pdf`). Optional begrenzt `BK_UPLOAD_KONTINGENT_MB` den Gesamtspeicher
   für Projektdateien und Wissenssammlung (leer = unbegrenzt).
+- **OCI-Punchout (Großhändler):** Die Rückgabe des Lieferanten wird nur mit dem einmaligen Sitzungs-Token
+  angenommen, das beim Start des Punchouts erzeugt wurde: nur nach gestartetem Punchout, nur einmal und nur
+  innerhalb von `BK_OCI_HOOK_FENSTER` Minuten (Standard 60). Ungültige Tokens zählen zum IP-Limit des Logins
+  (`BK_LOGIN_IP_*`, Antwort 429) und landen im Audit-Log (`oci_hook_abgewiesen`). Lieferanten-Passwörter werden
+  verschlüsselt gespeichert (Schlüssel `secret.key`/`BK_SECRET_KEY`); nach dem Einspielen einer Sicherung einer
+  anderen Installation müssen sie in der Verwaltung neu eingegeben werden.
 
 ---
 

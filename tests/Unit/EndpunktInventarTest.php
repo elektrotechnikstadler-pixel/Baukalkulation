@@ -129,7 +129,7 @@ final class EndpunktInventarTest extends TestCase
     /** @return list<string> */
     private function apiGetesteteAktionen(string $testCode): array
     {
-        preg_match_all("/->(?:get|post|upload)\\(\\s*[\"']([a-zA-Z0-9_]+)[\"']/", $testCode, $m);
+        preg_match_all("/->(?:get|post|postForm|upload)\\(\\s*[\"']([a-zA-Z0-9_]+)[\"']/", $testCode, $m);
         return array_values(array_unique($m[1]));
     }
 

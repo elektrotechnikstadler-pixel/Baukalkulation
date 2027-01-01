@@ -45,9 +45,14 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02), Upload-Prüfung (AP-04)
+## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02), OCI-Härtung (AP-03), Upload-Prüfung (AP-04)
 
 ### Sicherheit
+- **OCI-Punchout gehärtet (AP-03):** Die Artikelrückgabe des Lieferanten wird nur noch nach gestartetem
+  Punchout, genau einmal (auch bei gleichzeitigen Aufrufen) und innerhalb eines Zeitfensters angenommen
+  (`BK_OCI_HOOK_FENSTER`, Standard 60 min). Ungültige Tokens zählen zum IP-Limit (429) und werden im Audit-Log
+  vermerkt. Lieferanten-Passwörter werden verschlüsselt gespeichert (Altbestand beim nächsten Punchout),
+  Lieferanten-URLs nur noch mit `http`/`https`, höchstens 500 Artikel je Rückgabe.
 - **Zentrale Upload-Prüfung (AP-04):** Alle Upload-Wege (Projektdateien, erzeugte PDFs, Tagesbericht, Wochenexport,
   Firmenlogo, Datanorm, Archiv-JSON/-ZIP, Sicherung, OCR-/KI-Fotos, Wissenssammlung) prüfen über eine gemeinsame
   Komponente Größe, Dateiname, Endung und tatsächlichen Inhalt. Neu abgewiesen: Inhalt passt nicht zur Endung
@@ -62,6 +67,11 @@
 - **Abmelden nur per POST:** `logout` per GET liefert 405 (Mobile Light nutzt jetzt POST) – fremde Seiten können
   niemanden mehr abmelden.
 
+
+### Behoben
+- **OCI-Rückgabe ohne Artikel:** Lieferanten, die die Artikel als `NEW_ITEM-DESCRIPTION[1]` senden (OCI-Standard),
+  kamen mit 0 Artikeln an, weil PHP die eckigen Klammern als Array einliest. Beide Schreibweisen werden jetzt
+  gelesen. Außerdem wurden laufende Punchouts nach 30 min beim nächsten Start eines anderen Nutzers verworfen.
 
 ### Geändert
 - **Login:** Statt dauerhafter Kontosperre nach 3 Fehlversuchen gilt eine **Sperrfrist**: 5 Fehlversuche je

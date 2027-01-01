@@ -19,11 +19,18 @@ namespace App\Handlers;
 
 use App\Auth;
 use App\Database;
+use App\Services\AuditService;
+use App\Services\ClientIp;
+use App\Services\LoginSchutz;
+use App\Services\SecretBox;
 
 class OciActions
 {
     // Nonce-Gültigkeitsdauer in Sekunden (30 Minuten)
     private const NONCE_TTL = 1800;
+    /** Pseudo-Name in login_attempts für Fehlversuche am Hook (teilt das IP-Limit mit dem Login). */
+    private const LIMIT_NAME = '~oci_hook';
+    private const MAX_ARTIKEL = 500;
 
     public function __construct(private \PDO $db, private array $body) {}
 
@@ -56,16 +63,20 @@ class OciActions
         if ($name === '' || $url === '') {
             jsonOut(['error' => 'Name und URL sind erforderlich.'], 400);
         }
-        if (!filter_var($url, FILTER_VALIDATE_URL)) {
-            jsonOut(['error' => 'Ungültige OCI-URL.'], 400);
+        // AP-03: nur http(s) – die URL wird Ziel eines automatisch abgeschickten Formulars (javascript: wäre XSS).
+        $schema = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+        if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array($schema, ['http', 'https'], true)) {
+            jsonOut(['error' => 'Ungültige OCI-URL (nur http/https).'], 400);
         }
+        // AP-03: Zugangsdaten des Lieferanten verschlüsselt ablegen (Schlüssel außerhalb der Datenbank).
+        $passwordGespeichert = ($password !== '' && $password !== '***') ? SecretBox::encrypt((string)$password) : '';
 
         if ($id > 0) {
             // Update – Passwort nur überschreiben wenn neu übergeben (nicht '***')
             if ($password !== '' && $password !== '***') {
                 $this->db->prepare(
                     "UPDATE oci_lieferanten SET name=?, url=?, username=?, password=?, aktiv=?, notizen=? WHERE id=?"
-                )->execute([$name, $url, $username, $password, $aktiv, $notizen, $id]);
+                )->execute([$name, $url, $username, $passwordGespeichert, $aktiv, $notizen, $id]);
             } else {
                 $this->db->prepare(
                     "UPDATE oci_lieferanten SET name=?, url=?, username=?, aktiv=?, notizen=? WHERE id=?"
@@ -75,7 +86,7 @@ class OciActions
         } else {
             $this->db->prepare(
                 "INSERT INTO oci_lieferanten (name, url, username, password, aktiv, notizen, erstelltAm) VALUES (?,?,?,?,?,?,?)"
-            )->execute([$name, $url, $username, $password, $aktiv, $notizen, date('Y-m-d H:i:s')]);
+            )->execute([$name, $url, $username, $passwordGespeichert, $aktiv, $notizen, date('Y-m-d H:i:s')]);
             jsonOut(['ok' => true, 'id' => (int)$this->db->lastInsertId()]);
         }
     }
@@ -112,9 +123,9 @@ class OciActions
             jsonOut(['error' => 'Lieferant nicht gefunden oder inaktiv.'], 404);
         }
 
-        // Abgelaufene Nonces aufräumen
-        $cutoff = date('Y-m-d H:i:s', time() - self::NONCE_TTL);
-        $this->db->prepare("DELETE FROM oci_nonces WHERE erstelltAm < ?")->execute([$cutoff]);
+        // Abgelaufene Nonces aufräumen – gestartete erst nach Ablauf des Rückgabe-Fensters.
+        $this->db->prepare("DELETE FROM oci_nonces WHERE (verwendetAm IS NULL AND erstelltAm < ?) OR erstelltAm < ?")
+            ->execute([date('Y-m-d H:i:s', time() - self::NONCE_TTL), date('Y-m-d H:i:s', time() - self::hookFenster())]);
 
         $nonce = bin2hex(random_bytes(32));
         $this->db->prepare(
@@ -133,10 +144,15 @@ class OciActions
         header('Content-Type: text/html; charset=utf-8');
         header('X-Robots-Tag: noindex');
 
-        $nonce = trim($_GET['t'] ?? '');
+        $nonce = trim((string)($_GET['t'] ?? ''));
         if (!$nonce) {
             http_response_code(400);
             echo '<!DOCTYPE html><html><body><p>Fehler: Parameter fehlt.</p></body></html>';
+            exit;
+        }
+        if ($this->ipGesperrt()) {
+            http_response_code(429);
+            echo '<!DOCTYPE html><html><body><p>Fehler: Zu viele ungültige Versuche. Bitte später erneut versuchen.</p></body></html>';
             exit;
         }
 
@@ -147,6 +163,7 @@ class OciActions
         );
 
         if (!$nonceRow || $nonceRow['verwendetAm'] !== null) {
+            $this->fehlversuch('start', $nonceRow ? 'Token bereits verwendet' : 'Token unbekannt');
             http_response_code(403);
             echo '<!DOCTYPE html><html><body><p>Fehler: Ungültiger oder bereits verwendeter Sitzungs-Token.</p></body></html>';
             exit;
@@ -170,9 +187,29 @@ class OciActions
             exit;
         }
 
-        // Nonce als "in Verwendung" markieren (nicht löschen – hook braucht sie noch)
-        $this->db->prepare("UPDATE oci_nonces SET verwendetAm = ? WHERE nonce = ?")
-                 ->execute([date('Y-m-d H:i:s'), $nonce]);
+        // Nonce als "in Verwendung" markieren (nicht löschen – hook braucht sie noch).
+        // AP-03: atomar – bei parallelen Aufrufen gewinnt genau einer.
+        $mark = $this->db->prepare("UPDATE oci_nonces SET verwendetAm = ? WHERE nonce = ? AND verwendetAm IS NULL");
+        $mark->execute([date('Y-m-d H:i:s'), $nonce]);
+        if ($mark->rowCount() !== 1) {
+            $this->fehlversuch('start', 'Token parallel verwendet');
+            http_response_code(403);
+            echo '<!DOCTYPE html><html><body><p>Fehler: Ungültiger oder bereits verwendeter Sitzungs-Token.</p></body></html>';
+            exit;
+        }
+        try {
+            $passwortKlar = SecretBox::decrypt((string)$lieferant['password']);
+        } catch (\Throwable $e) {
+            error_log('[OCI] Lieferanten-Passwort nicht entschlüsselbar: ' . $e->getMessage());
+            http_response_code(500);
+            echo '<!DOCTYPE html><html><body><p>Fehler: Zugangsdaten des Lieferanten bitte in der Verwaltung neu eingeben.</p></body></html>';
+            exit;
+        }
+        if ($passwortKlar !== '' && !SecretBox::isEncrypted((string)$lieferant['password'])) {
+            // Altbestand (Klartext) beim ersten Gebrauch verschlüsseln.
+            $this->db->prepare("UPDATE oci_lieferanten SET password = ? WHERE id = ?")
+                ->execute([SecretBox::encrypt($passwortKlar), (int)$nonceRow['lieferantId']]);
+        }
 
         // HOOK_URL aufbauen (absolute URL ableiten)
         $proto    = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
@@ -189,7 +226,7 @@ class OciActions
 
         $supplierUrl = htmlspecialchars($lieferant['url'],      ENT_QUOTES, 'UTF-8');
         $user        = htmlspecialchars($lieferant['username'], ENT_QUOTES, 'UTF-8');
-        $pass        = htmlspecialchars($lieferant['password'], ENT_QUOTES, 'UTF-8');
+        $pass        = htmlspecialchars($passwortKlar,          ENT_QUOTES, 'UTF-8');
         $hookUrlHtml = htmlspecialchars($hookUrl,               ENT_QUOTES, 'UTF-8');
         $nameHtml    = htmlspecialchars($lieferant['name'],     ENT_QUOTES, 'UTF-8');
 
@@ -239,48 +276,62 @@ HTML;
         header('Content-Type: text/html; charset=utf-8');
         header('X-Robots-Tag: noindex');
 
-        $nonce = trim($_GET['t'] ?? '');
+        $nonce = trim((string)($_GET['t'] ?? ''));
         if (!$nonce) {
             http_response_code(400);
             $this->renderHookError('Parameter fehlt.');
             exit;
         }
+        if ($this->ipGesperrt()) {
+            http_response_code(429);
+            $this->renderHookError('Zu viele ungültige Versuche. Bitte später erneut versuchen.');
+            exit;
+        }
 
         $nonceRow = Database::fetchOne(
             $this->db,
-            "SELECT lieferantId, erstelltAm FROM oci_nonces WHERE nonce = ?",
+            "SELECT lieferantId, erstelltAm, verwendetAm FROM oci_nonces WHERE nonce = ?",
             [$nonce]
         );
-        if (!$nonceRow) {
+        // AP-03: Rückgabe nur nach gestartetem Punchout (verwendetAm gesetzt) und im Zeitfenster.
+        if (!$nonceRow || $nonceRow['verwendetAm'] === null) {
+            $this->fehlversuch('hook', $nonceRow ? 'Punchout nicht gestartet' : 'Token unbekannt oder bereits verwendet');
             http_response_code(403);
             $this->renderHookError('Ungültiger Sitzungs-Token.');
             exit;
         }
-        // TTL prüfen (großzügig: NONCE_TTL * 2, da start() die Nonce schon verwendet hat)
-        $age = time() - strtotime($nonceRow['erstelltAm']);
-        if ($age > self::NONCE_TTL * 2) {
+        $age = time() - (int)strtotime((string)$nonceRow['erstelltAm']);
+        if ($age > self::hookFenster()) {
+            $this->db->prepare("DELETE FROM oci_nonces WHERE nonce = ?")->execute([$nonce]);
+            $this->fehlversuch('hook', 'Token abgelaufen');
             http_response_code(403);
             $this->renderHookError('Sitzungs-Token abgelaufen.');
             exit;
         }
 
-        // Nonce verbrauchen (Einmal-Verwendung für hook)
-        $this->db->prepare("DELETE FROM oci_nonces WHERE nonce = ?")->execute([$nonce]);
+        // Nonce atomar verbrauchen: eine wiederholte oder parallele Rückgabe wird nicht doppelt verarbeitet.
+        $del = $this->db->prepare("DELETE FROM oci_nonces WHERE nonce = ?");
+        $del->execute([$nonce]);
+        if ($del->rowCount() !== 1) {
+            $this->fehlversuch('hook', 'Token parallel verwendet');
+            http_response_code(403);
+            $this->renderHookError('Ungültiger Sitzungs-Token.');
+            exit;
+        }
 
         // NEW_ITEM-*[n] Parameter einlesen
         $items = [];
         $n = 1;
-        while (true) {
-            $key = "NEW_ITEM-DESCRIPTION[{$n}]";
+        while ($n <= self::MAX_ARTIKEL) {
             // Lieferanten schicken manchmal ohne eckige Klammern
-            $descr = $_POST[$key] ?? $_POST["NEW_ITEM-DESCRIPTION_{$n}"] ?? null;
+            $descr = self::ociFeld('DESCRIPTION', $n);
             if ($descr === null) break;
 
-            $price     = (float)str_replace(',', '.', $_POST["NEW_ITEM-PRICE[{$n}]"]      ?? $_POST["NEW_ITEM-PRICE_{$n}"]      ?? '0');
-            $priceUnit = max(1, (int)($_POST["NEW_ITEM-PRICEUNIT[{$n}]"]                  ?? $_POST["NEW_ITEM-PRICEUNIT_{$n}"]  ?? 1));
-            $unit      = trim($_POST["NEW_ITEM-UNIT[{$n}]"]                               ?? $_POST["NEW_ITEM-UNIT_{$n}"]       ?? '');
-            $quantity  = max(0.001, (float)str_replace(',', '.', $_POST["NEW_ITEM-QUANTITY[{$n}]"] ?? $_POST["NEW_ITEM-QUANTITY_{$n}"] ?? '1'));
-            $matnr     = trim($_POST["NEW_ITEM-MATNR[{$n}]"]                             ?? $_POST["NEW_ITEM-MATNR_{$n}"]      ?? '');
+            $price     = (float)str_replace(',', '.', self::ociFeld('PRICE', $n) ?? '0');
+            $priceUnit = max(1, (int)(self::ociFeld('PRICEUNIT', $n) ?? 1));
+            $unit      = trim(self::ociFeld('UNIT', $n) ?? '');
+            $quantity  = max(0.001, (float)str_replace(',', '.', self::ociFeld('QUANTITY', $n) ?? '1'));
+            $matnr     = trim(self::ociFeld('MATNR', $n) ?? '');
 
             // EK berechnen (Preis dividiert durch Preiseinheit)
             $ek = $priceUnit > 1 ? round($price / $priceUnit, 4) : $price;
@@ -300,6 +351,7 @@ HTML;
             $n++;
         }
 
+        AuditService::log('oci_hook', 'OCI-Rückgabe Lieferant #' . (int)$nonceRow['lieferantId'] . ': ' . count($items) . ' Artikel');
         $itemsJson = json_encode($items, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_APOS);
         $count     = count($items);
 
@@ -381,5 +433,37 @@ HTML;
         ];
         $upper = strtoupper(trim($unit));
         return $map[$upper] ?? ($unit !== '' ? $unit : 'Stk.');
+    }
+
+    /**
+     * Wert von NEW_ITEM-<feld>[n]. PHP zerlegt `NEW_ITEM-DESCRIPTION[1]` beim Einlesen in ein Array
+     * (`$_POST['NEW_ITEM-DESCRIPTION'][1]`); manche Lieferanten senden `NEW_ITEM-DESCRIPTION_1`.
+     */
+    private static function ociFeld(string $feld, int $n): ?string
+    {
+        $liste = $_POST["NEW_ITEM-{$feld}"] ?? null;
+        $wert = is_array($liste) ? ($liste[$n] ?? null) : ($_POST["NEW_ITEM-{$feld}_{$n}"] ?? null);
+        return is_scalar($wert) ? (string)$wert : null;
+    }
+
+    /** Zeitfenster für die Rückgabe ab oci_prepare in Sekunden (BK_OCI_HOOK_FENSTER in Minuten, Standard 60). */
+    private static function hookFenster(): int
+    {
+        $wert = trim((string)getenv('BK_OCI_HOOK_FENSTER'));
+        return (ctype_digit($wert) && (int)$wert > 0 ? (int)$wert : (int)(self::NONCE_TTL * 2 / 60)) * 60;
+    }
+
+    private function ipGesperrt(): bool
+    {
+        return LoginSchutz::ausUmgebung($this->db)->ipGesperrt(ClientIp::ermitteln($_SERVER), time());
+    }
+
+    /** Ungültiger Token: zählt zum IP-Limit und wird protokolliert (ohne Token im Klartext). */
+    private function fehlversuch(string $schritt, string $grund): void
+    {
+        $ip = ClientIp::ermitteln($_SERVER);
+        LoginSchutz::ausUmgebung($this->db)->fehlversuch($ip, self::LIMIT_NAME, time());
+        error_log("[OCI] {$schritt} abgewiesen: {$grund} (IP {$ip})");
+        AuditService::log('oci_hook_abgewiesen', "OCI {$schritt} abgewiesen: {$grund}");
     }
 }

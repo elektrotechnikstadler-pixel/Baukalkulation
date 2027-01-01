@@ -40,6 +40,14 @@ final class ApiClient
         ], ['Content-Type: application/json', ...$headers]);
     }
 
+    /** Formular-POST (application/x-www-form-urlencoded), z. B. die OCI-Rückgabe des Lieferanten. */
+    public function postForm(string $action, array $fields, array $query = [], array $headers = []): ApiResponse
+    {
+        return $this->request('POST', $action, $query, [
+            CURLOPT_POSTFIELDS => http_build_query($fields),
+        ], ['Content-Type: application/x-www-form-urlencoded', ...$headers]);
+    }
+
     /** JSON-Body unverändert senden (z. B. `1e999`, das json_encode nicht erzeugen kann). */
     public function postRaw(string $action, string $json, array $query = []): ApiResponse
     {

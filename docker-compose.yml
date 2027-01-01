@@ -56,6 +56,7 @@ services:
       BK_LOGIN_KONTO_SPERRE: "${BK_LOGIN_KONTO_SPERRE:-}"
       BK_CSRF_PRUEFUNG:      "${BK_CSRF_PRUEFUNG:-}"
       BK_UPLOAD_KONTINGENT_MB: "${BK_UPLOAD_KONTINGENT_MB:-}"
+      BK_OCI_HOOK_FENSTER:   "${BK_OCI_HOOK_FENSTER:-}"
       # Update-Quelle (GitHub owner/name); leer = Update-Prüfung nicht eingerichtet
       BK_UPDATE_REPO: "${BK_UPDATE_REPO:-}"
       # Image-Variante (leer = mit OCR, "-noocr" = ohne); nur Anzeige/Prüfung
