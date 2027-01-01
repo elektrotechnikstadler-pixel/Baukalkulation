@@ -153,13 +153,8 @@ final class PostPflichtTest extends ApiTestCase
     /** @return list<string> */
     private function routenAusApiPhp(): array
     {
-        $src = (string) file_get_contents(dirname(__DIR__, 2) . '/public/api.php');
-        $marker = '$routes = [';
-        $start = strpos($src, $marker) + strlen($marker);
-        $end = strpos($src, "\n];", $start);
-        $block = substr($src, $start, $end - $start);
-        preg_match_all("/'([a-z0-9_]+)'\\s*=>\\s*\\[/", $block, $m);
-        return array_values(array_unique($m[1]));
+        // AP-07: Routen liegen je Fachgruppe in src/Api/Routen/ (gemeinsamer Dispatcher).
+        return array_keys(\App\Api\Dispatcher::routen());
     }
 
     // ── (b) L5-Gruppe + repräsentative Schreibaktion je Handler ─────────────

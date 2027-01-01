@@ -108,20 +108,15 @@ final class EndpunktInventarTest extends TestCase
     /** @return list<string> */
     private function apiRoutenAusQuelltext(): array
     {
-        $src = (string) file_get_contents(self::APP_ROOT . '/public/api.php');
-        $marker = '$routes = [';
-        $start = strpos($src, $marker) + strlen($marker);
-        $end = strpos($src, "\n];", $start);
-        $block = substr($src, $start, $end - $start);
-        preg_match_all("/'([a-z0-9_]+)'\\s*=>\\s*\\[/", $block, $m);
-        return array_values(array_unique($m[1]));
+        // AP-07: Routen liegen je Fachgruppe in src/Api/Routen/ (gemeinsamer Dispatcher).
+        return array_keys(\App\Api\Dispatcher::routen());
     }
 
     /** @return list<string> */
     private function vorRoutenAusQuelltext(): array
     {
         $src = (string) file_get_contents(self::APP_ROOT . '/public/api.php');
-        $vorTeil = substr($src, 0, strpos($src, '$routes = ['));
+        $vorTeil = substr($src, 0, strpos($src, 'Dispatcher::ausfuehren('));
         preg_match_all("/\\\$action === '([a-z0-9_]+)'/", $vorTeil, $m);
         return array_values(array_unique($m[1]));
     }

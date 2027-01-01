@@ -5,7 +5,8 @@
 | Ordner/Datei | Inhalt |
 |---|---|
 | `public/` | Webroot. Nur was hier liegt, ist per HTTP erreichbar. |
-| `public/api.php` | API-Einstiegspunkt (`?action=…`), leitet an `src/Handlers/*` weiter |
+| `public/api.php` | API-Einstiegspunkt (`?action=…`): Sitzung, Datenbank, Schutzprüfungen, dann `App\Api\Dispatcher` |
+| `src/Api/Routen/` | Routen je Fachgruppe (Aktion → Handler-Methode + Zugriffsstufe) |
 | `src/` | PHP-Backend, PSR-4-Namespace `App\` |
 | `modules/<name>/` | Modul-Backend (`module.json`, `backend/Module.php`, Datenbankschema) |
 | `public/modules/<name>/` | Browser-Dateien des Moduls (JS/CSS) |
@@ -91,6 +92,17 @@ bisherigen Formate (2, 1 = ohne Manifest, 0 = einzelne JSON-Datei), `App\Backup\
 sie in **einer** Transaktion ein: Baustellen/Kataloge aus dem JSON, alle übrigen Tabellen
 generisch aus der SQLite-Datei (gemeinsame Spalten). Jeder Fehler rollt vollständig zurück.
 
+## Neue API-Aktion
+
+1. Handler-Methode in `src/Handlers/*Actions.php` anlegen (eigene Prüfungen wie `Auth::requirePost()`,
+   `Auth::canDo()` bleiben im Handler).
+2. Route in der passenden Gruppe unter `src/Api/Routen/` eintragen, mit Zugriffsstufe:
+   `Route::oeffentlich` (nur mit eigener Token-/Anmeldeprüfung im Handler), `angemeldet`, `mitarbeiter`
+   (admin/master/normal), `leitung` (admin/master) oder `admin`. Der Dispatcher prüft die Stufe vor dem
+   Handler (401/403). Neue Gruppe: Klasse mit `RoutenGruppe` anlegen und in `Dispatcher::GRUPPEN` eintragen.
+3. Aktion in `PostPflichtTest` einordnen (schreibend/lesend) und in einem `tests/Api/*`-Test aufrufen;
+   `RoutenZugriffTest` prüft die Stufe automatisch.
+
 ## Tests
 
 - `tests/Unit/` – reine PHP-Funktionen.
@@ -111,7 +123,7 @@ generisch aus der SQLite-Datei (gemeinsame Spalten). Jeder Fehler rollt vollstä
   `scripts/test-cov.ps1 -Php <pfad\php.exe> [-Treiber pcov|xdebug]`. Benötigt PCOV oder
   Xdebug; Bericht unter `coverage/html/index.html` (`coverage/clover.xml` für Werkzeuge).
   Kein Schwellwert – die CI lädt den Bericht nur als Artefakt hoch.
-- Endpunkt-Wächter: Ein Test stellt sicher, dass jede Route aus `public/api.php` von
+- Endpunkt-Wächter: Ein Test stellt sicher, dass jede Route aus `src/Api/Routen/` von
   mindestens einem `tests/Api/*`-Test abgedeckt ist, damit neue Endpunkte nicht ohne Test bleiben.
 - Klicktests (Playwright, `tests/e2e/`): **laufen nur auf ausdrückliche Aufforderung**, nie
   automatisch, nicht per `pre-commit`, nicht als CI-Pflichtjob (siehe `AGENTS.md`).
