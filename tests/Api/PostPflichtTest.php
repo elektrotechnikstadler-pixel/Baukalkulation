@@ -208,7 +208,7 @@ final class PostPflichtTest extends ApiTestCase
             'SystemJobActions::auftragAnfordern'  => ['job_anfordern', ['job' => 'sicherung'], []],
             'EmailActions::sendRechnung'          => ['send_rechnung', ['rechnungId' => 999999, 'to' => 'kunde@example.com'], []],
             'BaustelleActions::archiveOffenesMaterial' => ['archive_offenes_material', ['excelBase64' => base64_encode('x')], []],
-            'ZeiterfassungActions::setSollstunden' => ['set_sollstunden', ['username' => self::ADMIN_USER, 'sollstunden' => 8], []],
+            'SollzeitActions::setSollstunden' => ['set_sollstunden', ['username' => self::ADMIN_USER, 'sollstunden' => 8], []],
             'PlanActions::saveWochenplanung'      => ['save_wochenplanung', ['plan' => []], []],
             'TerminActions::saveTermin'           => ['save_termin', ['titel' => 'Test', 'datum' => '2026-01-01'], []],
             // Korrekturrunde 1 (E-094): `linkTyp` explizit mitgeben – ohne das Feld

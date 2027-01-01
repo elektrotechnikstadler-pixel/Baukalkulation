@@ -45,9 +45,15 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02), OCI-Härtung (AP-03), Upload-Prüfung (AP-04), Fehlermodell/Request-ID/Audit (AP-05), Hintergrundaufträge (AP-06), API-Dispatcher (AP-07)
+## Unveröffentlicht – Login-Schutz (AP-01), CSRF-Token (AP-02), OCI-Härtung (AP-03), Upload-Prüfung (AP-04), Fehlermodell/Request-ID/Audit (AP-05), Hintergrundaufträge (AP-06), API-Dispatcher (AP-07), Klassen aufgeteilt (AP-08)
 
 ### Verbesserungen
+- **Große Backend-Klassen aufgeteilt (AP-08):** `ZeiterfassungActions` (2.912 Zeilen) ist in fünf Fachservices
+  (`src/Services/Zeiterfassung/`: Zeitkonto, Projektbuchungen, Jahresabschluss, Papierkorb, ZeitProtokoll) und
+  fünf Handler (Zeiterfassung, Sollzeit/Gleitzeit, Buchungsabgleich, Prüfungen, Papierkorb) zerlegt; das
+  VDE-0100-Modul (2.406 Zeilen) in Protokoll-, Baum-, KI-, Vorlagen-, Messgeräte- und PDF-Klassen. Aktionsnamen,
+  Rechte und Antworten bleiben unverändert. Ein Wächtertest hält Backend-Dateien unter 1.000 Zeilen; ältere große
+  Dateien dürfen nicht weiter wachsen (Regel in `docs/entwicklung.md`).
 - **API-Routen nach Fachgruppen (AP-07):** Die Routentabelle ist aus `public/api.php` in 15 Fachgruppen
   (`src/Api/Routen/`) umgezogen; ein gemeinsamer Dispatcher prüft je Route die erklärte Zugriffsstufe
   (öffentlich, angemeldet, Mitarbeiter, Admin/Meister, Admin) zentral vor dem Handler – zusätzlich zu den

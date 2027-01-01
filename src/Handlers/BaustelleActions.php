@@ -4,6 +4,8 @@ namespace App\Handlers;
 use App\Auth;
 use App\DataService;
 use App\Services\ProjektPositionen;
+use App\Services\Zeiterfassung\Jahresabschluss;
+use App\Services\Zeiterfassung\ZeitProtokoll;
 
 class BaustelleActions
 {
@@ -1016,9 +1018,9 @@ class BaustelleActions
                 "SELECT datum FROM zeiterfassung WHERE entryId = ? AND LOWER(username) = LOWER(?)",
                 [$zeitEntryId, $zeitUser]
             );
-            if ($zeile && ZeiterfassungActions::imAbgeschlossenenJahr((string)$zeile['datum'], $abschluss)) {
+            if ($zeile && Jahresabschluss::imAbgeschlossenenJahr((string)$zeile['datum'], $abschluss)) {
                 jsonOut([
-                    'error'         => ZeiterfassungActions::abschlussFehlerText($abschluss),
+                    'error'         => Jahresabschluss::abschlussFehlerText($abschluss),
                     'code'          => 'jahr_abgeschlossen',
                     'abschlussJahr' => $abschluss,
                 ], 403);
@@ -1081,7 +1083,7 @@ class BaustelleActions
                 // Andere Geräte des Mitarbeiters müssen die Umbuchung erkennen, sonst
                 // speichern sie den alten Projektbezug ohne Konflikt zurück.
                 if ($old) {
-                    $zeitRev = \App\Handlers\ZeiterfassungActions::bumpZeitRev($this->db, (string)$old['username']);
+                    $zeitRev = ZeitProtokoll::bumpZeitRev($this->db, (string)$old['username']);
                 }
                 if ($srcBaustelleId !== null) {
                     $dataRev = \App\DataService::bumpRev($this->db, $currentUser);

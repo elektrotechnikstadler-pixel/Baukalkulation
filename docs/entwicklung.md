@@ -103,6 +103,19 @@ generisch aus der SQLite-Datei (gemeinsame Spalten). Jeder Fehler rollt vollstä
 3. Aktion in `PostPflichtTest` einordnen (schreibend/lesend) und in einem `tests/Api/*`-Test aufrufen;
    `RoutenZugriffTest` prüft die Stufe automatisch.
 
+## Fachlogik und Klassengröße
+
+- Handler (`src/Handlers/*Actions.php`) lesen den Request, prüfen Rechte und geben JSON aus.
+  Fachliche Berechnungen und Datenbanklogik gehören in einen Service unter `src/Services/<Fach>/`
+  (Konstruktor `\PDO $db`, keine Request-Daten; reine Berechnungen als `static`).
+  Beispiel: `src/Services/Zeiterfassung/` (Zeitkonto, Projektbuchungen, Jahresabschluss, Papierkorb,
+  ZeitProtokoll), genutzt von `ZeiterfassungActions`, `SollzeitActions`, `ZeitBuchungsabgleichActions`,
+  `ZeitPruefungActions` und `ZeitPapierkorbActions`.
+- PHP-Dateien im Backend haben höchstens 1000 Zeilen. Ältere große Dateien stehen mit ihrer
+  heutigen Länge in `tests/Unit/KlassenGroesseTest.php` und dürfen nicht wachsen. Nach dem
+  Verkleinern den Wert dort senken.
+- Kritische reine Methoden eines Services bekommen einen Unit-Test in `tests/Unit/`.
+
 ## Tests
 
 - `tests/Unit/` – reine PHP-Funktionen.
