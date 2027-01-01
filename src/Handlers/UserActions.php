@@ -3,6 +3,7 @@ namespace App\Handlers;
 
 use App\Auth;
 use App\Services\AuditService;
+use App\Services\LoginSchutz;
 
 class UserActions
 {
@@ -86,6 +87,8 @@ class UserActions
         Auth::requireRole('admin');
         $this->ensurePersonalnummerAutofill();
         $rows = $this->db->query("SELECT username, role, kuerzel, personalnummer, visibleBaustellen, showInZeitverwaltung, showInWochenplanung, mustChangePassword, isSubunternehmer, dienstleisterId, stundenKategorie, isLocked, failedLoginAttempts, lastLoginAt, sollstundenTag, sollTageWoche, arbeitstage, sollzeitJeWochentag, sollstundenMo, sollstundenDi, sollstundenMi, sollstundenDo, sollstundenFr, sollstundenSa, sollstundenSo, urlaubstageProJahr FROM users ORDER BY LOWER(username)")->fetchAll();
+        // AP-01: laufende Sperrfrist zählt als gesperrt (vorhandenes Abzeichen/„Entsperren“), Ende additiv.
+        $sperren = LoginSchutz::ausUmgebung($this->db)->gesperrteKonten(time());
         $list = array_map(fn($r) => [
             'username'             => $r['username'],
             'role'                 => $r['role'],
@@ -98,7 +101,8 @@ class UserActions
             'isSubunternehmer'     => (bool)$r['isSubunternehmer'],
             'dienstleisterId'      => $r['dienstleisterId'] ? (int)$r['dienstleisterId'] : null,
             'stundenKategorie'     => $r['stundenKategorie'] ?? '',
-            'isLocked'             => (bool)($r['isLocked'] ?? 0),
+            'isLocked'             => (bool)($r['isLocked'] ?? 0) || isset($sperren[LoginSchutz::schluessel($r['username'])]),
+            'gesperrtBis'          => $sperren[LoginSchutz::schluessel($r['username'])] ?? null,
             'failedLoginAttempts'  => (int)($r['failedLoginAttempts'] ?? 0),
             'lastLoginAt'          => (int)($r['lastLoginAt'] ?? 0),
             'sollstundenTag'       => (float)($r['sollstundenTag'] ?? 8),
@@ -126,6 +130,7 @@ class UserActions
         $stmt = $this->db->prepare("UPDATE users SET isLocked = 0, failedLoginAttempts = 0 WHERE username = ?");
         $stmt->execute([$target]);
         if ($stmt->rowCount() === 0) jsonOut(['error' => 'Benutzer nicht gefunden.'], 404);
+        LoginSchutz::ausUmgebung($this->db)->zuruecksetzen($target);
         AuditService::log('user_unlock', 'Username=' . $target . ', durch=' . ($_SESSION['username'] ?? ''));
         jsonOut(['ok' => true]);
     }

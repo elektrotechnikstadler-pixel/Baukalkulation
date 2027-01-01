@@ -45,6 +45,23 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
+## Unveröffentlicht – Login-Schutz (AP-01)
+
+### Geändert
+- **Login:** Statt dauerhafter Kontosperre nach 3 Fehlversuchen gilt eine **Sperrfrist**: 5 Fehlversuche je
+  Benutzername → 15 Minuten gesperrt, danach automatisch frei. Getrennt davon ein **IP-Limit** (10 Fehlversuche
+  in 60 s). Beide Werte per `.env` einstellbar (`BK_LOGIN_*`). Fehlermeldungen verraten nicht mehr, ob ein
+  Benutzername existiert; unbekannte Namen werden gleich behandelt (auch Laufzeit).
+- **Client-IP hinter Proxy:** Neue Einstellung `BK_TRUSTED_PROXIES` – nur von dort werden `CF-Connecting-IP`/
+  `X-Forwarded-For` ausgewertet (Cloudflare-Tunnel: sonst gilt das IP-Limit für alle gemeinsam).
+- **Verwaltung → Benutzer:** Laufende Sperrfrist erscheint als „Gesperrt“; „Entsperren“ und
+  `user:reset-password` heben sie sofort auf. Audit-Einträge `account_locked` und neu `login_ip_limit`.
+
+### Kompatibilität
+- Bereits bestehende Sperren aus früheren Versionen (`isLocked`) bleiben bis zum Entsperren durch einen Admin.
+- API additiv: `list_users` liefert zusätzlich `gesperrtBis` (Unix-Zeit oder `null`); ältere Clients unverändert.
+- Neue Migration: Index `login_attempts(username, ts)`; `login_attempts` ist wie bisher nicht Teil von Backups.
+
 ## v3.0.55 – Mobil: Lexware-Rechnungen im offenen Betrag
 
 ### Behoben

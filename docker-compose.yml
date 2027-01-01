@@ -48,6 +48,12 @@ services:
       # Optional: Startpasswort des Support-Kontos "Systemadmin" (min. 12 Zeichen).
       # Leer = zufällig, abgelegt in data/systemadmin-passwort.txt
       BK_SYSTEMADMIN_PASSWORD: "${BK_SYSTEMADMIN_PASSWORD:-}"
+      # Login-Schutz: vertrauenswürdige Proxys (IPs/Netze) und Limits; leer = Standard
+      BK_TRUSTED_PROXIES:    "${BK_TRUSTED_PROXIES:-}"
+      BK_LOGIN_IP_MAX:       "${BK_LOGIN_IP_MAX:-}"
+      BK_LOGIN_IP_FENSTER:   "${BK_LOGIN_IP_FENSTER:-}"
+      BK_LOGIN_KONTO_MAX:    "${BK_LOGIN_KONTO_MAX:-}"
+      BK_LOGIN_KONTO_SPERRE: "${BK_LOGIN_KONTO_SPERRE:-}"
       # Update-Quelle (GitHub owner/name); leer = Update-Prüfung nicht eingerichtet
       BK_UPDATE_REPO: "${BK_UPDATE_REPO:-}"
       # Image-Variante (leer = mit OCR, "-noocr" = ohne); nur Anzeige/Prüfung

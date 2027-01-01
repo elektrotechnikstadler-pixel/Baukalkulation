@@ -4,12 +4,29 @@ namespace App\Handlers;
 use App\Auth;
 use App\Core\ModuleLoader;
 use App\Services\AuditService;
+use App\Services\ClientIp;
 use App\Services\Jobs\Watchdog;
 use App\Services\LicenseService;
+use App\Services\LoginSchutz;
 
 class AuthActions
 {
+    /** bcrypt-Hash eines Zufallswerts – nur für gleiche Laufzeit bei unbekannten Namen. */
+    private const DUMMY_HASH = '$2y$10$91VPI3.0Sd2iX/TitFGX6.wGIXx4PQAubJIXw6NqTfrcWvZdzYHGG';
+
     public function __construct(private \PDO $db, private array $body) {}
+
+    private static function dauerText(int $sekunden): string
+    {
+        $min = (int)ceil($sekunden / 60);
+        return $min <= 1 ? '1 Minute' : $min . ' Minuten';
+    }
+
+    private static function sperrText(int $restSekunden): string
+    {
+        return 'Zu viele fehlgeschlagene Anmeldeversuche. Bitte in ' . self::dauerText(max(1, $restSekunden))
+            . ' erneut versuchen oder an den Administrator wenden.';
+    }
 
     /** check – Session-Status + Benutzerinfo + Settings */
     public function check(): void
@@ -126,39 +143,37 @@ class AuthActions
         $username = trim($this->body['username'] ?? '');
         $password = $this->body['password'] ?? '';
 
-        // ── K4: Rate-Limiting per SQLite-Tabelle ──
-        // max 5 Fehlversuche / 60 s pro IP, atomar via Transaktion.
-        $ip  = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-        $now = time();
-        try {
-            $this->db->beginTransaction();
-            // Alte Einträge entfernen (>60s)
-            $this->db->prepare("DELETE FROM login_attempts WHERE ts < ?")->execute([$now - 60]);
-            $stmtCnt = $this->db->prepare("SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND ts >= ?");
-            $stmtCnt->execute([$ip, $now - 60]);
-            $ipCount = (int)$stmtCnt->fetchColumn();
-            $this->db->commit();
-        } catch (\Throwable $e) {
-            if ($this->db->inTransaction()) $this->db->rollBack();
-            $ipCount = 0;
+        // AP-01: IP- und Kontolimit getrennt (LoginSchutz), Client-IP hinter vertrauenswürdigen Proxys (ClientIp).
+        $ip     = ClientIp::ermitteln($_SERVER);
+        $now    = time();
+        $name   = mb_substr($username, 0, 190);
+        $schutz = LoginSchutz::ausUmgebung($this->db);
+        $schutz->aufraeumen($now);
+
+        if ($schutz->ipGesperrt($ip, $now)) {
+            jsonOut(['error' => 'Zu viele Anmeldeversuche. Bitte ' . self::dauerText($schutz->ipFenster) . ' warten.'], 429);
         }
-        if ($ipCount >= 5) {
-            jsonOut(['error' => 'Zu viele Anmeldeversuche. Bitte 1 Minute warten.'], 429);
+        // Während der Sperrfrist wird das Passwort nicht geprüft und nichts gezählt – gleiche Antwort
+        // für bekannte und unbekannte Namen.
+        $bis = $schutz->kontoGesperrtBis($name, $now);
+        if ($bis !== null) {
+            jsonOut(['error' => self::sperrText($bis - $now)], 429);
         }
 
         $stmt = $this->db->prepare("SELECT * FROM users WHERE username = ?");
         $stmt->execute([$username]);
         $u = $stmt->fetch();
 
-        // ── Kontosperre prüfen ──
-        if ($u && !empty($u['isLocked'])) {
-            AuditService::log('login_blocked', 'Konto gesperrt, Username=' . $username . ', IP=' . $ip);
-            jsonOut(['error' => 'Ihr Konto ist gesperrt. Bitte wenden Sie sich an den Systemadministrator.', 'locked' => true], 403);
-        }
+        // Unbekannter Name: trotzdem einen Hash prüfen, damit die Laufzeit nichts verrät.
+        $passwortOk = password_verify($password, $u ? (string)$u['password'] : self::DUMMY_HASH) && $u !== false;
 
-        if ($u && password_verify($password, $u['password'])) {
-            // Erfolgreicher Login – Fehlversuche dieser IP entfernen + DB-Zähler zurücksetzen
-            $this->db->prepare("DELETE FROM login_attempts WHERE ip = ?")->execute([$ip]);
+        if ($passwortOk) {
+            // Altsperre (isLocked aus Vorversion) nur nach richtigem Passwort melden.
+            if (!empty($u['isLocked'])) {
+                AuditService::log('login_blocked', 'Konto gesperrt, Username=' . $username . ', IP=' . $ip);
+                jsonOut(['error' => 'Ihr Konto ist gesperrt. Bitte wenden Sie sich an den Systemadministrator.', 'locked' => true], 403);
+            }
+            $schutz->zuruecksetzen($name);
             $this->db->prepare("UPDATE users SET failedLoginAttempts = 0, lastLoginAt = ? WHERE username = ?")
                      ->execute([time(), $username]);
 
@@ -176,22 +191,17 @@ class AuthActions
             jsonOut($resp);
         }
 
-        // Fehlversuch protokollieren
-        $this->db->prepare("INSERT INTO login_attempts (ip, username, ts) VALUES (?, ?, ?)")
-                 ->execute([$ip, $username, $now]);
-
-        // ── Fehlversuche auf User-Ebene zählen und ggf. sperren ──
+        $stand = $schutz->fehlversuch($ip, $name, $now);
         if ($u) {
-            $newCount = ((int)($u['failedLoginAttempts'] ?? 0)) + 1;
-            if ($newCount >= 3) {
-                $this->db->prepare("UPDATE users SET failedLoginAttempts = ?, isLocked = 1 WHERE username = ?")->execute([$newCount, $username]);
-                AuditService::log('account_locked', 'Username=' . $username . ' nach ' . $newCount . ' Fehlversuchen, IP=' . $ip);
-                jsonOut(['error' => 'Ihr Konto wurde nach 3 fehlgeschlagenen Anmeldeversuchen gesperrt. Bitte wenden Sie sich an den Systemadministrator.', 'locked' => true], 403);
-            } else {
-                $this->db->prepare("UPDATE users SET failedLoginAttempts = ? WHERE username = ?")->execute([$newCount, $username]);
-                $remaining = 3 - $newCount;
-                jsonOut(['error' => "Ungültiges Passwort. Noch {$remaining} Versuch(e) bevor Ihr Konto gesperrt wird."], 401);
-            }
+            $this->db->prepare("UPDATE users SET failedLoginAttempts = failedLoginAttempts + 1 WHERE username = ?")
+                     ->execute([$username]);
+        }
+        if ($stand['kontoGesperrtBis'] !== null) {
+            AuditService::log('account_locked', 'Username=' . $name . ' nach ' . $schutz->kontoMax . ' Fehlversuchen vorübergehend gesperrt bis '
+                . date('Y-m-d H:i:s', $stand['kontoGesperrtBis']) . ($u ? '' : ' (unbekannter Name)') . ', IP=' . $ip);
+        }
+        if ($stand['ipGesperrt']) {
+            AuditService::log('login_ip_limit', 'IP=' . $ip . ' nach ' . $schutz->ipMax . ' Fehlversuchen in ' . $schutz->ipFenster . ' s begrenzt');
         }
 
         jsonOut(['error' => 'Ungültiger Benutzername oder Passwort.'], 401);

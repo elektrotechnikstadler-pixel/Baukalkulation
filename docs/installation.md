@@ -218,10 +218,28 @@ sudo chown www-data:www-data data/audit_pepper.txt
 
   **Notzugang:** `Systemadmin` kann über die App nicht gelöscht, angelegt oder verändert werden
   und wird bei jedem Start/API-Aufruf automatisch neu angelegt, falls er fehlt (z. B. nach einem
-  Backup-Import ohne dieses Konto). Er kann nur durch 3 Fehlanmeldungen gesperrt werden – das
-  `user:reset-password`-Kommando entsperrt ihn und setzt das Passwort neu. Damit besteht immer ein
+  Backup-Import ohne dieses Konto). Er kann nur durch Fehlanmeldungen vorübergehend gesperrt werden – das
+  `user:reset-password`-Kommando entsperrt ihn sofort und setzt das Passwort neu. Damit besteht immer ein
   Zugang, solange Zugriff auf den Container besteht. Vorbehalt: Wer direkt auf die Datenbank
   zugreift, kann das Konto trotzdem entfernen.
+
+### Login-Schutz und Reverse-Proxy
+
+- Nach **5 Fehlversuchen** für einen Benutzernamen ist die Anmeldung für **15 Minuten** gesperrt
+  (Verwaltung → Benutzer → „Entsperren“ hebt die Sperre sofort auf). Unabhängig davon sperrt eine
+  IP-Adresse nach **10 Fehlversuchen in 60 Sekunden** kurz. Anpassbar in der `.env`:
+  `BK_LOGIN_KONTO_MAX`, `BK_LOGIN_KONTO_SPERRE` (Minuten), `BK_LOGIN_IP_MAX`, `BK_LOGIN_IP_FENSTER` (Sekunden).
+- **Cloudflare-Tunnel / Reverse-Proxy:** Ohne weitere Einstellung sieht die App nur die IP des Proxys –
+  das IP-Limit gilt dann für alle Nutzer gemeinsam. Tragen Sie den Proxy in `BK_TRUSTED_PROXIES` ein
+  (IP oder Netz, mehrere mit Komma), z. B. das Docker-Netz des `cloudflared`-Containers:
+
+  ```bash
+  docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}/{{.IPPrefixLen}}{{end}}' baukalkulation-KÜRZEL-cloudflared
+  # → z. B. 172.18.0.3/16  →  BK_TRUSTED_PROXIES=172.18.0.0/16
+  ```
+
+  Nur eintragen, wenn Clients die App **ausschließlich** über den Proxy erreichen – sonst könnten
+  Geräte im selben Netz eine falsche IP vorgeben.
 
 ---
 

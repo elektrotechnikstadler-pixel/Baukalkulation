@@ -79,22 +79,127 @@ final class AuthTest extends ApiTestCase
         $this->assertTrue($client->get('check')->json()['loggedIn']);
     }
 
-    public function testKontoWirdNachDreiFehlversuchenGesperrt(): void
+    /** AP-01: Sperrfrist statt Dauersperre; IP- und Kontolimit getrennt. */
+    public function testKontoWirdNachFuenfFehlversuchenNurVoruebergehendGesperrt(): void
     {
         $this->setupAdmin();
         $this->createActiveUser('monteur', 'Monteur-Pass-1');
         $client = $this->server->client();
 
-        $this->assertStatus(401, $client->post('login', ['username' => 'monteur', 'password' => 'falsch']));
-        $this->assertStatus(401, $client->post('login', ['username' => 'monteur', 'password' => 'falsch']));
-        $locked = $this->assertStatus(403, $client->post('login', ['username' => 'monteur', 'password' => 'falsch']));
-        $this->assertTrue($locked['locked']);
+        // Schreibweisen zählen gemeinsam (users.username ist ohne Groß-/Kleinschreibung eindeutig).
+        foreach (['Monteur', 'MONTEUR', 'monTeur', 'monteuR', 'monteur'] as $i => $schreibweise) {
+            $json = $this->assertStatus(401, $client->post('login', ['username' => $schreibweise, 'password' => 'falsch']));
+            $this->assertSame('Ungültiger Benutzername oder Passwort.', $json['error'], "Versuch {$i}");
+        }
 
-        // Auch das richtige Passwort hilft nach der Sperre nicht mehr.
-        $this->assertStatus(403, $client->post('login', ['username' => 'monteur', 'password' => 'Monteur-Pass-1']));
+        // Auch das richtige Passwort hilft während der Sperrfrist nicht.
+        $gesperrt = $this->assertStatus(429, $client->post('login', ['username' => 'monteur', 'password' => 'Monteur-Pass-1']));
+        $this->assertArrayNotHasKey('locked', $gesperrt);
+        $this->assertStringContainsString('15 Minuten', $gesperrt['error']);
+
+        // Kontolimit sperrt nicht die IP: ein anderes Konto meldet sich vom selben Rechner an.
+        $this->assertOk($this->server->client()->post('login', ['username' => self::ADMIN_USER, 'password' => self::ADMIN_PASS]));
+
+        $user = $this->benutzer('monteur');
+        $this->assertTrue($user['isLocked']);
+        $this->assertGreaterThan(time() + 800, $user['gesperrtBis']);
+        $this->assertSame(1, $this->auditAnzahl('account_locked', 'Username=monteur'));
+
+        // Ablauf der Sperrfrist (15 min) → Anmeldung wieder möglich, Zähler zurückgesetzt.
+        $this->fehlversucheAltern(901);
+        $this->assertOk($client->post('login', ['username' => 'monteur', 'password' => 'Monteur-Pass-1']));
+        $this->assertFalse($this->benutzer('monteur')['isLocked']);
+        $this->assertNull($this->benutzer('monteur')['gesperrtBis']);
+    }
+
+    public function testAdminEntsperrtVorzeitig(): void
+    {
+        $this->setupAdmin();
+        $this->createActiveUser('monteur', 'Monteur-Pass-1');
+        $client = $this->server->client();
+        for ($i = 0; $i < 5; $i++) {
+            $client->post('login', ['username' => 'monteur', 'password' => 'falsch']);
+        }
+        $this->assertStatus(429, $client->post('login', ['username' => 'monteur', 'password' => 'Monteur-Pass-1']));
 
         $this->assertOk($this->api->post('unlock_user', ['username' => 'monteur']));
         $this->assertOk($client->post('login', ['username' => 'monteur', 'password' => 'Monteur-Pass-1']));
+    }
+
+    /** AP-01: Antworten verraten weder Existenz noch Sperrstatus eines Namens. */
+    public function testAntwortenVerratenKeinenBenutzernamen(): void
+    {
+        $this->setupAdmin();
+        $this->createActiveUser('monteur', 'Monteur-Pass-1');
+        $client = $this->server->client();
+
+        $bekannt = $client->post('login', ['username' => 'monteur', 'password' => 'falsch']);
+        $unbekannt = $client->post('login', ['username' => 'niemand', 'password' => 'falsch']);
+        $this->assertSame([$bekannt->status, $bekannt->json()], [$unbekannt->status, $unbekannt->json()]);
+
+        for ($i = 0; $i < 4; $i++) {
+            $this->assertStatus(401, $client->post('login', ['username' => 'niemand', 'password' => 'falsch']));
+        }
+        $json = $this->assertStatus(429, $client->post('login', ['username' => 'niemand', 'password' => 'egal-123']));
+        $this->assertArrayNotHasKey('locked', $json);
+    }
+
+    /** AP-01: IP-Limit über verschiedene Namen; gefälschte Proxy-Kopfzeilen umgehen es nicht. */
+    public function testIpLimitGreiftUeberVerschiedeneNamenUndIgnoriertGefaelschteKopfzeilen(): void
+    {
+        $this->setupAdmin();
+        $client = $this->server->client();
+
+        for ($i = 1; $i <= 10; $i++) {
+            $this->assertStatus(401, $client->post('login', ['username' => 'name' . $i, 'password' => 'falsch'], [], [
+                'X-Forwarded-For: 203.0.113.' . $i,
+                'CF-Connecting-IP: 203.0.113.' . $i,
+            ]));
+        }
+        $json = $this->assertStatus(429, $this->server->client()->post('login', ['username' => self::ADMIN_USER, 'password' => self::ADMIN_PASS]));
+        $this->assertStringContainsString('1 Minute', $json['error']);
+        $this->assertSame(1, $this->auditAnzahl('login_ip_limit', 'IP=127.0.0.1'));
+
+        $this->fehlversucheAltern(61);
+        $this->assertOk($this->server->client()->post('login', ['username' => self::ADMIN_USER, 'password' => self::ADMIN_PASS]));
+    }
+
+    /** Sperre aus der Vorversion (isLocked) bleibt wirksam, wird aber nur nach richtigem Passwort gemeldet. */
+    public function testAltsperreNurNachRichtigemPasswortGemeldet(): void
+    {
+        $this->setupAdmin();
+        $this->createActiveUser('monteur', 'Monteur-Pass-1');
+        $this->server->db()->prepare('UPDATE users SET isLocked = 1 WHERE username = ?')->execute(['monteur']);
+        $client = $this->server->client();
+
+        $this->assertStatus(401, $client->post('login', ['username' => 'monteur', 'password' => 'falsch']));
+        $this->assertTrue($this->assertStatus(403, $client->post('login', ['username' => 'monteur', 'password' => 'Monteur-Pass-1']))['locked']);
+
+        $this->assertOk($this->api->post('unlock_user', ['username' => 'monteur']));
+        $this->assertOk($client->post('login', ['username' => 'monteur', 'password' => 'Monteur-Pass-1']));
+    }
+
+    /** @return array<string,mixed> */
+    private function benutzer(string $name): array
+    {
+        foreach ($this->assertOk($this->api->get('list_users'))['users'] as $u) {
+            if ($u['username'] === $name) {
+                return $u;
+            }
+        }
+        $this->fail("Benutzer {$name} fehlt");
+    }
+
+    private function fehlversucheAltern(int $sekunden): void
+    {
+        $this->server->db()->prepare('UPDATE login_attempts SET ts = ts - ?')->execute([$sekunden]);
+    }
+
+    private function auditAnzahl(string $aktion, string $detail): int
+    {
+        $stmt = $this->server->db()->prepare('SELECT COUNT(*) FROM audit_log WHERE action = ? AND details LIKE ?');
+        $stmt->execute([$aktion, '%' . $detail . '%']);
+        return (int) $stmt->fetchColumn();
     }
 
     public function testUnbekannterBenutzerLiefert401(): void
