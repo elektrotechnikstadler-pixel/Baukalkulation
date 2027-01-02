@@ -4,9 +4,9 @@
 |---|---|
 | Status | abgeschlossen |
 | Typ | Betrieb / Updater |
-| Testläufe rot | 3 (Test-Stub: bereinigte Umgebung von `compose`, Gesundheitsstatus im Schema-Szenario) |
+| Testläufe rot | 4 (Test-Stub: bereinigte Umgebung von `compose`, Gesundheitsstatus im Schema-Szenario; CI ohne root: `eigene_datei` löschte vorbereiteten Verlauf) |
 | Review-Runden | 0 |
-| Commit | – |
+| Commit | `92d4038` |
 
 ## 1. Auftrag
 

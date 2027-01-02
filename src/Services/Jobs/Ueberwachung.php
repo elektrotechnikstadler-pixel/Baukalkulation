@@ -14,10 +14,12 @@ use App\Services\RechnungsModus;
 final class Ueberwachung
 {
     /** Alle von der Überwachung verwalteten Jobs (unabhängig davon, ob aktuell aktiv). */
-    private const JOBS = ['sicherung', 'probe_wiederherstellung', 'speicherplatz', 'backupmail', 'planer', 'nas', 'lexoffice'];
+    private const JOBS = ['sicherung', 'db_wartung', 'probe_wiederherstellung', 'speicherplatz', 'backupmail', 'planer', 'nas', 'lexoffice'];
 
     /** Ausbleiben-Fristen in Stunden; 'sicherung' kommt aus den Einstellungen (ausbleibenStunden). */
     private const FRIST_PROBE_STUNDEN = 32 * 24 + 2;
+    /** db_wartung läuft erst nach der Tagessicherung – ein Tag Puffer zusätzlich zur Sicherungsfrist. */
+    private const FRIST_WARTUNG_ZUSATZ_STUNDEN = 24;
     private const FRIST_PLANER_MINUTEN = 15;
     private const FRIST_BACKUPMAIL_STUNDEN = ['taeglich' => 26, 'woechentlich' => 170, 'monatlich' => 746];
 
@@ -91,6 +93,12 @@ final class Ueberwachung
                 (string)($status['fehlerCode'] ?? ''),
                 (string)($status['stoerungSeit'] ?? ''),
             ],
+            'db_wartung' => [
+                ($status['tageslaufStatus'] ?? '') === 'fehlgeschlagen',
+                'db_wartung:' . (string)($status['tageslaufDatum'] ?? $heute) . ':fehler',
+                (string)($status['fehlerCode'] ?? ''),
+                (string)($status['stoerungSeit'] ?? ''),
+            ],
             'nas' => [
                 ($status['tageslaufStatus'] ?? '') === 'fehlgeschlagen',
                 'nas:' . (string)($status['tageslaufDatum'] ?? $heute) . ':fehler',
@@ -160,6 +168,7 @@ final class Ueberwachung
             'sicherung'               => $heute,
             'probe_wiederherstellung' => $jetzt->format('Y-m'),
             'nas'                     => $heute,
+            'db_wartung'              => $heute,
             default                   => null,
         };
         if ($periodenSchluessel !== null
@@ -184,6 +193,7 @@ final class Ueberwachung
             // T4: Keine eigene Einstellung – teilt sich die allgemeine Ausbleiben-Frist mit
             // der Serversicherung (F4: "für NAS-Sync, tägliche Serversicherung und Backup-Mail").
             'nas'                     => $ausbleibenStundenSicherung,
+            'db_wartung'              => $ausbleibenStundenSicherung + self::FRIST_WARTUNG_ZUSATZ_STUNDEN,
             default                   => null,
         };
         if ($fristStunden === null) return;

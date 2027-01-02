@@ -9,6 +9,7 @@ use App\Console\Command\ConfigCheckCommand;
 use App\Console\Command\DbMigrateCommand;
 use App\Console\Command\DbStatusCommand;
 use App\Console\Command\DbTransferCommand;
+use App\Console\Command\DbWartungCommand;
 use App\Console\Command\HintergrundAbarbeitenCommand;
 use App\Console\Command\HintergrundAusfuehrenCommand;
 use App\Console\Command\NasAbgleichCommand;
@@ -27,6 +28,7 @@ final class Kernel extends Application
             new DbMigrateCommand(),
             new DbStatusCommand(),
             new DbTransferCommand(),
+            new DbWartungCommand(),
             new BackupCreateCommand(),
             new BackupImportCommand(),
             new UserResetPasswordCommand(),

@@ -45,7 +45,20 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Update-Rückfall absichern (AP-18), Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+## Unveröffentlicht – Datenbankwartung automatisieren (AP-19), Update-Rückfall absichern (AP-18), Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+
+### Neu (AP-19)
+- **Tägliche Datenbankwartung** (`db_wartung`) im Zeitplaner nach der Serversicherung: SQLite Integritätsprüfung,
+  `VACUUM` ab 20 % freiem Anteil (nur nach erfolgreicher Sicherung, genug Platz, nicht während Update/Restore),
+  `PRAGMA optimize`; PostgreSQL `ANALYZE` mit Zeitlimit und Kennzahlen (Größe, tote Zeilen, ungenutzte Indizes,
+  größte Tabellen); Schemaversion und offene Migrationen. Läufe im Jobprotokoll, Fehler als Systemmeldung
+  (`DB_INTEGRITAET` sofort), Anzeige in der Überwachung.
+- Konsolenbefehl `db:wartung [--vacuum] [--json]`.
+
+### Kompatibilität (AP-19)
+- Keine Migration, keine Änderung an Sicherungen. Neuer Job erscheint additiv in der Überwachungs-API (`db_wartung`);
+  ältere Clients ignorieren ihn. Bestehende Installationen starten mit „übersprungen“, die erste Wartung läuft am
+  Folgetag.
 
 ### Neu (AP-18)
 - **Update-Verlauf:** Jeder Update-Lauf steht als JSON-Zeile in `data/update/verlauf.jsonl` (Zeit, Versionen,

@@ -21964,6 +21964,7 @@ function secretKeyAusBlenden() {
 // -- Überwachung & Systemmeldungen (AP-20261012-datensicherung-nas T3) --------
 const UEB_JOB_LABEL = {
   sicherung: 'Serversicherung',
+  db_wartung: 'Datenbankwartung',
   probe_wiederherstellung: 'Wiederherstellungs-Probe',
   speicherplatz: 'Speicherplatz',
   backupmail: 'Backup-E-Mail',
@@ -21988,12 +21989,17 @@ function uebAmpelSymbol(job, status) {
   return '🟢';
 }
 
+// Baseline bei Neuinstallation: Probe startet im nächsten Monat, Datenbankwartung am nächsten Tag (AP-19).
+function uebUebersprungenText(job) {
+  return job === 'db_wartung' ? 'Wartung ab morgen' : 'Probe ab nächstem Monat';
+}
+
 function uebAmpelText(job, status) {
   const s = status || {};
   if (s.aktiv === false) return 'inaktiv';
   const erfolg = job === 'planer' ? s.letzterLaufAm : s.letzterErfolgAm;
   if (s.stoerungSeit) return 'Störung';
-  if (s.tageslaufStatus === 'uebersprungen') return 'Probe ab nächstem Monat';
+  if (s.tageslaufStatus === 'uebersprungen') return uebUebersprungenText(job);
   if (!erfolg) return 'noch kein Lauf';
   return 'ok';
 }
@@ -22001,7 +22007,7 @@ function uebAmpelText(job, status) {
 function uebJobZeile(job, status) {
   const s = status || {};
   const erfolg = job === 'planer' ? s.letzterLaufAm : s.letzterErfolgAm;
-  const fehlerText = s.tageslaufStatus === 'uebersprungen' ? 'Probe ab nächstem Monat' : (s.fehlerCode ? esc(s.fehlerCode) : '');
+  const fehlerText = s.tageslaufStatus === 'uebersprungen' ? uebUebersprungenText(job) : (s.fehlerCode ? esc(s.fehlerCode) : '');
   return `<tr>
     <td style="padding:3px 8px" title="${esc(uebAmpelText(job, s))}">${uebAmpelSymbol(job, s)}</td>
     <td style="padding:3px 8px">${esc(UEB_JOB_LABEL[job] || job)}</td>
@@ -22029,9 +22035,23 @@ function uebProbeBericht(k) {
     + `${(k.zeilenGeprueft || 0).toLocaleString('de-DE')} Zeilen, ${k.benutzerGeprueft || 0} Benutzer geprüft`;
 }
 
+// AP-19: Kurzbericht der Datenbankwartung aus den Kennzahlen des Laufs.
+function uebWartungBericht(k) {
+  if (!k || typeof k.groesseKb !== 'number') return '';
+  const mb = (kb) => (kb / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB';
+  if (k.treiber === 'pgsql') {
+    return `PostgreSQL analysiert: ${mb(k.groesseKb)}, ${k.tabellen || 0} Tabellen, `
+      + `${k.toteZeilenAnteilProzent || 0} % tote Zeilen, ${k.ungenutzteIndizes || 0} ungenutzte Indizes`;
+  }
+  const vacuum = { ausgefuehrt: `VACUUM → ${mb(k.groesseNachherKb || 0)}`, uebersprungen_platz: 'VACUUM ausgelassen (Platz)',
+    uebersprungen_gesperrt: 'VACUUM ausgelassen (gesperrt)', uebersprungen_keine_sicherung: 'VACUUM ausgelassen (keine Sicherung)' }[k.vacuum] || 'kein VACUUM nötig';
+  return `SQLite geprüft: ${mb(k.groesseKb)}, ${k.freiAnteilProzent || 0} % frei, ${vacuum}`;
+}
+
 function uebLaufZeile(lauf) {
   const icon = lauf.status === 'erfolg' ? '✔' : (lauf.status === 'fehler' ? '✘' : (lauf.status === 'abgebrochen' ? '⚠' : '…'));
-  const bericht = lauf.status === 'erfolg' && lauf.job === 'probe_wiederherstellung' ? uebProbeBericht(lauf.kennzahlen) : '';
+  const bericht = lauf.status !== 'erfolg' ? ''
+    : (lauf.job === 'probe_wiederherstellung' ? uebProbeBericht(lauf.kennzahlen) : (lauf.job === 'db_wartung' ? uebWartungBericht(lauf.kennzahlen) : ''));
   const hinweis = lauf.status === 'fehler' ? (lauf.meldung || lauf.fehlerCode || 'Fehler') : (bericht || lauf.ausloeser || '');
   return `<tr>
     <td style="padding:3px 8px">${esc(uebFormatZeitpunkt(lauf.gestartetAm))}</td>
@@ -22044,7 +22064,7 @@ function uebLaufZeile(lauf) {
 function renderUeberwachung(card, j) {
   const ue = (j.einstellungen && j.einstellungen.ueberwachung) || {};
   const status = j.status || {};
-  const jobs = ['sicherung', 'probe_wiederherstellung', 'speicherplatz', 'backupmail', 'planer', 'nas'];
+  const jobs = ['sicherung', 'db_wartung', 'probe_wiederherstellung', 'speicherplatz', 'backupmail', 'planer', 'nas'];
   const empfaengerWirksam = j.empfaengerWirksam || [];
   const meldungen = j.meldungen || [];
   const laeufe = j.laeufe || [];

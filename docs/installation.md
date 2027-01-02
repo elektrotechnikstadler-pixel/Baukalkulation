@@ -440,6 +440,18 @@ Fehlercodes: `PROBE_KEINE_SICHERUNG`, `PROBE_DEFEKT` (Archiv/Prüfsumme/Integrit
 weichen ab; betroffene Tabellen stehen im Server-Log). Nicht Teil der Probe sind hochgeladene Dateien und
 `secret.key`.
 
+**Datenbankwartung (`db_wartung`):** Täglich nach der Serversicherung (gleiche Uhrzeit, frühestens wenn die Sicherung
+des Tages abgeschlossen ist) prüft der Zeitplaner die Datenbank. SQLite: `PRAGMA quick_check`; ab 20 % freiem Anteil
+`VACUUM` – nur wenn die Sicherung des Tages erfolgreich war und mindestens das Doppelte der Dateigröße frei ist;
+danach `PRAGMA optimize`. PostgreSQL: `ANALYZE` (höchstens 5 Minuten), Kennzahlen zu Größe, toten Zeilen,
+ungenutzten Indizes und den größten Tabellen. Beide melden Schemaversion und offene Migrationen. Die Wartung nimmt
+dieselbe Sperre wie die Sicherung (`run/sicherung.lock`) und pausiert während eines Updates; ist die Datenbank belegt
+(z. B. laufende Wiederherstellung), wird `VACUUM` übersprungen statt zu warten. Fehlercodes: `DB_INTEGRITAET`
+(sofortige Meldung), `DB_WARTUNG_GESPERRT`, `DB_WARTUNG_FEHLER`. Bei einer neuen Installation beginnt die Wartung am
+Folgetag. Manuell: `php bin/console db:wartung [--vacuum] [--json]` (ohne `--vacuum` kein `VACUUM`). Migrationen
+werden vor dem Produktivlauf durch die Wiederherstellungs-Probe (Import einer echten Sicherung mit Migration) und die
+CI (frische Datenbank, SQLite und PostgreSQL) geprüft.
+
 **Wichtig:** Ein vollständiger Ausfall des gesamten Containers bzw. Hosts (kein Prozess läuft mehr,
 auch kein Apache) kann von der App selbst nicht mehr erkannt werden, da dann auch kein Healthcheck-
 Aufruf mehr ankommt. Richten Sie dafür zusätzlich eine externe Überwachung ein, z. B.:

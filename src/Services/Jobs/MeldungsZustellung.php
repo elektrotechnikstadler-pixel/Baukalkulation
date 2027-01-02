@@ -20,6 +20,7 @@ final class MeldungsZustellung
     /** Lesbare Jobnamen – gemeinsame Tabelle mit SystemJobActions (Admin-Hinweise). */
     public const JOB_NAMEN = [
         'sicherung'               => 'Serversicherung',
+        'db_wartung'              => 'Datenbankwartung',
         'probe_wiederherstellung' => 'Wiederherstellungs-Probe',
         'speicherplatz'           => 'Speicherplatz',
         'backupmail'              => 'Backup-E-Mail',
@@ -30,6 +31,7 @@ final class MeldungsZustellung
 
     private const JOB_EMPFEHLUNG = [
         'sicherung'               => 'Bitte Speicherplatz und Zugriffsrechte des Servers prüfen.',
+        'db_wartung'              => 'Bitte „php bin/console db:wartung“ ausführen und das Container-Protokoll prüfen; bei Integritätsfehlern die letzte Tagessicherung einspielen.',
         'probe_wiederherstellung' => 'Bitte die letzte Tagessicherung manuell prüfen bzw. testweise wiederherstellen.',
         'speicherplatz'          => 'Bitte nicht mehr benötigte Daten löschen oder den Speicher erweitern.',
         'backupmail'              => 'Bitte SMTP-Einstellungen und Backup-E-Mail-Konfiguration prüfen.',
@@ -45,6 +47,9 @@ final class MeldungsZustellung
         'PROBE_DEFEKT'          => 'Die Wiederherstellungs-Probe hat ein defektes Archiv festgestellt.',
         'PROBE_IMPORT_FEHLER'   => 'Die Tagessicherung ließ sich nicht in eine Testdatenbank wiederherstellen.',
         'PROBE_ABWEICHUNG'      => 'Nach der Test-Wiederherstellung weichen Daten oder Berechtigungen von der Sicherung ab.',
+        'DB_INTEGRITAET'        => 'Die Integritätsprüfung der Datenbank hat Fehler gefunden.',
+        'DB_WARTUNG_GESPERRT'   => 'Die Datenbankwartung war durch Sicherung oder Update gesperrt.',
+        'DB_WARTUNG_FEHLER'     => 'Die Datenbankwartung ist fehlgeschlagen.',
         'SPEICHER_KNAPP'        => 'Der freie Speicherplatz unterschreitet die eingestellte Mindestgrenze.',
         'BACKUPMAIL_EMPFAENGER' => 'Kein gültiger Backup-Empfänger konfiguriert.',
         'BACKUPMAIL_PASSWORT'   => 'Das Backup-Passwort kann nicht entschlüsselt werden.',

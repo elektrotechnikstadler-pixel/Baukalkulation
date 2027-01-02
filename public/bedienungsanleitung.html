@@ -764,6 +764,18 @@
         <li><strong>Für Betreiber:</strong> Jeder Update-Lauf steht mit Versionen, Image-IDs, Sicherung und Ergebnis in
           <code>data/update/verlauf.jsonl</code>.</li>
       </ul>
+      <h3 id="ueb-db-wartung">Datenbankwartung</h3>
+      <ul>
+        <li>Die Zeile „Datenbankwartung“ in der Überwachung zeigt die tägliche Prüfung der Datenbank. Sie läuft
+          automatisch nach der Serversicherung, prüft die Datenbank auf Beschädigungen und räumt sie bei Bedarf auf
+          (SQLite) bzw. aktualisiert die Statistiken (PostgreSQL). Der Bericht nennt Größe, Ergebnis der Prüfung und ob
+          aufgeräumt wurde.</li>
+        <li>Bei einer neuen Installation steht dort zunächst „Wartung ab morgen“.</li>
+        <li>Meldet die Prüfung eine beschädigte Datenbank, erhalten die Empfänger der Überwachung sofort eine Mail; dann
+          die letzte gute Sicherung prüfen bzw. einspielen.</li>
+        <li><strong>Für Betreiber:</strong> manuell mit <code>php bin/console db:wartung</code> (mit <code>--vacuum</code>
+          auch Aufräumen bei SQLite).</li>
+      </ul>
       <h3 id="ueb-probe">Wiederherstellungs-Probe</h3>
       <ul>
         <li><strong>Wiederherstellungs-Probe:</strong> läuft automatisch einmal im Monat (ab 04:00 Uhr) und prüft die

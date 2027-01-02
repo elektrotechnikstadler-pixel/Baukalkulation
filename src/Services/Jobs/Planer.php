@@ -11,7 +11,8 @@ use App\Services\LicenseService;
  *
  * tageslaufStatus-Werte: '' (noch kein Versuch), 'laufend', 'ok',
  * 'fehler' (Fehlschlag, Wiederholung folgt), 'fehlgeschlagen' (alle Versuche gescheitert) und
- * 'uebersprungen' (Probe-Baseline bei Neuinstallation, s. probeBaselineSetzen(), E-021).
+ * 'uebersprungen' (Probe-/Wartungs-Baseline bei Neuinstallation, s. probeBaselineSetzen(), E-021).
+ * Seit AP-19: tägliche Datenbankwartung 'db_wartung' nach abgeschlossener Tagessicherung.
  */
 final class Planer
 {
@@ -55,7 +56,7 @@ final class Planer
     /**
      * Ein Planer-Durchlauf. Reihenfolge laut T3-Vertrag (Punkt 5): Herzschlag, hängende
      * Läufe/abgelaufene Aufträge, Aufträge annehmen (sicherung + probe_wiederherstellung),
-     * sicherung, probe_wiederherstellung, speicherplatz, Überwachung, Zustellung, Aufräumen.
+     * sicherung, db_wartung (AP-19), probe_wiederherstellung, speicherplatz, Überwachung, Zustellung, Aufräumen.
      * Jeder Schritt läuft in eigenem try/catch(\Throwable): ein Fehler in einem Schritt
      * darf die folgenden Schritte nie verhindern (E-022).
      * @return list<string> Meldungen für die CLI-Ausgabe
@@ -117,6 +118,11 @@ final class Planer
                 return $this->sicherungAusfuehren($db, $protokoll, $jetzt, $status, $auftragSicherung, $faellig);
             }
             return null;
+        });
+
+        // 4b. Datenbankwartung (täglich, im Sicherungsfenster nach der Tagessicherung – AP-19)
+        $schritt('db_wartung', function () use ($db, $protokoll, $jetzt) {
+            return $this->dbWartungAusfuehren($db, $protokoll, $jetzt);
         });
 
         // 5. Wiederherstellungs-Probe (monatlich, O5)
@@ -345,6 +351,58 @@ final class Planer
             $this->auftragAbschliessen($db, $auftragId, 'fertig', ['ergebnis' => $ergebnis], $jetzt);
         }
         return 'probe_wiederherstellung: ok';
+    }
+
+    /**
+     * Datenbankwartung (AP-19): fällig ab der Sicherungsuhrzeit, aber erst, wenn der heutige
+     * Sicherungslauf abgeschlossen ist – so liegt vor einem VACUUM immer eine frische Sicherung
+     * vor (VACUUM nur nach 'ok'). Bei einer frischen Installation (noch nie gelaufen) wird der
+     * erste Tag als 'uebersprungen' markiert (Baseline wie bei der Probe, E-021), damit der erste
+     * Planer-Lauf nur die Sicherung protokolliert. Integritätsfehler sind sofort endgültig.
+     */
+    private function dbWartungAusfuehren(\PDO $db, JobProtokoll $protokoll, \DateTimeImmutable $jetzt): ?string
+    {
+        $status = $protokoll->status('db_wartung');
+        $heute = $jetzt->format('Y-m-d');
+        if ((string)($status['letzterLaufAm'] ?? '') === '' && (string)($status['tageslaufDatum'] ?? '') === '') {
+            $this->sicherstellenJobStatus($db, 'db_wartung');
+            $this->tageslaufSetzen($db, 'db_wartung', $heute, 'uebersprungen', 0, '');
+            return null;
+        }
+
+        $sicherung = $protokoll->status('sicherung');
+        $sicherungAbgeschlossen = ($sicherung['tageslaufDatum'] ?? '') === $heute
+            && in_array((string)($sicherung['tageslaufStatus'] ?? ''), ['ok', 'fehlgeschlagen'], true);
+        if (!$sicherungAbgeschlossen) {
+            return null;
+        }
+        $uhrzeit = (string)(SystemEinstellungen::laden($db)['sicherung']['uhrzeit'] ?? '02:00');
+        $faellig = self::faelligkeit($status, $uhrzeit, $jetzt);
+        if ($faellig === null) {
+            return null;
+        }
+
+        $versucheVorher = ($status['tageslaufDatum'] ?? '') === $heute ? (int)($status['versuche'] ?? 0) : 0;
+        $neueVersuche = $versucheVorher + 1;
+        $laufId = $protokoll->start('db_wartung', 'planer');
+        $this->tageslaufSetzen($db, 'db_wartung', $heute, 'laufend', $neueVersuche, '');
+
+        try {
+            $kennzahlen = DbWartung::ausfuehren($db, ($sicherung['tageslaufStatus'] ?? '') === 'ok');
+        } catch (\Throwable $e) {
+            $code = isset(DbWartung::FEHLER_TEXTE[$e->getMessage()]) ? $e->getMessage() : DbWartung::FEHLER_ALLGEMEIN;
+            if ($code === DbWartung::FEHLER_ALLGEMEIN) {
+                error_log('[Planer] Datenbankwartung fehlgeschlagen: ' . $e->getMessage());
+            }
+            // Beschädigte Datenbank wird durch Wiederholen nicht besser – sofort melden.
+            $versuche = $code === DbWartung::FEHLER_INTEGRITAET ? self::MAX_VERSUCHE : $neueVersuche;
+            $this->tageslaufFehlschlagBehandeln($db, 'db_wartung', $protokoll, $jetzt, $heute, $laufId, $faellig, null, $versuche, $code, DbWartung::FEHLER_TEXTE[$code]);
+            return 'db_wartung: fehlgeschlagen';
+        }
+
+        $protokoll->erfolg($laufId, $kennzahlen);
+        $this->tageslaufSetzen($db, 'db_wartung', $heute, 'ok', 0, '');
+        return 'db_wartung: ok';
     }
 
     /**
