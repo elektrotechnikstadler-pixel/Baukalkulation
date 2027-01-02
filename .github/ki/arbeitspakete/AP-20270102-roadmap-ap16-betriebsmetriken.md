@@ -2,11 +2,11 @@
 
 | Feld | Wert |
 |---|---|
-| Status | abgeschlossen (PostgreSQL-Lauf lokal offen, siehe 4.) |
+| Status | abgeschlossen (SQLite + PostgreSQL 17 Gesamtlauf und CI grün) |
 | Typ | Betrieb / Backend |
 | Testläufe rot | 2 |
-| Review-Runden | 0 |
-| Commit | – |
+| Review-Runden | 1 (Befund: 5xx-Zähler bei offener Transaktion – behoben) |
+| Commit | 93d32b3 (+ Korrektur-Commit) |
 
 ## 1. Auftrag und Auswahl
 
@@ -46,8 +46,8 @@ Benutzernamen, Kundendaten, Secrets, Pfade. Test prüft das gegen Datenverzeichn
 
 ## 4. Offen
 
-- Lokal fehlten `pdo_pgsql`, `sodium`, `zip` (Umgebung): PostgreSQL-Lauf (`make test-pgsql`) und die von Sodium/ZIP
-  abhängigen Tests nicht ausgeführt – vor Release nachholen. SQL ist treiberneutral gehalten.
+- Gesamtläufe SQLite und PostgreSQL liefen im Docker-Container grün (bis auf `NasAbgleichTest::…DataDirVorfahr…`, das im
+  Container auch ohne AP-16 rot ist); CI auf `93d32b3` grün.
 - Backup-Fixture nicht neu erzeugt (`tests/bin/build-backup-fixture.php` braucht Sodium); neue Tabellen sind serverlokal
   und werden vom Import übersprungen.
 - Kein eigenes Admin-Formular für das Token (nur `.env`); Brute-Force-Schutz beruht auf ≥ 32 Zeichen Token.

@@ -30,6 +30,14 @@ final class MetrikErfassung
         $start ??= (float)($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true));
         register_shutdown_function(static function () use ($db, $gruppe, $start): void {
             $status = (int)http_response_code();
+            try {
+                // Eine beim Abbruch offene Transaktion wird ohnehin verworfen; so gehen 5xx-Zähler nicht verloren.
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+            } catch (\Throwable $e) {
+                error_log('[Metriken] Rollback fehlgeschlagen: ' . $e->getMessage());
+            }
             self::schreiben($db, $gruppe, $status > 0 ? $status : 200, (microtime(true) - $start) * 1000);
         });
     }
