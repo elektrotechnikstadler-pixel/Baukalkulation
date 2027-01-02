@@ -15,8 +15,8 @@
         "test:click": "playwright test"
     },
     "devDependencies": {
-        "@playwright/test": "1.65.1",
-        "terser": "^5.49.0",
+        "@playwright/test": "1.66.1",
+        "terser": "^5.51.4",
         "vite": "^6.3.0"
     }
 }
