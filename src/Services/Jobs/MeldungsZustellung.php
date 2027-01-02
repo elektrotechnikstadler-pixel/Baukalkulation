@@ -43,6 +43,8 @@ final class MeldungsZustellung
         'SICHERUNG_GESPERRT'    => 'Die Tagessicherung war durch einen anderen Vorgang gesperrt.',
         'PROBE_KEINE_SICHERUNG' => 'Es liegt keine gültige Tagessicherung zur Prüfung vor.',
         'PROBE_DEFEKT'          => 'Die Wiederherstellungs-Probe hat ein defektes Archiv festgestellt.',
+        'PROBE_IMPORT_FEHLER'   => 'Die Tagessicherung ließ sich nicht in eine Testdatenbank wiederherstellen.',
+        'PROBE_ABWEICHUNG'      => 'Nach der Test-Wiederherstellung weichen Daten oder Berechtigungen von der Sicherung ab.',
         'SPEICHER_KNAPP'        => 'Der freie Speicherplatz unterschreitet die eingestellte Mindestgrenze.',
         'BACKUPMAIL_EMPFAENGER' => 'Kein gültiger Backup-Empfänger konfiguriert.',
         'BACKUPMAIL_PASSWORT'   => 'Das Backup-Passwort kann nicht entschlüsselt werden.',

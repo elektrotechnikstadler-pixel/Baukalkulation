@@ -163,6 +163,12 @@ final class Importer
 
     private function shouldCopy(string $table, string $mode): bool
     {
+        return self::uebernimmtTabelle($table, $mode);
+    }
+
+    /** Wird die SQLite-Tabelle $table beim Import im Modus $mode übernommen? (auch für die Wiederherstellungs-Probe) */
+    public static function uebernimmtTabelle(string $table, string $mode): bool
+    {
         if (in_array($table, self::SKIP_TABLES, true)) return false;
         if (in_array($table, self::REPLACE_ONLY_TABLES, true)) return $mode === self::MODE_REPLACE;
         return true;

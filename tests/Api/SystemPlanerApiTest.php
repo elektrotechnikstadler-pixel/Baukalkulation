@@ -814,9 +814,69 @@ final class SystemPlanerApiTest extends ApiTestCase
         $this->assertArrayHasKey('tabellen', $kennzahlen);
         $this->assertArrayHasKey('groesseBytes', $kennzahlen);
 
+        // AP-15: echter Import in eine Testdatenbank desselben Treibers + Vergleich
+        $this->assertSame($this->server->isPgsql() ? 'pgsql' : 'sqlite', $kennzahlen['ziel'] ?? null);
+        $this->assertGreaterThan(10, $kennzahlen['tabellenGeprueft'] ?? 0);
+        $this->assertGreaterThanOrEqual(1, $kennzahlen['benutzerGeprueft'] ?? 0);
+        $this->assertGreaterThan(0, $kennzahlen['sequenzenGeprueft'] ?? 0);
+        $this->assertArrayNotHasKey('abweichungen', $kennzahlen);
+
         $json = (string) json_encode($kennzahlen, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->assertStringNotContainsString('\\', $json);
         $this->assertStringNotContainsString('/var/', $json);
+
+        if ($this->server->isPgsql()) {
+            $rest = (int) $this->server->db()->query("SELECT COUNT(*) FROM pg_namespace WHERE nspname LIKE 'bk\\_probe\\_%'")->fetchColumn();
+            $this->assertSame(0, $rest, 'temporäres Probe-Schema muss entfernt sein');
+        }
+    }
+
+    public function testProbeWiederherstellungVeraendertLiveDatenbankNicht(): void
+    {
+        $this->setupAdmin();
+        $this->setSicherung('00:00', 7);
+        $this->runPlaner();
+
+        $db = $this->server->db();
+        $db->exec("INSERT INTO kunden (firma) VALUES ('Testfirma nach Sicherung')");
+        $vorher = [$this->tableCount('kunden'), $this->tableCount('users'), $this->tableCount('baustellen'),
+            (int) $db->query('SELECT COALESCE(MAX(rev), 0) FROM data_meta')->fetchColumn()];
+
+        $id = $this->assertOk($this->api->post('job_anfordern', ['job' => 'probe_wiederherstellung']))['id'];
+        $this->runPlaner();
+
+        $this->assertSame('fertig', $this->assertOk($this->api->get('job_auftrag_status', ['id' => $id]))['status']);
+        $nachher = [$this->tableCount('kunden'), $this->tableCount('users'), $this->tableCount('baustellen'),
+            (int) $this->server->db()->query('SELECT COALESCE(MAX(rev), 0) FROM data_meta')->fetchColumn()];
+        $this->assertSame($vorher, $nachher);
+    }
+
+    public function testProbeWiederherstellungMitSicherungNeuererVersionMeldetImportFehler(): void
+    {
+        $this->setupAdmin();
+        $this->setSicherung('00:00', 7);
+        $this->runPlaner();
+        $tage = $this->listDailyBackupNames();
+        $this->assertNotEmpty($tage);
+        $dir = $this->backupDir(end($tage));
+
+        // Gültige Prüfsummen, aber Schema-Stand aus der "Zukunft" → nicht wiederherstellbar.
+        $lite = new \PDO('sqlite:' . $dir . DIRECTORY_SEPARATOR . BackupArchive::FILE_DB);
+        $lite->exec('INSERT INTO schema_migrations (version, migration_name) VALUES (99991231000000, \'zukunft\')');
+        $lite = null;
+        $manifestPfad = $dir . DIRECTORY_SEPARATOR . BackupArchive::FILE_MANIFEST;
+        $manifest = json_decode((string) file_get_contents($manifestPfad), true);
+        $dbPfad = $dir . DIRECTORY_SEPARATOR . BackupArchive::FILE_DB;
+        $manifest['files'][BackupArchive::FILE_DB] = ['sha256' => hash_file('sha256', $dbPfad), 'size' => filesize($dbPfad)];
+        file_put_contents($manifestPfad, json_encode($manifest));
+
+        $id = $this->assertOk($this->api->post('job_anfordern', ['job' => 'probe_wiederherstellung']))['id'];
+        $this->runPlaner();
+
+        $auftrag = $this->assertOk($this->api->get('job_auftrag_status', ['id' => $id]));
+        $this->assertSame('fehlgeschlagen', $auftrag['status']);
+        $this->assertSame('PROBE_IMPORT_FEHLER', $auftrag['ergebnis']['fehlerCode'] ?? null);
+        $this->assertSame('PROBE_IMPORT_FEHLER', $this->statusRow('probe_wiederherstellung')['fehlerCode'] ?? null);
     }
 
     public function testProbeWiederherstellungOhneTagessicherungMeldetCodeKeineSicherung(): void

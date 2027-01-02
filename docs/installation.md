@@ -408,6 +408,16 @@ abgestürzt), erkennt ein in `check()` eingebauter Healthcheck-Watchdog den fehl
 – unabhängig davon, ob sich ein Administrator einloggt. Zusätzlich erscheint für Administratoren ein
 roter Hinweisbalken.
 
+**Wiederherstellungs-Probe:** Die neueste Tagessicherung wird monatlich (ab 04:00 Uhr, manuell über „Probe jetzt
+starten“) vollständig in eine leere Testdatenbank eingespielt – bei SQLite als Temp-Datei, bei PostgreSQL als
+temporäres Schema `bk_probe_…` in derselben Datenbank (der Datenbankbenutzer braucht dafür nur das übliche
+`CREATE`-Recht auf die eigene Datenbank). Anschließend vergleicht die Probe Zeilenanzahlen, Zähler, Benutzer und
+Rollenrechte mit der Sicherung und entfernt die Testdatenbank wieder; die Live-Daten werden nicht verändert.
+Fehlercodes: `PROBE_KEINE_SICHERUNG`, `PROBE_DEFEKT` (Archiv/Prüfsumme/Integrität), `PROBE_IMPORT_FEHLER`
+(Einspielen fehlgeschlagen, z. B. Sicherung einer neueren Version) und `PROBE_ABWEICHUNG` (Daten oder Rechte
+weichen ab; betroffene Tabellen stehen im Server-Log). Nicht Teil der Probe sind hochgeladene Dateien und
+`secret.key`.
+
 **Wichtig:** Ein vollständiger Ausfall des gesamten Containers bzw. Hosts (kein Prozess läuft mehr,
 auch kein Apache) kann von der App selbst nicht mehr erkannt werden, da dann auch kein Healthcheck-
 Aufruf mehr ankommt. Richten Sie dafür zusätzlich eine externe Überwachung ein, z. B.:

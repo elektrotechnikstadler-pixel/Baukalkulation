@@ -45,6 +45,25 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
+## Unveröffentlicht – Wiederherstellungs-Probe mit echtem Import (AP-15)
+
+### Verbesserungen
+- **Wiederherstellungs-Probe spielt die Sicherung wirklich ein (AP-15):** Die monatliche Probe (und „Probe jetzt
+  starten“ unter Verwaltung → Allgemein → Überwachung) öffnet die neueste Tagessicherung nicht mehr nur, sondern
+  importiert sie über den regulären Import in eine leere Testdatenbank – bei SQLite eine Temp-Datei, bei PostgreSQL
+  ein temporäres Schema derselben Datenbank (keine Zusatzrechte nötig). Danach werden Zeilenanzahlen je Tabelle,
+  Zähler (Sequenzen), Benutzer mit Rollen/Sperren sowie die Rollenrechte mit der Sicherung verglichen. Die
+  Live-Datenbank bleibt unberührt, die Testdatenbank wird danach entfernt.
+- **Restore-Bericht:** Das Laufprotokoll zeigt je erfolgreicher Probe „Sicherung … in SQLite/PostgreSQL
+  wiederhergestellt: … Tabellen, … Zeilen, … Benutzer geprüft“.
+- **Eindeutige Fehler:** Neben „keine Sicherung“ und „defektes Archiv“ gibt es jetzt „ließ sich nicht
+  wiederherstellen“ (`PROBE_IMPORT_FEHLER`) und „Daten oder Berechtigungen weichen ab“ (`PROBE_ABWEICHUNG`); beide
+  erscheinen in der Jobansicht und lösen wie bisher eine Systemmeldung aus. Details stehen nur im Server-Log.
+
+### Kompatibilität
+- Keine Schemaänderung, keine neue Einstellung. Die Probe braucht kurzzeitig zusätzlichen Platz im Temp-Verzeichnis
+  (SQLite) bzw. in der Datenbank (PostgreSQL) in Größe der Sicherung.
+
 ## v3.0.56 – Sicherheit und Struktur: Login-Schutz, CSRF-Token, Upload-Prüfung, Hintergrundaufträge, API-Umbau (AP-01 … AP-08)
 
 ### Verbesserungen

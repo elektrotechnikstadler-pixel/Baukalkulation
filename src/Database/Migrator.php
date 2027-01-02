@@ -57,7 +57,15 @@ final class Migrator
         self::migrate($db, $lockFile);
     }
 
-    public static function migrate(\PDO $db, ?string $lockFile = null, ?OutputInterface $output = null): void
+    /**
+     * @param string|null $pgSchema Nur für die Wiederherstellungs-Probe (AP-15): Zielschema statt "public".
+     */
+    public static function migrate(
+        \PDO $db,
+        ?string $lockFile = null,
+        ?OutputInterface $output = null,
+        ?string $pgSchema = null,
+    ): void
     {
         $lock = null;
         if ($lockFile !== null) {
@@ -73,7 +81,7 @@ final class Migrator
             // Nach dem Warten auf die Sperre kann ein anderer Prozess bereits migriert haben.
             if (self::currentVersion($db) >= self::latestVersion()) return;
             Dialect::for($db)->prepareSchema($db);
-            self::manager($db, $output ?? new NullOutput())->migrate('app');
+            self::manager($db, $output ?? new NullOutput(), $pgSchema)->migrate('app');
         } finally {
             $db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
             $db->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
@@ -104,19 +112,23 @@ final class Migrator
         return $rows;
     }
 
-    private static function manager(\PDO $db, OutputInterface $output): Manager
+    private static function manager(\PDO $db, OutputInterface $output, ?string $pgSchema = null): Manager
     {
+        $pg = $db->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'pgsql';
+        $app = [
+            'connection' => $db,
+            'name'       => $pg ? (string)$db->query('SELECT current_database()')->fetchColumn() : 'app',
+        ];
+        if ($pg && $pgSchema !== null) {
+            // Phinx prüft Tabellen sonst fest im Schema "public"; Live-Migrationen bleiben dabei.
+            $app['schema'] = $pgSchema;
+        }
         $config = new Config([
             'paths' => ['migrations' => self::migrationsDir()],
             'environments' => [
                 'default_migration_table' => self::TABLE,
                 'default_environment'     => 'app',
-                'app' => [
-                    'connection' => $db,
-                    'name'       => $db->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'pgsql'
-                        ? (string)$db->query('SELECT current_database()')->fetchColumn()
-                        : 'app',
-                ],
+                'app' => $app,
             ],
             'version_order' => 'creation',
         ]);

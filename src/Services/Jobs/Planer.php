@@ -328,12 +328,10 @@ final class Planer
             $ergebnis = WiederherstellungsProbe::pruefe();
         } catch (\Throwable $e) {
             $code = $e->getMessage();
-            if (!in_array($code, [WiederherstellungsProbe::FEHLER_KEINE_SICHERUNG, WiederherstellungsProbe::FEHLER_DEFEKT], true)) {
+            if (!isset(WiederherstellungsProbe::FEHLER_TEXTE[$code])) {
                 $code = WiederherstellungsProbe::FEHLER_DEFEKT;
             }
-            $text = $code === WiederherstellungsProbe::FEHLER_KEINE_SICHERUNG
-                ? 'Es liegt keine gültige Tagessicherung zur Prüfung vor.'
-                : 'Die Wiederherstellungs-Probe hat ein defektes Archiv festgestellt.';
+            $text = WiederherstellungsProbe::FEHLER_TEXTE[$code];
             error_log('[Planer] Wiederherstellungs-Probe fehlgeschlagen: ' . $e->getMessage());
             $this->tageslaufFehlschlagBehandeln($db, 'probe_wiederherstellung', $protokoll, $jetzt, $periodenSchluessel, $laufId, $faellig, $auftragId, $neueVersuche, $code, $text);
             return 'probe_wiederherstellung: fehlgeschlagen';

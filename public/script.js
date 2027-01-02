@@ -22021,9 +22021,18 @@ function uebMeldungZeile(m) {
   </tr>`;
 }
 
+// AP-15: Kurzbericht der Wiederherstellungs-Probe aus den Kennzahlen des Laufs.
+function uebProbeBericht(k) {
+  if (!k || typeof k.tabellenGeprueft !== 'number') return '';
+  const ziel = k.ziel === 'pgsql' ? 'PostgreSQL' : 'SQLite';
+  return `Sicherung ${k.sicherungTag || '?'} in ${ziel} wiederhergestellt: ${k.tabellenGeprueft} Tabellen, `
+    + `${(k.zeilenGeprueft || 0).toLocaleString('de-DE')} Zeilen, ${k.benutzerGeprueft || 0} Benutzer geprüft`;
+}
+
 function uebLaufZeile(lauf) {
   const icon = lauf.status === 'erfolg' ? '✔' : (lauf.status === 'fehler' ? '✘' : (lauf.status === 'abgebrochen' ? '⚠' : '…'));
-  const hinweis = lauf.status === 'fehler' ? (lauf.meldung || lauf.fehlerCode || 'Fehler') : (lauf.ausloeser || '');
+  const bericht = lauf.status === 'erfolg' && lauf.job === 'probe_wiederherstellung' ? uebProbeBericht(lauf.kennzahlen) : '';
+  const hinweis = lauf.status === 'fehler' ? (lauf.meldung || lauf.fehlerCode || 'Fehler') : (bericht || lauf.ausloeser || '');
   return `<tr>
     <td style="padding:3px 8px">${esc(uebFormatZeitpunkt(lauf.gestartetAm))}</td>
     <td style="padding:3px 8px">${esc(UEB_JOB_LABEL[lauf.job] || lauf.job)}</td>
@@ -22243,7 +22252,8 @@ async function uebProbePollen(id, startZeit) {
     const r = await fetch('api.php?action=job_auftrag_status&id=' + encodeURIComponent(id));
     const j = await r.json();
     if (j.ok && (j.status === 'fertig' || j.status === 'fehlgeschlagen' || j.status === 'abgelaufen')) {
-      if (status) status.textContent = j.status === 'fertig' ? 'Wiederherstellungs-Probe abgeschlossen.' : 'Wiederherstellungs-Probe fehlgeschlagen.';
+      const bericht = j.status === 'fertig' ? uebProbeBericht(j.ergebnis && j.ergebnis.ergebnis) : '';
+      if (status) status.textContent = j.status === 'fertig' ? (bericht ? bericht + '.' : 'Wiederherstellungs-Probe abgeschlossen.') : 'Wiederherstellungs-Probe fehlgeschlagen.';
       if (btn) btn.disabled = false;
       loadUeberwachung();
       return;
