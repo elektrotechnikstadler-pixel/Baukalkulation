@@ -5,6 +5,7 @@ use App\Console\Command\AppCheckUpdateCommand;
 use App\Console\Command\AppInfoCommand;
 use App\Console\Command\BackupCreateCommand;
 use App\Console\Command\BackupImportCommand;
+use App\Console\Command\ConfigCheckCommand;
 use App\Console\Command\DbMigrateCommand;
 use App\Console\Command\DbStatusCommand;
 use App\Console\Command\DbTransferCommand;
@@ -30,6 +31,7 @@ final class Kernel extends Application
             new BackupImportCommand(),
             new UserResetPasswordCommand(),
             new AppInfoCommand(),
+            new ConfigCheckCommand(),
             new AppCheckUpdateCommand(),
             new ZeitErinnerungCommand(),
             new SystemPlanerCommand(),

@@ -12,6 +12,9 @@ export -p | grep -E '^export (BK_|APP_|TZ=)' > /etc/baukalkulation.env || true
 chown root:www-data /etc/baukalkulation.env
 chmod 0640 /etc/baukalkulation.env
 
+# AP-23: Konfiguration prüfen – bei Fehlern (z. B. ungültiger BK_SECRET_KEY) startet die App nicht.
+php /var/www/html/bin/console config:check
+
 echo "[entrypoint] Starte DB-Migration (Treiber: ${BK_DB_DRIVER:-sqlite})..."
 # migrate.php zuerst: importiert bei fehlender DB einen evtl. vorhandenen JSON-Altbestand.
 php /var/www/html/migrate.php || true

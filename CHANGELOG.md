@@ -45,7 +45,23 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+## Unveröffentlicht – Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+
+### Neu (AP-23)
+- **Konfigurationsprüfung beim Start:** `bin/console config:check` prüft alle Umgebungsvariablen (Typ, Bereich,
+  Abhängigkeiten wie PostgreSQL-Passwort/-Datei, Lesbarkeit und Rechte von Secret-Dateien, Datenverzeichnis,
+  PHP-Erweiterungen); `docker-entrypoint.sh` ruft sie vor der Migration auf. Fehler brechen den Start mit klarer
+  Meldung ab, Warnungen (ungültige Zahl → Standard, `BK_CSRF_PRUEFUNG=melden`, Testvariablen im Betrieb) nicht.
+  Werte werden nie ausgegeben.
+- **Variablen-Dokumentation:** `docs/konfiguration.md` mit Standard, Pflicht, Prüfung und Sicherheitswirkung jeder
+  Variable (App und Compose/Updater); ein Test hält Code, `.env.example`, Compose-Dateien und Doku deckungsgleich.
+- README-CI-Badge zeigt auf das echte Repository (AP-14, Schritt 1).
+
+### Kompatibilität (AP-23)
+- Als Fehler gelten nur Werte, an denen die App ohnehin scheitern würde (ungültiger `BK_SECRET_KEY`, zu kurzes
+  `BK_SYSTEMADMIN_PASSWORD`, unbekannter `BK_DB_DRIVER`, unlesbare `BK_DB_PASSWORD_FILE`, Datenverzeichnis nicht
+  beschreibbar, fehlende Pflicht-Erweiterung). Bisher still ignorierte Werte erzeugen nur eine Warnung – bestehende
+  Instanzen starten nach dem Update weiter. Keine Migration, keine API-Änderung.
 
 ### Neu (AP-16)
 - **Geschützter Metrik-Endpunkt:** `GET /api.php?action=metrics` (Prometheus-Textformat) nur mit

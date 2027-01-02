@@ -1,6 +1,6 @@
 # Baukalkulation ES (Planning Dashboard)
 
-[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+[![CI](https://github.com/elektrotechnikstadler-pixel/Baukalkulation/actions/workflows/ci.yml/badge.svg)](https://github.com/elektrotechnikstadler-pixel/Baukalkulation/actions/workflows/ci.yml)
 ![PHP](https://img.shields.io/badge/PHP-8.2%20%7C%208.3%20%7C%208.4-777bb4)
 ![Lizenz](https://img.shields.io/badge/Lizenz-propriet%C3%A4r-lightgrey)
 
@@ -10,7 +10,7 @@ VDE 0100 und DIN EN 1090.
 
 ## Installation
 
-Betrieb per Docker – siehe [docs/installation.md](docs/installation.md). Datenbank: SQLite
+Betrieb per Docker – siehe [docs/installation.md](docs/installation.md), Umgebungsvariablen in [docs/konfiguration.md](docs/konfiguration.md). Datenbank: SQLite
 (Standard) oder PostgreSQL (`docker-compose.postgres.yml`), Umstieg per `bin/console db:transfer`.
 
 ```bash

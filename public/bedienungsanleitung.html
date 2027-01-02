@@ -743,6 +743,15 @@
           der App; Benutzer- oder Kundendaten sind nicht enthalten. Ohne Token ist die Funktion aus. Beispiele:
           <code>docs/monitoring/</code>.</li>
       </ul>
+      <h3 id="ueb-konfig-pruefung">Prüfung der Konfiguration beim Start</h3>
+      <ul>
+        <li><strong>Für Betreiber:</strong> Beim Start des Containers werden die Einstellungen aus der <code>.env</code>
+          geprüft. Ist eine Angabe unbrauchbar (z. B. ein falsch formatierter <code>BK_SECRET_KEY</code> oder ein zu kurzes
+          Systemadmin-Startpasswort), startet die App nicht und das Container-Protokoll nennt die betroffene Variable –
+          nie ihren Wert. Ungültige Zahlen oder unsichere Einstellungen erscheinen nur als Warnung; die App startet dann
+          mit dem Standardwert. Prüfung jederzeit: <code>php bin/console config:check</code>. Übersicht aller Variablen:
+          <code>docs/konfiguration.md</code>.</li>
+      </ul>
       <h3 id="ueb-probe">Wiederherstellungs-Probe</h3>
       <ul>
         <li><strong>Wiederherstellungs-Probe:</strong> läuft automatisch einmal im Monat (ab 04:00 Uhr) und prüft die

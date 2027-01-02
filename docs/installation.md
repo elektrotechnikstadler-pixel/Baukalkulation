@@ -18,6 +18,10 @@
 | **HiCAD-Materialbibliothek** (Roh-IPT-Dateien) | nicht im Image | `.dockerignore` | — | ersetzt durch CSV | 0 | CSV-Übersicht reicht für Katalog |
 | **DIN EN 1090** (Schweißnachweis) | aktiv, runtime-toggle | — | Einstellungen → `modul_din1090` | minimal | minimal | per App-Einstellung steuern |
 
+Alle Umgebungsvariablen mit Standard, Pflicht und Sicherheitswirkung: [Konfiguration](konfiguration.md).
+Beim Start prüft `php bin/console config:check` sie; bei einem Fehler (z. B. ungültiger `BK_SECRET_KEY`)
+startet der Container nicht und nennt die Variable im Log (`docker logs <APP_NAME>`), ohne ihren Wert auszugeben.
+
 ### Module nachträglich aktivieren/deaktivieren
 
 1. `.env` anpassen (z. B. `ENABLE_OCR=true`).
