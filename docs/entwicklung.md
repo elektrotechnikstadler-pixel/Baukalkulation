@@ -186,7 +186,12 @@ git push origin vX.Y.Z
 Es gibt keinen `deploy/`-Upload-Ordner mehr: Instanzen holen Updates ausschließlich aus den
 GitHub-Releases (Updater bzw. Update-Fenster, oder Git-Checkout des Tags).
 
-Die Release-Pipeline prüft, dass Tag und `VERSION` übereinstimmen, baut das Docker-Image
-(`ghcr.io/<owner>/<repo>:<version>`) mit SBOM und erstellt ein GitHub-Release mit
-Release-Notes aus den Commits (git-cliff). `CHANGELOG.md` bleibt die ausführliche,
+Die Release-Pipeline prüft, dass Tag und `VERSION` übereinstimmen, baut beide Docker-Images
+(`ghcr.io/<owner>/<repo>:<version>` und `…-noocr`, mit Debian-Sicherheitsupdates, Provenance und SBOM),
+prüft sie mit grype (kritisch + behebbar → Abbruch), signiert sie mit cosign und erstellt erst dann ein
+GitHub-Release mit Release-Notes aus den Commits (git-cliff) und den Artefakten aus AP-24
+(`release-manifest.json` mit Digests und Lockfile-Prüfsummen, Signatur-Bundle, SBOMs, Lockfiles,
+`SHA256SUMS`; Erzeugung `scripts/release-manifest.sh`). Der Updater installiert nur Digests aus dem Manifest.
+Bricht die Prüfung ab, liegen die Images zwar in der Registry, es entsteht aber keine Release: Ursache beheben
+(meist Basis-Image/Debian-Pakete) und mit neuer Patch-Version erneut taggen. `CHANGELOG.md` bleibt die ausführliche,
 von Hand gepflegte Änderungshistorie.

@@ -761,8 +761,12 @@
         <li>Hat die neue Version die Datenbank bereits umgestellt, ist kein automatischer Rückfall möglich: Das Fenster
           meldet „Rückfall nicht automatisch möglich“ mit dem Namen der Sicherung. Der Betreiber spielt sie dann wie in der
           Installationsanleitung („Rückfall nach Schemawechsel“) beschrieben ein.</li>
-        <li><strong>Für Betreiber:</strong> Jeder Update-Lauf steht mit Versionen, Image-IDs, Sicherung und Ergebnis in
-          <code>data/update/verlauf.jsonl</code>.</li>
+        <li>Installiert wird nur das Image, das in der Release als geprüft und signiert festgehalten ist. Meldet das Fenster
+          „Release ohne gültige Image-Prüfsumme“, wurde nichts verändert; die bisherige Version läuft weiter – dann den
+          Betreiber informieren.</li>
+        <li><strong>Für Betreiber:</strong> Jeder Update-Lauf steht mit Versionen, Image-IDs, Image-Digest, Sicherung und
+          Ergebnis in <code>data/update/verlauf.jsonl</code>. Die Prüfung gilt, sobald der Updater neu gebaut ist
+          (<code>docker compose up -d --build updater</code>); Signatur und SBOM prüfen siehe Installationsanleitung.</li>
       </ul>
       <h3 id="ueb-db-wartung">Datenbankwartung</h3>
       <ul>

@@ -601,7 +601,10 @@ der Updater mit „Anforderung abgelaufen“.
 Ablauf nach „Update starten“ (Phasen im Fenster, Abfrage alle 3 Sekunden):
 
 1. **Prüfen** – Version muss eine veröffentlichte, stabile Release-Version und neuer als die installierte sein.
-2. **Laden** – `docker pull` des Ziel-Images; die App läuft unverändert weiter.
+2. **Laden** – das Image-Digest der Variante aus `release-manifest.json` der Release lesen und genau dieses
+   Image ziehen (`docker pull ghcr.io/<repo>@sha256:…`, danach Tag `<version>[-noocr]`); die App läuft
+   unverändert weiter. Fehlt das Manifest oder passt es nicht (Version, Image, Digest-Format), bricht das Update
+   mit „Release ohne gültige Image-Prüfsumme“ ab – ein unbekanntes Image wird nie automatisch installiert.
 3. **Sichern** – Wartungsmodus an (Speichern für alle Benutzer gesperrt, Meldung „Wartung – Update
    läuft“, Lesen bleibt möglich), Sicherung `JJJJ-MM-TT_HH-MM_pre-update-<alt>-auf-<ziel>` in
    `data/backups/` (Punkte als `-`, z. B. `pre-update-3-0-2-auf-3-0-3`; bis 3.0.56
@@ -615,7 +618,7 @@ Ablauf nach „Update starten“ (Phasen im Fenster, Abfrage alle 3 Sekunden):
 
 **Update-Verlauf:** Jeder abgeschlossene Lauf (Erfolg, Rückfall, Fehler, manuell) hängt eine Zeile an
 `data/update/verlauf.jsonl` an (letzte 50): Zeitpunkt, Anforderungs-ID, bisherige und Zielversion,
-Image-Namen und Image-IDs (`sha256:…`) alt/neu, Name der Sicherung, Schemaversion vor dem Update,
+Image-Namen und Image-IDs (`sha256:…`) alt/neu, Image-Digest laut Release-Manifest, Name der Sicherung, Schemaversion vor dem Update,
 Ergebnis und Meldung – keine Zugangsdaten. Ansehen z. B. mit `tail -n 5 data/update/verlauf.jsonl | jq .`
 
 **Rückfall:** Startet die neue Version nicht, stellt der Updater `.env` wieder her und startet die
@@ -623,6 +626,43 @@ bisherige Version (Status „Rückfall“, vorheriges Image, vorherige `.env`). 
 endet der Lauf mit Status **„Manuelles Eingreifen nötig“**; `.env` steht dann bereits wieder auf dem
 bisherigen `APP_IMAGE_TAG`. Ursache in `data/update/update.log` bzw. `docker logs baukalkulation-es-updater`
 und `docker logs` der App prüfen.
+
+##### Release-Artefakte, Signatur und Prüfung (AP-24)
+
+Jede Release ab 3.0.57 enthält neben den Images:
+
+| Datei | Inhalt |
+|---|---|
+| `release-manifest.json` | Version, Commit, Image-Digests (`standard`, `noocr`), SHA-256 von `composer.lock` und `package-lock.json` |
+| `release-manifest.json.sigstore.json` | Signatur des Manifests (cosign, schlüssellos über die Release-Pipeline) |
+| `sbom-abhaengigkeiten.cdx.json` | SBOM der Composer- und npm-Abhängigkeiten (CycloneDX) |
+| `sbom-image.spdx.json` | SBOM des Standard-Images (SPDX) |
+| `composer.lock`, `package-lock.json` | exakte Abhängigkeitsstände |
+| `SHA256SUMS` | Prüfsummen aller Dateien |
+
+Die Pipeline prüft beide Images vor der Veröffentlichung auf kritische Schwachstellen mit verfügbarer Korrektur
+(grype) und signiert sie mit cosign; schlägt etwas fehl, entsteht keine Release und der Updater bietet die Version
+nicht an. Debian-Sicherheitsupdates werden bei jedem Release-Build eingespielt (`BK_PAKETSTAND`).
+
+Manuell prüfen (cosign ≥ 2):
+
+```bash
+IMG=ghcr.io/<owner>/<repo>            # Kleinbuchstaben
+DIGEST=$(jq -r .images.standard.digest release-manifest.json)
+cosign verify "$IMG@$DIGEST" \
+  --certificate-identity-regexp '^https://github.com/<owner>/<repo>/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+cosign verify-blob release-manifest.json --bundle release-manifest.json.sigstore.json \
+  --certificate-identity-regexp '^https://github.com/<owner>/<repo>/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum -c SHA256SUMS
+```
+
+**Updater aktualisieren:** Der Updater wird lokal aus `updater/` gebaut und beim App-Update nicht mit ausgetauscht.
+Die Digest-Prüfung gilt erst nach `git pull && docker compose up -d --build updater`. **Alte Releases** (bis
+3.0.56) haben kein Manifest: Ein neu gebauter Updater installiert sie nicht automatisch; Rückfälle auf das lokal
+vorhandene bisherige Image funktionieren unverändert. Diese älteren Images sind weder signiert noch geprüft –
+bei Bedarf manuell aktualisieren.
 
 ##### Rückfall nach Schemawechsel
 

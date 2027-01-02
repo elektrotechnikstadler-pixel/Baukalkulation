@@ -7,6 +7,7 @@ on:
 permissions:
   contents: write
   packages: write
+  id-token: write # AP-24: cosign-Signatur ohne Schlüssel (Sigstore, OIDC der Pipeline)
 
 jobs:
   release:
@@ -31,6 +32,9 @@ jobs:
           args: --latest --strip header
         env:
           OUTPUT: RELEASE_NOTES.md
+
+      - name: Image-Name (Kleinbuchstaben)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -58,11 +62,14 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
 
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: Dockerfile.app
           push: true
+          build-args: |
+            BK_PAKETSTAND=${{ github.sha }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -70,21 +77,83 @@ jobs:
           provenance: true
           sbom: true
 
-      - uses: docker/build-push-action@v6
+      - id: build_noocr
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: Dockerfile.app
           push: true
           build-args: |
             ENABLE_OCR=false
+            BK_PAKETSTAND=${{ github.sha }}
           tags: ${{ steps.meta_noocr.outputs.tags }}
           labels: ${{ steps.meta_noocr.outputs.labels }}
           cache-from: type=gha
           provenance: true
           sbom: true
 
-      # Erst nach beiden Images: eine sichtbare Release hat immer ein ziehbares Image.
+      # AP-24: Bricht die Prüfung ab, entsteht keine Release – der Updater sieht die Images dann nicht.
+      - name: Schwachstellen prüfen (Standard-Image)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          fail-build: true
+          severity-cutoff: critical
+          only-fixed: true
+          output-format: table
+
+      - name: Schwachstellen prüfen (Image ohne OCR)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build_noocr.outputs.digest }}
+          fail-build: true
+          severity-cutoff: critical
+          only-fixed: true
+          output-format: table
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Images signieren (cosign, schlüssellos)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          DIGEST_NOOCR: ${{ steps.build_noocr.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST" "$IMAGE@$DIGEST_NOOCR"
+
+      - name: SBOM Abhängigkeiten (Composer + npm)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: release-assets/sbom-abhaengigkeiten.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: SBOM Image
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: release-assets/sbom-image.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Release-Manifest (Digests, Lockfiles) und Prüfsummen
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          DIGEST_NOOCR: ${{ steps.build_noocr.outputs.digest }}
+        run: |
+          mkdir -p release-assets
+          sh scripts/release-manifest.sh "${GITHUB_REF_NAME#v}" "$GITHUB_SHA" "$IMAGE" "$DIGEST" "$DIGEST_NOOCR" \
+            > release-assets/release-manifest.json
+          cp composer.lock package-lock.json release-assets/
+          cosign sign-blob --yes --bundle release-assets/release-manifest.json.sigstore.json \
+            release-assets/release-manifest.json
+          (cd release-assets && sha256sum -- * > SHA256SUMS)
+          cat release-assets/release-manifest.json
+
+      # Erst nach Prüfung und Signatur beider Images: eine sichtbare Release hat immer ein ziehbares, geprüftes Image.
       - uses: softprops/action-gh-release@v2
         with:
           body_path: RELEASE_NOTES.md
           prerelease: ${{ contains(github.ref_name, '-') }}
+          files: release-assets/*

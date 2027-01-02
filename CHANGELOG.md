@@ -45,7 +45,27 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Correlation-IDs und strukturierte Logs (AP-17), Datenbankwartung automatisieren (AP-19), Update-Rückfall absichern (AP-18), Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+## Unveröffentlicht – Releases prüf- und signierbar (AP-24), Correlation-IDs und strukturierte Logs (AP-17), Datenbankwartung automatisieren (AP-19), Update-Rückfall absichern (AP-18), Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+
+### Sicherheit (AP-24)
+- **Release-Images mit Debian-Sicherheitsupdates:** Das Image 3.0.56 enthielt 11 kritische, bereits behobene
+  Lücken in Debian-Paketen (u. a. `apache2` 2.4.69, RCE in `mod_http2`); der Build spielt jetzt bei jedem Release
+  die Paketupdates ein (Apache 2.4.72).
+- **Nur geprüfte Images per Update:** Der Updater zieht ausschließlich das Image-Digest aus `release-manifest.json`
+  der Release (nie per Tag); Releases ohne gültiges Manifest werden nicht automatisch installiert.
+
+### Neu (AP-24)
+- Release-Pipeline: Schwachstellenprüfung beider Images (grype, kritisch + behebbar → keine Release),
+  cosign-Signatur (schlüssellos), Release-Artefakte `release-manifest.json` (Version, Commit, Digests, Prüfsummen
+  von `composer.lock`/`package-lock.json`) mit Signatur-Bundle, SBOM der Abhängigkeiten (CycloneDX) und des Images
+  (SPDX), Lockfiles und `SHA256SUMS`. Prüfbefehle in `docs/installation.md`.
+- Update-Verlauf (`verlauf.jsonl`) enthält das Image-Digest.
+
+### Kompatibilität (AP-24)
+- Die neue Prüfung gilt erst nach Neubau des Updaters (`docker compose up -d --build updater`); ein alter Updater
+  aktualisiert weiter wie bisher per Tag.
+- Ein neu gebauter Updater installiert Releases bis 3.0.56 (ohne Manifest) nicht mehr automatisch; Rückfall auf das
+  lokal vorhandene bisherige Image unverändert. Keine Migration, keine API-Änderung, Sicherungen unverändert.
 
 ### Neu (AP-17)
 - **Correlation-ID durchgehend:** Die Request-ID (`X-Request-ID`) einer Anfrage läuft weiter in Hintergrundaufträge,

@@ -10,6 +10,8 @@ use PHPUnit\Framework\TestCase;
  * AP-18: Update-Ablauf des Sidecars (updater/updater.sh) mit einem gestubbten `docker`.
  * Nachweis: Erfolg nur nach Gesundheit + Version, Rückfall auf das vorherige Image bei
  * ungesunder neuer Version, Kennzeichnung "manuell" bei Schemawechsel, Verlauf je Lauf.
+ * AP-24: Das Image kommt nur per Digest aus release-manifest.json der Release (erzeugt mit
+ * scripts/release-manifest.sh wie in der Release-Pipeline); ohne passendes Manifest kein Update.
  */
 final class UpdaterRueckfallTest extends TestCase
 {
@@ -62,6 +64,24 @@ final class UpdaterRueckfallTest extends TestCase
         exit 0
         SH;
 
+    /** GitHub-API und Release-Download: Antworten aus Dateien des Testverzeichnisses, fehlt die Datei → HTTP-Fehler. */
+    private const CURL_STUB = <<<'SH'
+        #!/bin/sh
+        STUB=$(cd "$(dirname "$0")/.." && pwd)
+        for a in "$@"; do url=$a; done
+        echo "curl $url" >>"$STUB/aufrufe.log"
+        case $url in
+            https://api.github.com/repos/o/r/releases/tags/*) datei=$STUB/release.json ;;
+            https://github.com/*/release-manifest.json) datei=$STUB/manifest.json ;;
+            *) exit 22 ;;
+        esac
+        [ -f "$datei" ] || exit 22
+        cat "$datei"
+        SH;
+
+    private const DIGEST_STANDARD = 'sha256:' . '1111111111111111111111111111111111111111111111111111111111111111';
+    private const DIGEST_NOOCR = 'sha256:' . '2222222222222222222222222222222222222222222222222222222222222222';
+
     private string $dir = '';
 
     protected function setUp(): void
@@ -75,7 +95,29 @@ final class UpdaterRueckfallTest extends TestCase
         mkdir($this->dir . '/update');
         file_put_contents($this->dir . '/bin/docker', self::DOCKER_STUB);
         chmod($this->dir . '/bin/docker', 0755);
+        file_put_contents($this->dir . '/bin/curl', self::CURL_STUB);
+        chmod($this->dir . '/bin/curl', 0755);
         file_put_contents($this->dir . '/compose/.env', "BK_UPDATE_REPO=o/r\nAPP_IMAGE_TAG=1.0.0\n");
+        $this->releaseMitManifest('1.1.0', 'ghcr.io/o/r');
+    }
+
+    /** Release v1.1.0 mit Manifest-Asset; Manifest wie in der Release-Pipeline erzeugt. */
+    private function releaseMitManifest(string $version, string $image): void
+    {
+        file_put_contents($this->dir . '/release.json', json_encode(['tag_name' => 'v1.1.0', 'assets' => [
+            ['name' => 'sbom-abhaengigkeiten.cdx.json', 'browser_download_url' => 'https://github.com/O/R/releases/download/v1.1.0/sbom-abhaengigkeiten.cdx.json'],
+            ['name' => 'release-manifest.json', 'browser_download_url' => 'https://github.com/O/R/releases/download/v1.1.0/release-manifest.json'],
+        ]]));
+        $skript = dirname(__DIR__, 2) . '/scripts/release-manifest.sh';
+        $befehl = ['/bin/sh', $skript, $version, str_repeat('a', 40), $image, self::DIGEST_STANDARD, self::DIGEST_NOOCR];
+        $proc = proc_open($befehl, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname(__DIR__, 2));
+        $this->assertIsResource($proc);
+        $manifest = (string) stream_get_contents($pipes[1]);
+        $fehler = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $this->assertSame(0, proc_close($proc), $fehler);
+        file_put_contents($this->dir . '/manifest.json', $manifest);
     }
 
     protected function tearDown(): void
@@ -97,13 +139,71 @@ final class UpdaterRueckfallTest extends TestCase
         $this->assertSame([
             'phase' => 'fertig', 'ergebnis' => 'erfolg', 'version_alt' => '1.0.0', 'version_ziel' => '1.1.0',
             'image_alt' => 'ghcr.io/o/r:1.0.0', 'image_neu' => 'ghcr.io/o/r:1.1.0',
-            'image_id_alt' => 'sha256:alt', 'image_id_neu' => 'sha256:neu',
+            'image_id_alt' => 'sha256:alt', 'image_id_neu' => 'sha256:neu', 'image_digest' => self::DIGEST_STANDARD,
             'sicherung' => '2027-01-02_12-00_pre-update-1-0-0-auf-1-1-0', 'schema_vorher' => '20270101000000',
         ], array_intersect_key($verlauf[0], array_flip([
             'phase', 'ergebnis', 'version_alt', 'version_ziel', 'image_alt', 'image_neu',
-            'image_id_alt', 'image_id_neu', 'sicherung', 'schema_vorher',
+            'image_id_alt', 'image_id_neu', 'image_digest', 'sicherung', 'schema_vorher',
         ])));
-        $this->assertStringContainsString('backup:create --name pre-update-1-0-0-auf-1-1-0', (string) file_get_contents($this->dir . '/aufrufe.log'));
+        $aufrufe = (string) file_get_contents($this->dir . '/aufrufe.log');
+        $this->assertStringContainsString('backup:create --name pre-update-1-0-0-auf-1-1-0', $aufrufe);
+        // AP-24: nie per Tag ziehen, sondern genau das Digest aus dem Manifest
+        $this->assertStringContainsString('docker pull ghcr.io/o/r@' . self::DIGEST_STANDARD, $aufrufe);
+        $this->assertStringContainsString('docker tag ghcr.io/o/r@' . self::DIGEST_STANDARD . ' ghcr.io/o/r:1.1.0', $aufrufe);
+        $this->assertStringNotContainsString('docker pull ghcr.io/o/r:1.1.0', $aufrufe);
+    }
+
+    public function testVarianteOhneOcrZiehtIhrEigenesDigest(): void
+    {
+        file_put_contents($this->dir . '/compose/.env', "BK_UPDATE_REPO=o/r\nAPP_IMAGE_TAG=1.0.0\nAPP_IMAGE_VARIANT=-noocr\n");
+        file_put_contents($this->dir . '/bin/docker', str_replace('"ghcr.io/o/r:%s"', '"ghcr.io/o/r:%s-noocr"', self::DOCKER_STUB));
+
+        [$status] = $this->lauf('erfolg');
+
+        $this->assertSame('erfolg', $status['ergebnis'], (string) file_get_contents($this->dir . '/update/update.log'));
+        $this->assertStringContainsString('docker tag ghcr.io/o/r@' . self::DIGEST_NOOCR . ' ghcr.io/o/r:1.1.0-noocr', (string) file_get_contents($this->dir . '/aufrufe.log'));
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function unbekannteImages(): array
+    {
+        return [
+            'Release ohne Manifest'   => ['ohne'],
+            'Manifest anderer Version' => ['version'],
+            'Manifest anderes Image'  => ['image'],
+            'Manifest unlesbar'       => ['kaputt'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('unbekannteImages')]
+    public function testUnbekanntesImageWirdNichtAutomatischInstalliert(string $fall): void
+    {
+        match ($fall) {
+            'ohne'    => file_put_contents($this->dir . '/release.json', json_encode(['tag_name' => 'v1.1.0', 'assets' => []])),
+            'version' => $this->releaseMitManifest('1.0.9', 'ghcr.io/o/r'),
+            'image'   => $this->releaseMitManifest('1.1.0', 'ghcr.io/fremd/r'),
+            'kaputt'  => file_put_contents($this->dir . '/manifest.json', '{"schema":1,"version":"1.1.0","image":"ghcr.io/o/r","images":{"standard":{"digest":"latest"}}}'),
+            default   => self::fail('unbekannter Fall ' . $fall),
+        };
+
+        [$status, $verlauf] = $this->lauf('erfolg');
+
+        $this->assertSame(['fehlgeschlagen', 'fehler'], [$status['phase'], $status['ergebnis']]);
+        $this->assertStringContainsString('release-manifest.json', $status['meldung']);
+        $aufrufe = (string) file_get_contents($this->dir . '/aufrufe.log');
+        $this->assertStringNotContainsString('docker pull', $aufrufe);
+        $this->assertStringNotContainsString('backup:create', $aufrufe);
+        $this->assertStringContainsString('APP_IMAGE_TAG=1.0.0', (string) file_get_contents($this->dir . '/compose/.env'));
+        $this->assertSame('fehler', $verlauf[0]['ergebnis']);
+    }
+
+    public function testManifestSkriptLehntUngueltigeDigestsAb(): void
+    {
+        $skript = dirname(__DIR__, 2) . '/scripts/release-manifest.sh';
+        exec('/bin/sh ' . escapeshellarg($skript) . ' 1.1.0 ' . str_repeat('a', 40) . ' ghcr.io/o/r sha256:kurz ' . self::DIGEST_NOOCR . ' 2>&1', $aus, $code);
+        $this->assertSame(2, $code, implode("\n", $aus));
+        exec('/bin/sh ' . escapeshellarg($skript) . ' 1.1.0 ' . str_repeat('a', 40) . ' ghcr.io/O/R ' . self::DIGEST_STANDARD . ' ' . self::DIGEST_NOOCR . ' 2>&1', $aus2, $code2);
+        $this->assertSame(2, $code2, 'Image mit Großbuchstaben (Docker-Namen sind klein)');
     }
 
     public function testUngesundeNeueVersionFaelltAufVorherigesImageZurueck(): void

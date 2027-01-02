@@ -6,7 +6,7 @@
 | Typ | Backend / Logging |
 | Testläufe rot | 3 (Maskierung eigener Auftrags-IDs, Test-Schema `NasJobTest`, JS-Extraktion) |
 | Review-Runden | 0 |
-| Commit | siehe `git log -- src/Services/Logeintrag.php` |
+| Commit | `d1a08df` |
 
 ## 1. Auftrag
 

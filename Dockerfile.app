@@ -44,11 +44,17 @@ FROM php:8.3.36-apache
 ARG ENABLE_OCR=true
 ENV APP_ENABLE_OCR=${ENABLE_OCR}
 
+# AP-24: Sicherheitsupdates der Debian-Pakete bei jedem Release (das Basis-Image hinkt den Debian-Fixes
+# hinterher, z. B. apache2). BK_PAKETSTAND (Release: Commit) macht den Build-Cache dieser Schicht ungültig.
+ARG BK_PAKETSTAND=lokal
+
 # System-Dependencies
 # rclone (NAS-Abgleich, AP-20261012-datensicherung-nas T4): Debian-Paket in bookworm/trixie
 # (>= 1.60, SMB-Backend). Die Prüfung unten (rclone version / help backend smb) bricht den
 # Build ab, falls rclone fehlt oder das SMB-Backend nicht verfügbar ist.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN echo "Paketstand: ${BK_PAKETSTAND}" && apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
     libsqlite3-dev libpq-dev libzip-dev libpng-dev libjpeg62-turbo-dev \
     libfreetype6-dev libonig-dev libxml2-dev unzip git cron rclone \
     && if [ "$ENABLE_OCR" = "true" ]; then \

@@ -3,6 +3,8 @@
 # Verarbeitet /update/anforderung/request.json der App: prüft die Zielversion gegen die
 # GitHub-Releases, zieht das Image, sichert, ersetzt den App-Container und
 # fällt bei Fehler auf den vorigen Tag zurück. Nur Linux-Docker-Hosts.
+# AP-24: gezogen wird nur das Image-Digest aus release-manifest.json der Release (geprüft und signiert
+# in der Release-Pipeline); Releases ohne Manifest werden nicht automatisch installiert.
 # In status.json stehen nur feste Meldungen; Rohausgaben nur in update.log.
 # Rechte: /update gehört root (0755, App liest nur); www-data schreibt nur in anforderung/.
 set -eu
@@ -53,10 +55,12 @@ IMAGE_ALT=""
 IMAGE_NEU=""
 IMAGE_ID_ALT=""
 IMAGE_ID_NEU=""
+IMAGE_DIGEST=""
 AUSTAUSCH_UNGUELTIG=0
 
 MSG_AUSTAUSCH_UNGUELTIG="Austauschverzeichnis ungültig"
 MSG_NICHT_KONFIGURIERT="Update-Quelle nicht eingerichtet: BK_UPDATE_REPO in .env setzen (owner/name, für Docker in Kleinbuchstaben)."
+MSG_OHNE_MANIFEST="Release ohne gültige Image-Prüfsumme (release-manifest.json) – automatisches Update abgelehnt, bitte manuell aktualisieren."
 MSG_NICHT_UNTERSTUETZT="Automatisches Update wird unter Docker Desktop/Windows nicht unterstützt – bitte manuell aktualisieren."
 
 # kein_link <pfad> – nie einem Symlink in /update folgen
@@ -135,12 +139,12 @@ verlauf_schreiben() {
     # shellcheck disable=SC2016 # jq-Variablen
     if jq -cn --arg id "$REQ_ID" --arg phase "$1" --arg erg "$2" --arg msg "$3" \
         --arg alt "$V_ALT" --arg ziel "$V_ZIEL" --arg sich "$SICHERUNG" --arg schema "$SCHEMA_VORHER" \
-        --arg ia "$IMAGE_ALT" --arg in "$IMAGE_NEU" --arg iia "$IMAGE_ID_ALT" --arg iin "$IMAGE_ID_NEU" \
+        --arg ia "$IMAGE_ALT" --arg in "$IMAGE_NEU" --arg iia "$IMAGE_ID_ALT" --arg iin "$IMAGE_ID_NEU" --arg idg "$IMAGE_DIGEST" \
         --argjson ts "$(date +%s)" --argjson dry "$([ "$DRY_RUN" = 1 ] && echo true || echo false)" \
         'def n: if . == "" then null else . end;
          {ts: $ts, id: ($id | n), phase: $phase, ergebnis: $erg, meldung: $msg,
           version_alt: ($alt | n), version_ziel: ($ziel | n),
-          image_alt: ($ia | n), image_neu: ($in | n), image_id_alt: ($iia | n), image_id_neu: ($iin | n),
+          image_alt: ($ia | n), image_neu: ($in | n), image_id_alt: ($iia | n), image_id_neu: ($iin | n), image_digest: ($idg | n),
           sicherung: ($sich | n), schema_vorher: ($schema | n), trockenlauf: $dry}' >>"$_vtmp" &&
         chmod 0644 "$_vtmp" && mv -f "$_vtmp" "$VERLAUF"; then
         return 0
@@ -217,6 +221,26 @@ release_versions() {
         | .tag_name
         | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))
         | ltrimstr("v")' 2>>"$LOGF"
+}
+
+# release_digest <version> <variante> – Image-Digest der Variante aus release-manifest.json der Release (AP-24)
+release_digest() {
+    _rel=$(curl -fsS --proto '=https' --max-time 20 \
+        -H 'Accept: application/vnd.github+json' \
+        -H "User-Agent: baukalkulation-updater/$UPDATER_VERSION" \
+        "https://api.github.com/repos/$REPO/releases/tags/v$1" 2>>"$LOGF") || return 1
+    _url=$(printf '%s' "$_rel" | jq -r '[.assets[]? | select(.name == "release-manifest.json") | .browser_download_url][0] // ""' 2>>"$LOGF")
+    # nur der Download-Pfad genau dieser Release (Groß-/Kleinschreibung des Repos kann abweichen)
+    _erwartet=$(printf '%s' "https://github.com/$REPO/releases/download/v$1/release-manifest.json" | tr 'A-Z' 'a-z')
+    [ "$(printf '%s' "$_url" | tr 'A-Z' 'a-z')" = "$_erwartet" ] || return 1
+    _man=$(curl -fsSL --proto '=https' --proto-redir '=https' --max-time 30 --max-filesize 65536 \
+        -H "User-Agent: baukalkulation-updater/$UPDATER_VERSION" "$_url" 2>>"$LOGF") || return 1
+    case $2 in -noocr) _schl=noocr ;; *) _schl=standard ;; esac
+    _bild=$(printf '%s' "ghcr.io/$REPO" | tr 'A-Z' 'a-z')
+    _d=$(printf '%s' "$_man" | jq -r --arg v "$1" --arg s "$_schl" --arg i "$_bild" \
+        'select(.schema == 1 and .version == $v and .image == $i) | .images[$s].digest // ""' 2>>"$LOGF") || return 1
+    printf '%s\n' "$_d" | grep -Eq '^sha256:[0-9a-f]{64}$' || return 1
+    printf '%s\n' "$_d"
 }
 
 umgebung_zustand() {
@@ -544,9 +568,21 @@ ablauf() {
         fi
     fi
 
+    # AP-24: nur das in der Release festgehaltene (geprüfte, signierte) Image – per Digest, nie per Tag
+    if ! IMAGE_DIGEST=$(release_digest "$V_ZIEL" "$_variante"); then
+        IMAGE_DIGEST=""
+        fail "$MSG_OHNE_MANIFEST"
+        return 0
+    fi
+    log "Image-Digest laut Release-Manifest: $IMAGE_DIGEST"
+
     status lade "" "Image $V_ZIEL wird geladen."
-    if ! run timeout "$T_PULL" docker pull "$_image_neu"; then
+    if ! run timeout "$T_PULL" docker pull "ghcr.io/$REPO@$IMAGE_DIGEST"; then
         fail "Image konnte nicht geladen werden (Netz, Architektur oder GHCR-Sichtbarkeit prüfen)."
+        return 0
+    fi
+    if ! run docker tag "ghcr.io/$REPO@$IMAGE_DIGEST" "$_image_neu"; then
+        fail "Image konnte nicht übernommen werden – Update abgebrochen."
         return 0
     fi
     IMAGE_ID_NEU=$(docker image inspect -f '{{.Id}}' "$_image_neu" 2>>"$LOGF" || true)
@@ -608,6 +644,7 @@ verarbeite() {
     IMAGE_NEU=""
     IMAGE_ID_ALT=""
     IMAGE_ID_NEU=""
+    IMAGE_DIGEST=""
 
     if ! mkdir "$DIR/lock" 2>/dev/null; then
         log "Sperre vorhanden – Anforderung wartet"
