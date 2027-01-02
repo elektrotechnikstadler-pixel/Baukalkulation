@@ -63,7 +63,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
 
       - id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: Dockerfile.app
@@ -78,7 +78,7 @@ jobs:
           sbom: true
 
       - id: build_noocr
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: Dockerfile.app
