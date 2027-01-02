@@ -4,9 +4,9 @@
 |---|---|
 | Status | abgeschlossen |
 | Typ | Release / Updater / Sicherheit |
-| Testläufe rot | 2 (ShellCheck-Hinweise im Updater; erster Release-Lauf v3.0.57 von grype gestoppt) |
+| Testläufe rot | 3 (ShellCheck-Hinweise im Updater; Release-Lauf v3.0.57 von grype gestoppt; v3.0.58 SBOM-Zielordner fehlte) |
 | Review-Runden | 0 |
-| Commit | `88222b9`, `4873355`, Release 3.0.58 |
+| Commit | `88222b9`, `4873355`, `5e15605`, Release 3.0.59 |
 
 ## 1. Auftrag
 
@@ -34,7 +34,7 @@
 
 Actions per Commit-SHA gepinnt (cosign-installer v4.1.4, sbom-action v0.24.4, scan-action v7.4.3); `actionlint` sauber.
 
-Erster Release-Lauf (Tag v3.0.57): grype meldete kritische Lücken in PHP 8.3.36 und im Debian-`rclone` 1.60 (Go 1.23) – keine Release entstanden. Behoben mit `php:8.3.38-apache` und rclone 1.76.1 als gepinnter Stage `rclone/rclone@sha256:…`; Release als 3.0.58.
+Erster Release-Lauf (Tag v3.0.57): grype meldete kritische Lücken in PHP 8.3.36 und im Debian-`rclone` 1.60 (Go 1.23) – keine Release entstanden. Behoben mit `php:8.3.38-apache` und rclone 1.76.1 als gepinnter Stage `rclone/rclone@sha256:…`; Zweiter Lauf (v3.0.58): Scan und Image-Signatur grün, `anchore/sbom-action` legt den Zielordner nicht an → `mkdir -p release-assets` vor den SBOM-Schritten; Release als 3.0.59. Keine der beiden Versionen wurde als GitHub-Release veröffentlicht, der Updater bot sie daher nicht an.
 
 ## 4. Tests
 

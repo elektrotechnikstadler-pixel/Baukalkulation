@@ -298,7 +298,7 @@ Bekannte Widersprüche:
 | AP-15/16 | siehe Abschnitt „Backup-Restore und Monitoring“ im Fahrplan; Bestand: AP-20261012-datensicherung-nas, AP-20261001-update | Ergänzung |
 | AP-18 | Updater mit Sicherung + Healthprüfung vorhanden (AP-20261001-update) | ✅ 2027-01-02 (Verlauf, Schnellrückfall, Schemafall) |
 | AP-19 | Zeitplaner mit Sicherung/Probe/Überwachung vorhanden (AP-20261012-datensicherung-nas, AP-15) | ✅ 2027-01-02 (Job `db_wartung`, `db:wartung`) |
-| AP-24 | Release-Pipeline mit Buildx-Provenance/SBOM-Attestierung; Updater zieht per Tag, kein Manifest, keine Signatur, kein Schwachstellenscan (Image 3.0.56: 11 kritische behebbare Debian-Lücken) | ✅ 2027-01-02 (Manifest + Digest im Updater, grype, cosign, SBOM-Artefakte, `apt-get upgrade`, PHP 8.3.38, rclone-Binary; erste Release 3.0.58) |
+| AP-24 | Release-Pipeline mit Buildx-Provenance/SBOM-Attestierung; Updater zieht per Tag, kein Manifest, keine Signatur, kein Schwachstellenscan (Image 3.0.56: 11 kritische behebbare Debian-Lücken) | ✅ 2027-01-02 (Manifest + Digest im Updater, grype, cosign, SBOM-Artefakte, `apt-get upgrade`, PHP 8.3.38, rclone-Binary; erste Release 3.0.59) |
 | AP-17 | Request-ID in Antwort, Fehlerlog und Audit seit AP-05; Hintergrundaufträge speichern sie (AP-06); Jobs, Zeitplaner und Konsole ohne ID, Logs Freitext | ✅ 2027-01-02 (ID bis Joblauf, `Logeintrag`, `BK_LOG_FORMAT`) |
 
 **Bezug zu bestehenden APs:** AP-20261221-vite-umstieg (AP-09, AP-10, AP-22),

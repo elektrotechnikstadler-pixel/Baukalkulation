@@ -629,7 +629,7 @@ und `docker logs` der App prüfen.
 
 ##### Release-Artefakte, Signatur und Prüfung (AP-24)
 
-Jede Release ab 3.0.58 enthält neben den Images:
+Jede Release ab 3.0.59 enthält neben den Images:
 
 | Datei | Inhalt |
 |---|---|

@@ -45,14 +45,14 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## v3.0.58 – Betriebssicherheit: Releases prüf- und signierbar (AP-24), Correlation-IDs und strukturierte Logs (AP-17), Datenbankwartung automatisieren (AP-19), Update-Rückfall absichern (AP-18), Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+## v3.0.59 – Betriebssicherheit: Releases prüf- und signierbar (AP-24), Correlation-IDs und strukturierte Logs (AP-17), Datenbankwartung automatisieren (AP-19), Update-Rückfall absichern (AP-18), Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
 
 ### Sicherheit (AP-24)
 - **Release-Images mit Debian-Sicherheitsupdates:** Das Image 3.0.56 enthielt 11 kritische, bereits behobene
   Lücken in Debian-Paketen (u. a. `apache2` 2.4.69, RCE in `mod_http2`); der Build spielt jetzt bei jedem Release
   die Paketupdates ein (Apache 2.4.72).
-- **PHP 8.3.38 und rclone 1.76.1:** Die neue Release-Prüfung lehnte den ersten Build (Tag v3.0.57, nie als
-  Release veröffentlicht) wegen kritischer Lücken in PHP 8.3.36 und im Debian-`rclone` 1.60 (Go 1.23) ab. Das
+- **PHP 8.3.38 und rclone 1.76.1:** Die neue Release-Prüfung lehnte den ersten Build (Tag v3.0.57; v3.0.57 und
+  v3.0.58 wurden nie als Release veröffentlicht, v3.0.58 scheiterte an einem Pipeline-Fehler bei der SBOM-Ablage) wegen kritischer Lücken in PHP 8.3.36 und im Debian-`rclone` 1.60 (Go 1.23) ab. Das
   Image nutzt jetzt PHP 8.3.38 und das offizielle statische rclone-Binary (gepinnt); NAS-Abgleich unverändert
   (Statistik, Fehlermeldungen, Filter geprüft).
 - **Nur geprüfte Images per Update:** Der Updater zieht ausschließlich das Image-Digest aus `release-manifest.json`
