@@ -17,6 +17,6 @@
     "devDependencies": {
         "@playwright/test": "1.65.1",
         "terser": "^5.49.0",
-        "vite": "^6.3.0"
+        "vite": "^8.4.6"
     }
 }
