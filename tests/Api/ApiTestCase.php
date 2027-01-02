@@ -66,6 +66,20 @@ abstract class ApiTestCase extends TestCase
         return $json;
     }
 
+    /**
+     * JSON-Ausgabe eines Konsolenbefehls; runCli() hängt stderr an – dort können PHP-Startwarnungen
+     * der Umgebung stehen (z. B. CI-Coverage: „Module pcov is already loaded“).
+     * @return array<string,mixed>
+     */
+    protected function cliJson(string $out): array
+    {
+        $start = strpos($out, '{');
+        $ende = strrpos($out, '}');
+        $daten = $start === false || $ende === false ? null : json_decode(substr($out, $start, $ende - $start + 1), true);
+        $this->assertIsArray($daten, $out);
+        return $daten;
+    }
+
     protected function assertStatus(int $expected, ApiResponse $r): array
     {
         $this->assertSame($expected, $r->status, $r->describe() . $this->server->errorLogTail());

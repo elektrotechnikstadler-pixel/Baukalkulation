@@ -10,8 +10,7 @@ final class ConfigCheckTest extends ApiTestCase
     public function testConfigCheckMeldetTestschalterOhneWerte(): void
     {
         [$code, $out] = $this->server->runCli('bin/console', ['config:check', '--json']);
-        $daten = json_decode($out, true);
-        $this->assertIsArray($daten, $out);
+        $daten = $this->cliJson($out);
 
         $fehler = array_values(array_filter($daten['befunde'], static fn(array $b): bool => $b['stufe'] === 'fehler'));
         $this->assertSame($fehler === [] ? 0 : 1, $code, $out);
