@@ -231,12 +231,12 @@ release_digest() {
         "https://api.github.com/repos/$REPO/releases/tags/v$1" 2>>"$LOGF") || return 1
     _url=$(printf '%s' "$_rel" | jq -r '[.assets[]? | select(.name == "release-manifest.json") | .browser_download_url][0] // ""' 2>>"$LOGF")
     # nur der Download-Pfad genau dieser Release (Groß-/Kleinschreibung des Repos kann abweichen)
-    _erwartet=$(printf '%s' "https://github.com/$REPO/releases/download/v$1/release-manifest.json" | tr 'A-Z' 'a-z')
-    [ "$(printf '%s' "$_url" | tr 'A-Z' 'a-z')" = "$_erwartet" ] || return 1
+    _erwartet=$(printf '%s' "https://github.com/$REPO/releases/download/v$1/release-manifest.json" | tr '[:upper:]' '[:lower:]')
+    [ "$(printf '%s' "$_url" | tr '[:upper:]' '[:lower:]')" = "$_erwartet" ] || return 1
     _man=$(curl -fsSL --proto '=https' --proto-redir '=https' --max-time 30 --max-filesize 65536 \
         -H "User-Agent: baukalkulation-updater/$UPDATER_VERSION" "$_url" 2>>"$LOGF") || return 1
     case $2 in -noocr) _schl=noocr ;; *) _schl=standard ;; esac
-    _bild=$(printf '%s' "ghcr.io/$REPO" | tr 'A-Z' 'a-z')
+    _bild=$(printf '%s' "ghcr.io/$REPO" | tr '[:upper:]' '[:lower:]')
     _d=$(printf '%s' "$_man" | jq -r --arg v "$1" --arg s "$_schl" --arg i "$_bild" \
         'select(.schema == 1 and .version == $v and .image == $i) | .images[$s].digest // ""' 2>>"$LOGF") || return 1
     printf '%s\n' "$_d" | grep -Eq '^sha256:[0-9a-f]{64}$' || return 1
