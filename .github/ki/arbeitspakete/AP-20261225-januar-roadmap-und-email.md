@@ -114,7 +114,7 @@ Rechtefundament des Moduls vor Funktionen, riskante Funktionen (Versand, Upload,
 | W3 | Februar | `AP-03` ✅ (2027-01-01, vorgezogen, `AP-20270101-roadmap-ap03-oci-haertung`; HMAC nur für künftige Server-Webhooks), `AP-05` ✅ (2027-01-01, `AP-20270101-roadmap-ap05-request-fehler-audit`), `AP-06` ✅ (2027-01-01, `AP-20270101-roadmap-ap06-hintergrundauftraege`), **EM-Release C** (EM-5.x), Anschluss K5 | `AP-03` nach `AP-02`; `AP-05` nach `AP-02`; Rechnung/Upload braucht Trockenlauf EM-5.12 |
 | W4 | Februar/März | **EM-Release B** (EM-3.x), **EM-Release D** (EM-7.x), `AP-07` ✅ (2027-01-01, vorgezogen, `AP-20270101-roadmap-ap07-api-dispatcher`), `AP-17` | D braucht Azure-Registrierung (EM-O8) und A/B; `AP-07` nach `AP-05`; `AP-17` nach `AP-05` |
 | W5 | März – April | `AP-08` ✅ (2027-01-01, vorgezogen, `AP-20270101-roadmap-ap08-klassen-aufteilen`), `AP-09` + `AP-10` als Vite V2–V4, `AP-11`, `AP-12` (nach Klärung G-4), `AP-13`, `AP-14` | Fahrplan Reihenfolge 3 und 4 |
-| W6 | Mai – Juli | `AP-15` ✅ (2027-01-02, vorgezogen, `AP-20270102-roadmap-ap15-restore-proben`), `AP-16` ✅ (2027-01-02, `AP-20270102-roadmap-ap16-betriebsmetriken`), `AP-18`, `AP-19` (nach `AP-15`), `AP-23` ✅ (2027-01-02, `AP-20270102-roadmap-ap23-konfig-pruefung`), `AP-24`, `AP-21` (nach `AP-05`, `AP-07`), `AP-20` (nach `AP-07`), `AP-22` (nach `AP-09`, `AP-12`), `AP-25` (Rest), `AP-26` (nach `AP-11`), `AP-27` (nach `AP-06`) | Fahrplan Reihenfolge 6 und 7 |
+| W6 | Mai – Juli | `AP-15` ✅ (2027-01-02, vorgezogen, `AP-20270102-roadmap-ap15-restore-proben`), `AP-16` ✅ (2027-01-02, `AP-20270102-roadmap-ap16-betriebsmetriken`), `AP-18` ✅ (2027-01-02, `AP-20270102-roadmap-ap18-update-rueckfall`), `AP-19` (nach `AP-15`), `AP-23` ✅ (2027-01-02, `AP-20270102-roadmap-ap23-konfig-pruefung`), `AP-24`, `AP-21` (nach `AP-05`, `AP-07`), `AP-20` (nach `AP-07`), `AP-22` (nach `AP-09`, `AP-12`), `AP-25` (Rest), `AP-26` (nach `AP-11`), `AP-27` (nach `AP-06`) | Fahrplan Reihenfolge 6 und 7 |
 | W7 | nach `AP-25` und EM-O13 | **EM-Release E** (EM-Phase 8, Gemini, optional) | erst nach Datenschutz-/Tarifprüfung |
 
 ### 2.6 Aufwand gesamt
@@ -296,7 +296,7 @@ Bekannte Widersprüche:
 | AP-12 | Playwright-Kapitel-Klicktests vorhanden, nur manuell | siehe Widerspruch oben |
 | AP-14 | README-Badge enthält noch `OWNER/REPO` | relevant, klein – Badge ✅ 2027-01-02 (mit AP-23) |
 | AP-15/16 | siehe Abschnitt „Backup-Restore und Monitoring“ im Fahrplan; Bestand: AP-20261012-datensicherung-nas, AP-20261001-update | Ergänzung |
-| AP-18 | Updater mit Sicherung + Healthprüfung vorhanden (AP-20261001-update) | teilweise erledigt |
+| AP-18 | Updater mit Sicherung + Healthprüfung vorhanden (AP-20261001-update) | ✅ 2027-01-02 (Verlauf, Schnellrückfall, Schemafall) |
 
 **Bezug zu bestehenden APs:** AP-20261221-vite-umstieg (AP-09, AP-10, AP-22),
 AP-20261119-testabdeckung-klicktests (AP-12), AP-20261001-update (AP-18, AP-24),

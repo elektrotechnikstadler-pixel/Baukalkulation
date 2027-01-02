@@ -45,7 +45,22 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+## Unveröffentlicht – Update-Rückfall absichern (AP-18), Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+
+### Neu (AP-18)
+- **Update-Verlauf:** Jeder Update-Lauf steht als JSON-Zeile in `data/update/verlauf.jsonl` (Zeit, Versionen,
+  Image-IDs alt/neu, Sicherung, Schemaversion vorher, Ergebnis); die letzten 50 Läufe bleiben erhalten.
+- **Sicherungsname mit beiden Versionen:** `pre-update-<alt>-auf-<ziel>`; der Status nennt den tatsächlichen Ordner.
+- **Schneller Rückfall:** Beendet sich der neue Container oder startet er wiederholt neu, greift der Rückfall sofort statt
+  nach 7 Minuten.
+- **Rückfall nach Schemawechsel:** Hat die neue Version die Datenbank schon migriert, meldet der Updater „Rückfall nicht
+  automatisch möglich“ mit Sicherungsname; das manuelle Vorgehen steht in `docs/installation.md`.
+- Harness-Test `UpdaterRueckfallTest` (Docker-Stub) für Erfolg, Rückfall, Schemafall und Verlaufsbegrenzung.
+
+### Kompatibilität (AP-18)
+- Keine Migration, keine API-Änderung; `status.json` unverändert. Neuer Sicherungsname betrifft nur neue Sicherungen –
+  alte `pre-update-*`-Sicherungen bleiben importierbar. Wirksam erst nach Neubau des Updater-Images
+  (`docker compose build updater`, bzw. beim nächsten Release-Update).
 
 ### Neu (AP-23)
 - **Konfigurationsprüfung beim Start:** `bin/console config:check` prüft alle Umgebungsvariablen (Typ, Bereich,

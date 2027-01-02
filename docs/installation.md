@@ -572,7 +572,7 @@ Updater meldet sich nicht an); Images werden nur für `linux/amd64` gebaut.
 ist unnötig groß.
 
 Austauschverzeichnis `data/update/`: gehört `root` und wird nur vom Updater beschrieben (Status,
-Protokoll `update.log`, Wartungsmarker); die App legt ausschließlich `data/update/anforderung/request.json`
+Protokoll `update.log`, Update-Verlauf `verlauf.jsonl`, Wartungsmarker); die App legt ausschließlich `data/update/anforderung/request.json`
 ab. Anforderungen, die älter als 10 Minuten sind (z. B. weil der Updater gestoppt war), verwirft
 der Updater mit „Anforderung abgelaufen“.
 
@@ -581,31 +581,53 @@ Ablauf nach „Update starten“ (Phasen im Fenster, Abfrage alle 3 Sekunden):
 1. **Prüfen** – Version muss eine veröffentlichte, stabile Release-Version und neuer als die installierte sein.
 2. **Laden** – `docker pull` des Ziel-Images; die App läuft unverändert weiter.
 3. **Sichern** – Wartungsmodus an (Speichern für alle Benutzer gesperrt, Meldung „Wartung – Update
-   läuft“, Lesen bleibt möglich), Sicherung `JJJJ-MM-TT_HH-MM_pre-update-<version>` in
-   `data/backups/` (Punkte als `-`, z. B. `pre-update-3-0-2`). Scheitert sie, bricht das Update ab
-   und die alte Version läuft weiter.
+   läuft“, Lesen bleibt möglich), Sicherung `JJJJ-MM-TT_HH-MM_pre-update-<alt>-auf-<ziel>` in
+   `data/backups/` (Punkte als `-`, z. B. `pre-update-3-0-2-auf-3-0-3`; bis 3.0.56
+   `pre-update-<ziel>`). Scheitert sie, bricht das Update ab und die alte Version läuft weiter.
 4. **Ersetzen** – `APP_IMAGE_TAG` in `.env` setzen, App-Container neu erzeugen (kurz nicht erreichbar).
 5. **Gesundheitsprüfung** – Container gesund und gemeldete Version = Zielversion (inkl. Migration,
-   bis 7 Minuten). Danach Wartungsmodus aus, das Fenster lädt die Seite neu. Da die Anmeldung beim
+   bis 7 Minuten; bricht der Container ab oder startet er wiederholt neu, gilt die Prüfung sofort als
+   gescheitert). Erst dann „Erfolg“; Wartungsmodus aus, das Fenster lädt die Seite neu. Da die Anmeldung beim
    Container-Tausch verloren geht, verfolgt das Fenster ab dann die Version über den anonymen
    Statusaufruf und lädt bei Erreichen der Zielversion neu (danach neu anmelden).
 
+**Update-Verlauf:** Jeder abgeschlossene Lauf (Erfolg, Rückfall, Fehler, manuell) hängt eine Zeile an
+`data/update/verlauf.jsonl` an (letzte 50): Zeitpunkt, Anforderungs-ID, bisherige und Zielversion,
+Image-Namen und Image-IDs (`sha256:…`) alt/neu, Name der Sicherung, Schemaversion vor dem Update,
+Ergebnis und Meldung – keine Zugangsdaten. Ansehen z. B. mit `tail -n 5 data/update/verlauf.jsonl | jq .`
+
 **Rückfall:** Startet die neue Version nicht, stellt der Updater `.env` wieder her und startet die
-bisherige Version (Status „Rückfall“). Gelingt auch das nicht – typisch, wenn die neue Version das
-Schema bereits migriert hat –, endet der Lauf mit Status **„Manuelles Eingreifen nötig“**. Der
-Updater hat `.env` dann bereits auf den bisherigen `APP_IMAGE_TAG` zurückgesetzt; Ursache in
-`data/update/update.log` bzw. `docker logs baukalkulation-es-updater` und `docker logs` der App
-prüfen. Die vor dem Tausch angelegte Sicherung einspielen, sobald ein App-Container läuft:
+bisherige Version (Status „Rückfall“, vorheriges Image, vorherige `.env`). Gelingt auch das nicht,
+endet der Lauf mit Status **„Manuelles Eingreifen nötig“**; `.env` steht dann bereits wieder auf dem
+bisherigen `APP_IMAGE_TAG`. Ursache in `data/update/update.log` bzw. `docker logs baukalkulation-es-updater`
+und `docker logs` der App prüfen.
+
+##### Rückfall nach Schemawechsel
+
+Datenbank-Migrationen werden nie automatisch zurückgerollt: Hat die neue Version das Schema bereits
+umgestellt, bricht die bisherige Version beim Start mit „Datenbank-Schema … ist neuer als der Code“
+ab. Der Updater erkennt das und meldet „Rückfall nicht automatisch möglich … Sicherung <Name>“.
+Jede Migration gilt damit als **nicht automatisch rücksetzbar**; der Weg zurück ist die vor dem
+Tausch angelegte Sicherung (Datenstand unmittelbar vor dem Update, Speichern war gesperrt):
 
 ```bash
 cd /opt/baukalkulation/
-docker compose up -d
+docker compose stop app
+# SQLite: Datenbank der neuen Version beiseitelegen
+mv data/database.sqlite data/database.sqlite.nach-update
+# PostgreSQL stattdessen: Schema leeren (Dienst "db", Benutzer/Datenbank aus dessen Umgebung)
+#   docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"'
+docker compose up -d app        # bisherige Version legt ein leeres Schema an
 docker compose exec -u www-data app php bin/console backup:import \
-    /var/www/html/data/backups/JJJJ-MM-TT_HH-MM_pre-update-3-0-2 --mode=replace
+    /var/www/html/data/backups/JJJJ-MM-TT_HH-MM_pre-update-3-0-2-auf-3-0-3 --mode=replace --yes
 ```
 
-Bleibt der Container mit der bisherigen Version wegen des neueren Schemas aus, Hilfe holen bzw.
-das Update nach Fehlerbehebung wiederholen – die Sicherung `pre-update-…` bleibt erhalten.
+Alternativ die neue Version nach Fehlerbehebung erneut starten (`APP_IMAGE_TAG=<ziel>` in `.env`,
+`docker compose up -d app`) – sie passt zum bereits migrierten Schema. Die Sicherung bleibt in
+beiden Fällen erhalten.
+
+Startet die bisherige Version aus einem anderen Grund nicht, die Sicherung einspielen, sobald ein
+App-Container läuft (`backup:import … --mode=replace`).
 
 **Mehrere Instanzen auf einem Host:** je Instanz eigener Projektordner, eigenes `data/` und in der
 `.env` ein eindeutiger `UPDATER_NAME` (wie `APP_NAME`), z. B. `UPDATER_NAME=baukalkulation-kuerzel-updater`

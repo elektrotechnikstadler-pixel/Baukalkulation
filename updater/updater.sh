@@ -17,6 +17,8 @@ REQ_MAX_ALTER=600
 MARKER=$DIR/.updater-eigentum
 WORK_MAX=20
 LOGF=$DIR/update.log
+VERLAUF=$DIR/verlauf.jsonl
+VERLAUF_MAX=50
 COMPOSE_MOUNT=/compose
 ENV_FILE=$COMPOSE_MOUNT/.env
 APP=${BK_UPDATE_APP_CONTAINER:-baukalkulation-es-app}
@@ -46,6 +48,11 @@ WD=""
 CFG_FILES=""
 APP_DATA=""
 SICHERUNG=""
+SCHEMA_VORHER=""
+IMAGE_ALT=""
+IMAGE_NEU=""
+IMAGE_ID_ALT=""
+IMAGE_ID_NEU=""
 AUSTAUSCH_UNGUELTIG=0
 
 MSG_AUSTAUSCH_UNGUELTIG="Austauschverzeichnis ungültig"
@@ -111,6 +118,35 @@ status() {
           ergebnis: (if $erg == "" then null else $erg end),
           meldung: $msg, ts: $ts}'
     log "Status: $1${2:+ ($2)} – $3"
+    if [ -n "$2" ]; then
+        verlauf_schreiben "$1" "$2" "$3" || log "Update-Verlauf nicht schreibbar"
+    fi
+}
+
+# verlauf_schreiben <phase> <ergebnis> <meldung> – abgeschlossenen Lauf an verlauf.jsonl anhängen
+# (Versionen, Images, Sicherung, Schema; letzte VERLAUF_MAX Läufe, atomar ersetzt)
+verlauf_schreiben() {
+    kein_link "$VERLAUF"
+    eigene_datei "$VERLAUF"
+    _vtmp=$(mktemp "$DIR/.json.XXXXXX") || return 1
+    if [ -f "$VERLAUF" ]; then
+        tail -n $((VERLAUF_MAX - 1)) "$VERLAUF" >"$_vtmp" || true
+    fi
+    # shellcheck disable=SC2016 # jq-Variablen
+    if jq -cn --arg id "$REQ_ID" --arg phase "$1" --arg erg "$2" --arg msg "$3" \
+        --arg alt "$V_ALT" --arg ziel "$V_ZIEL" --arg sich "$SICHERUNG" --arg schema "$SCHEMA_VORHER" \
+        --arg ia "$IMAGE_ALT" --arg in "$IMAGE_NEU" --arg iia "$IMAGE_ID_ALT" --arg iin "$IMAGE_ID_NEU" \
+        --argjson ts "$(date +%s)" --argjson dry "$([ "$DRY_RUN" = 1 ] && echo true || echo false)" \
+        'def n: if . == "" then null else . end;
+         {ts: $ts, id: ($id | n), phase: $phase, ergebnis: $erg, meldung: $msg,
+          version_alt: ($alt | n), version_ziel: ($ziel | n),
+          image_alt: ($ia | n), image_neu: ($in | n), image_id_alt: ($iia | n), image_id_neu: ($iin | n),
+          sicherung: ($sich | n), schema_vorher: ($schema | n), trockenlauf: $dry}' >>"$_vtmp" &&
+        chmod 0644 "$_vtmp" && mv -f "$_vtmp" "$VERLAUF"; then
+        return 0
+    fi
+    rm -f "$_vtmp"
+    return 1
 }
 
 # fail <feste Meldung> – schließt die Anforderung als fehlgeschlagen ab
@@ -310,7 +346,24 @@ wait_healthy() {
     _ende=$(($(date +%s) + $2))
     _h=""
     _v=""
+    _neustarts=""
     while [ "$(date +%s)" -lt "$_ende" ]; do
+        # Bricht der Start ab (Entrypoint mit set -e, z. B. Schema neuer als der Code), nicht bis zum Limit warten
+        _zustand=$(docker inspect -f '{{.State.Status}} {{.RestartCount}}' "$APP" 2>/dev/null || true)
+        case ${_zustand%% *} in
+            exited | dead)
+                log "App-Container beendet ($_zustand), erwartet $1"
+                return 1
+                ;;
+        esac
+        _rc=${_zustand##* }
+        case $_rc in '' | *[!0-9]*) _rc=0 ;; esac
+        if [ -z "$_neustarts" ]; then
+            _neustarts=$_rc
+        elif [ "$_rc" -gt "$((_neustarts + 1))" ]; then
+            log "App-Container startet wiederholt neu ($_zustand), erwartet $1"
+            return 1
+        fi
         _h=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$APP" 2>/dev/null || true)
         if [ "$_h" = healthy ]; then
             _v=$(current_version || true)
@@ -405,10 +458,19 @@ rueckfall() {
         wait_healthy "$V_ALT" "$T_HEALTH"; then
         wartung_aus
         status rueckfall rueckfall "Update fehlgeschlagen – bisherige Version $V_ALT läuft wieder."
+    elif schema_neuer; then
+        wartung_aus
+        status manuell manuell "Rückfall nicht automatisch möglich: Version $V_ZIEL hat das Datenbankschema bereits umgestellt. Manuelle Wiederherstellung mit Sicherung $SICHERUNG – siehe Anleitung, Abschnitt Rückfall nach Schemawechsel."
     else
         wartung_aus
         status manuell manuell "Update und Rückfall fehlgeschlagen – manuell eingreifen: Sicherung $SICHERUNG (data/backups) mit bin/console backup:import einspielen, siehe Anleitung."
     fi
+}
+
+# schema_neuer – bricht die bisherige Version ab, weil das Schema neuer als ihr Code ist (db:migrate)?
+schema_neuer() {
+    [ "$DRY_RUN" = 1 ] && return 1
+    docker logs --tail 200 "$APP" 2>&1 | grep -q 'ist neuer als der Code'
 }
 
 ablauf() {
@@ -458,6 +520,9 @@ ablauf() {
     fi
     _image_neu="ghcr.io/$REPO:$V_ZIEL$_variante"
     _image_alt="ghcr.io/$REPO:$_tag_alt$_variante"
+    IMAGE_ALT=$_image_alt
+    IMAGE_NEU=$_image_neu
+    IMAGE_ID_ALT=$(docker inspect -f '{{.Image}}' "$APP" 2>>"$LOGF" || true)
     log "Update $V_ALT -> $V_ZIEL (Projekt $PROJECT, $WD, Image $_image_neu, Rückfall $_image_alt)"
 
     # Compose im Updater muss dieselbe App erzeugen wie bisher (Image, Datenpfad auf dem Host)
@@ -484,16 +549,28 @@ ablauf() {
         fail "Image konnte nicht geladen werden (Netz, Architektur oder GHCR-Sichtbarkeit prüfen)."
         return 0
     fi
+    IMAGE_ID_NEU=$(docker image inspect -f '{{.Id}}' "$_image_neu" 2>>"$LOGF" || true)
 
     status sichere "" "Sicherung wird erstellt."
     wartung_an
-    _name="pre-update-$(printf '%s' "$V_ZIEL" | tr . -)"
+    _name="pre-update-$(printf '%s' "$V_ALT" | tr . -)-auf-$(printf '%s' "$V_ZIEL" | tr . -)"
     SICHERUNG="*_$_name"
-    if ! run timeout "$T_BACKUP" docker exec -u www-data -w /var/www/html "$APP" \
-        php bin/console backup:create --name "$_name"; then
-        wartung_aus
-        fail "Sicherung fehlgeschlagen – Update abgebrochen, bisherige Version läuft weiter."
-        return 0
+    if [ "$DRY_RUN" = 1 ]; then
+        log "TROCKENLAUF: docker exec $APP php bin/console backup:create --name $_name"
+    else
+        log "Ausführen: docker exec $APP php bin/console backup:create --name $_name"
+        if ! _aus=$(timeout "$T_BACKUP" docker exec -u www-data -w /var/www/html "$APP" \
+            php bin/console backup:create --name "$_name" 2>&1); then
+            printf '%s\n' "$_aus" >>"$LOGF"
+            wartung_aus
+            fail "Sicherung fehlgeschlagen – Update abgebrochen, bisherige Version läuft weiter."
+            return 0
+        fi
+        printf '%s\n' "$_aus" >>"$LOGF"
+        # "Sicherung angelegt: <Ordner> (Schema <Version>)" – nur geprüfte Zeichen übernehmen
+        _ordner=$(printf '%s\n' "$_aus" | sed -n 's/^Sicherung angelegt: \([A-Za-z0-9_.-]\{1,120\}\) (Schema [0-9]*)$/\1/p' | tail -n 1)
+        [ -n "$_ordner" ] && SICHERUNG=$_ordner
+        SCHEMA_VORHER=$(printf '%s\n' "$_aus" | sed -n 's/^Sicherung angelegt: .* (Schema \([0-9]\{1,20\}\))$/\1/p' | tail -n 1)
     fi
 
     status ersetze "" "App wird auf Version $V_ZIEL umgestellt."
@@ -526,6 +603,11 @@ verarbeite() {
     V_ALT=""
     V_ZIEL=""
     SICHERUNG=""
+    SCHEMA_VORHER=""
+    IMAGE_ALT=""
+    IMAGE_NEU=""
+    IMAGE_ID_ALT=""
+    IMAGE_ID_NEU=""
 
     if ! mkdir "$DIR/lock" 2>/dev/null; then
         log "Sperre vorhanden – Anforderung wartet"
@@ -653,7 +735,7 @@ austausch_ungueltig() {
 sichere_verzeichnisse() {
     chown -h 0:0 "$DIR"
     chmod 0755 "$DIR"
-    for _n in anforderung lock work status.json updater.json maintenance update.log; do
+    for _n in anforderung lock work status.json updater.json maintenance update.log verlauf.jsonl; do
         if [ -L "$DIR/$_n" ]; then
             rm -f "$DIR/$_n"
         fi
@@ -667,7 +749,7 @@ sichere_verzeichnisse() {
         rm -f "$REQ_DIR"
     fi
     _fremd=$(find "$DIR" -mindepth 1 -maxdepth 1 ! -name anforderung ! -name lock ! -name work \
-        ! -name status.json ! -name updater.json ! -name maintenance ! -name 'update.log*' \
+        ! -name status.json ! -name updater.json ! -name maintenance ! -name 'update.log*' ! -name verlauf.jsonl \
         ! -name .updater-eigentum ! -name '.json.*' 2>/dev/null | head -n 5 | tr '\n' ' ')
     if [ -n "$_fremd" ]; then
         log "Unbekannte Einträge in $DIR (unverändert): $_fremd"
@@ -712,4 +794,7 @@ main() {
     done
 }
 
-main
+# Nur als Einstiegspunkt starten; Tests binden die Funktionen per "." ein (tests/Unit/UpdaterRueckfallTest.php).
+case ${0##*/} in
+    updater.sh) main ;;
+esac

@@ -1,0 +1,180 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * AP-18: Update-Ablauf des Sidecars (updater/updater.sh) mit einem gestubbten `docker`.
+ * Nachweis: Erfolg nur nach Gesundheit + Version, Rückfall auf das vorherige Image bei
+ * ungesunder neuer Version, Kennzeichnung "manuell" bei Schemawechsel, Verlauf je Lauf.
+ */
+final class UpdaterRueckfallTest extends TestCase
+{
+    private const DOCKER_STUB = <<<'SH'
+        #!/bin/sh
+        # compose() ruft docker mit bereinigter Umgebung (env -i) auf – Stub-Verzeichnis aus dem eigenen Pfad
+        STUB=$(cd "$(dirname "$0")/.." && pwd)
+        echo "docker $*" >>"$STUB/aufrufe.log"
+        tag=$(sed -n 's/^APP_IMAGE_TAG=//p' "$STUB/compose/.env" | tail -n 1)
+        sz=$(cat "$STUB/szenario")
+        neu=0
+        [ "$tag" = 1.1.0 ] && neu=1
+        case $1 in
+            inspect)
+                case $3 in
+                    *RestartCount*)
+                        if [ "$neu" = 1 ] && [ "$sz" = schema ]; then echo "exited 0"; exit 0; fi
+                        if [ "$neu" = 0 ] && [ "$sz" = schema ]; then
+                            n=$(cat "$STUB/neustarts" 2>/dev/null || echo 0)
+                            echo $((n + 2)) >"$STUB/neustarts"
+                            echo "restarting $n"
+                            exit 0
+                        fi
+                        echo "running 0" ;;
+                    *Health*)
+                        if [ "$neu" = 1 ] && [ "$sz" = erfolg ]; then echo healthy
+                        elif [ "$neu" = 1 ]; then echo unhealthy
+                        elif [ "$sz" = schema ]; then echo starting
+                        else echo healthy; fi ;;
+                    *.Image*) echo sha256:alt ;;
+                    *) echo "" ;;
+                esac ;;
+            image)
+                [ "$2" = inspect ] || exit 1
+                case $3 in -f) echo sha256:neu ;; esac ;;
+            exec)
+                case "$*" in
+                    *VERSION*) if [ "$neu" = 1 ]; then echo 1.1.0; else echo 1.0.0; fi ;;
+                    *backup:create*) echo "Sicherung angelegt: 2027-01-02_12-00_pre-update-1-0-0-auf-1-1-0 (Schema 20270101000000)" ;;
+                esac ;;
+            logs)
+                if [ "$neu" = 0 ] && [ "$sz" = schema ]; then
+                    echo "Datenbank-Schema 20270201000000 ist neuer als der Code (20270101000000). Abbruch."
+                fi ;;
+            compose)
+                case "$*" in
+                    *config*) printf '{"services":{"app":{"image":"ghcr.io/o/r:%s","volumes":[{"target":"/var/www/html/data","source":"/host/data"}]}}}\n' "$tag" ;;
+                esac ;;
+        esac
+        exit 0
+        SH;
+
+    private string $dir = '';
+
+    protected function setUp(): void
+    {
+        if (DIRECTORY_SEPARATOR === '\\' || !is_executable('/bin/sh') || trim((string) shell_exec('command -v jq')) === '' || trim((string) shell_exec('command -v timeout')) === '') {
+            $this->markTestSkipped('Updater-Test braucht /bin/sh, jq und timeout (Linux).');
+        }
+        $this->dir = sys_get_temp_dir() . '/bk_updater_' . bin2hex(random_bytes(4));
+        mkdir($this->dir . '/bin', 0755, true);
+        mkdir($this->dir . '/compose');
+        mkdir($this->dir . '/update');
+        file_put_contents($this->dir . '/bin/docker', self::DOCKER_STUB);
+        chmod($this->dir . '/bin/docker', 0755);
+        file_put_contents($this->dir . '/compose/.env', "BK_UPDATE_REPO=o/r\nAPP_IMAGE_TAG=1.0.0\n");
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->dir !== '' && is_dir($this->dir)) {
+            if (getenv('BK_TEST_BEHALTEN') !== '1') {
+                exec('rm -rf ' . escapeshellarg($this->dir));
+            }
+        }
+    }
+
+    public function testErfolgNachGesundheitUndVersionMitVerlauf(): void
+    {
+        [$status, $verlauf] = $this->lauf('erfolg');
+
+        $this->assertSame(['fertig', 'erfolg'], [$status['phase'], $status['ergebnis']]);
+        $this->assertStringContainsString('APP_IMAGE_TAG=1.1.0', (string) file_get_contents($this->dir . '/compose/.env'));
+        $this->assertCount(1, $verlauf);
+        $this->assertSame([
+            'phase' => 'fertig', 'ergebnis' => 'erfolg', 'version_alt' => '1.0.0', 'version_ziel' => '1.1.0',
+            'image_alt' => 'ghcr.io/o/r:1.0.0', 'image_neu' => 'ghcr.io/o/r:1.1.0',
+            'image_id_alt' => 'sha256:alt', 'image_id_neu' => 'sha256:neu',
+            'sicherung' => '2027-01-02_12-00_pre-update-1-0-0-auf-1-1-0', 'schema_vorher' => '20270101000000',
+        ], array_intersect_key($verlauf[0], array_flip([
+            'phase', 'ergebnis', 'version_alt', 'version_ziel', 'image_alt', 'image_neu',
+            'image_id_alt', 'image_id_neu', 'sicherung', 'schema_vorher',
+        ])));
+        $this->assertStringContainsString('backup:create --name pre-update-1-0-0-auf-1-1-0', (string) file_get_contents($this->dir . '/aufrufe.log'));
+    }
+
+    public function testUngesundeNeueVersionFaelltAufVorherigesImageZurueck(): void
+    {
+        [$status, $verlauf] = $this->lauf('ungesund');
+
+        $this->assertSame(['rueckfall', 'rueckfall'], [$status['phase'], $status['ergebnis']]);
+        $this->assertStringContainsString('APP_IMAGE_TAG=1.0.0', (string) file_get_contents($this->dir . '/compose/.env'));
+        $this->assertSame('rueckfall', $verlauf[0]['ergebnis']);
+        $this->assertFileDoesNotExist($this->dir . '/update/maintenance');
+    }
+
+    public function testSchemawechselWirdAlsManuelleWiederherstellungGekennzeichnet(): void
+    {
+        $start = microtime(true);
+        [$status, $verlauf] = $this->lauf('schema', 60);
+
+        $this->assertSame(['manuell', 'manuell'], [$status['phase'], $status['ergebnis']]);
+        $this->assertStringContainsString('Datenbankschema', $status['meldung']);
+        $this->assertStringContainsString('2027-01-02_12-00_pre-update-1-0-0-auf-1-1-0', $status['meldung']);
+        $this->assertSame('manuell', $verlauf[0]['ergebnis']);
+        $this->assertLessThan(45, microtime(true) - $start, 'Neustartschleife muss vor dem Gesundheitslimit erkannt werden');
+    }
+
+    public function testVerlaufBehaeltNurDieLetztenLaeufe(): void
+    {
+        $zeilen = '';
+        for ($i = 0; $i < 60; $i++) {
+            $zeilen .= json_encode(['ts' => $i, 'ergebnis' => 'erfolg']) . "\n";
+        }
+        file_put_contents($this->dir . '/update/verlauf.jsonl', $zeilen);
+
+        [, $verlauf] = $this->lauf('erfolg');
+
+        $this->assertCount(50, $verlauf);
+        $this->assertSame(11, $verlauf[0]['ts']);
+        $this->assertSame('1.1.0', end($verlauf)['version_ziel']);
+    }
+
+    /** @return array{0: array<string, mixed>, 1: list<array<string, mixed>>} */
+    private function lauf(string $szenario, int $gesundheitLimit = 1): array
+    {
+        file_put_contents($this->dir . '/szenario', $szenario);
+        $updater = dirname(__DIR__, 2) . '/updater/updater.sh';
+        $d = $this->dir;
+        $treiber = <<<SH
+            set -eu
+            . '{$updater}'
+            DIR='{$d}/update'; LOGF=\$DIR/update.log; VERLAUF=\$DIR/verlauf.jsonl
+            ENV_FILE='{$d}/compose/.env'; REPO=o/r; APP=app; T_HEALTH={$gesundheitLimit}
+            pruefe_projekt() { PROJECT=bk; WD='{$d}/compose'; CFG_FILES='{$d}/compose/docker-compose.yml'; APP_DATA=/host/data; }
+            release_versions() { printf '1.1.0\\n1.0.0\\n'; }
+            REQ_ID=0123456789abcdef; V_ZIEL=1.1.0
+            ablauf
+            SH;
+        file_put_contents($this->dir . '/treiber.sh', $treiber);
+
+        $env = ['PATH' => $this->dir . '/bin:' . getenv('PATH'), 'HOME' => $this->dir];
+        $proc = proc_open(['/bin/sh', $this->dir . '/treiber.sh'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $this->dir, $env);
+        $this->assertIsResource($proc);
+        $aus = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $this->assertSame(0, proc_close($proc), $aus);
+
+        $status = json_decode((string) file_get_contents($this->dir . '/update/status.json'), true);
+        $this->assertIsArray($status, $aus);
+        $verlauf = [];
+        foreach (file($this->dir . '/update/verlauf.jsonl', FILE_IGNORE_NEW_LINES) ?: [] as $zeile) {
+            $verlauf[] = json_decode($zeile, true);
+        }
+        return [$status, $verlauf];
+    }
+}

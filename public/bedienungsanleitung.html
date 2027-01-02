@@ -752,6 +752,18 @@
           mit dem Standardwert. Prüfung jederzeit: <code>php bin/console config:check</code>. Übersicht aller Variablen:
           <code>docs/konfiguration.md</code>.</li>
       </ul>
+      <h3 id="ueb-update-rueckfall">Update: Sicherung, Verlauf und Rückfall</h3>
+      <ul>
+        <li>Vor jedem Update über „Update &amp; Systeminfo“ legt der Updater eine Sicherung mit bisheriger und neuer
+          Version im Namen an, z. B. <code>pre-update-3-0-56-auf-3-0-57</code>. Als erfolgreich gilt das Update erst, wenn die
+          neue Version gesund läuft und die erwartete Versionsnummer meldet.</li>
+        <li>Startet die neue Version nicht, läuft automatisch wieder die bisherige Version (Status „Rückfall“).</li>
+        <li>Hat die neue Version die Datenbank bereits umgestellt, ist kein automatischer Rückfall möglich: Das Fenster
+          meldet „Rückfall nicht automatisch möglich“ mit dem Namen der Sicherung. Der Betreiber spielt sie dann wie in der
+          Installationsanleitung („Rückfall nach Schemawechsel“) beschrieben ein.</li>
+        <li><strong>Für Betreiber:</strong> Jeder Update-Lauf steht mit Versionen, Image-IDs, Sicherung und Ergebnis in
+          <code>data/update/verlauf.jsonl</code>.</li>
+      </ul>
       <h3 id="ueb-probe">Wiederherstellungs-Probe</h3>
       <ul>
         <li><strong>Wiederherstellungs-Probe:</strong> läuft automatisch einmal im Monat (ab 04:00 Uhr) und prüft die
