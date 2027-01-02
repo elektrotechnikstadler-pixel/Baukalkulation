@@ -45,7 +45,7 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Releases prüf- und signierbar (AP-24), Correlation-IDs und strukturierte Logs (AP-17), Datenbankwartung automatisieren (AP-19), Update-Rückfall absichern (AP-18), Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+## v3.0.57 – Betriebssicherheit: Releases prüf- und signierbar (AP-24), Correlation-IDs und strukturierte Logs (AP-17), Datenbankwartung automatisieren (AP-19), Update-Rückfall absichern (AP-18), Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
 
 ### Sicherheit (AP-24)
 - **Release-Images mit Debian-Sicherheitsupdates:** Das Image 3.0.56 enthielt 11 kritische, bereits behobene
