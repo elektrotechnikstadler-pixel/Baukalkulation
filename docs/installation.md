@@ -409,7 +409,7 @@ Sicherheitsgründen übersprungen (kein Export dieses Pfads) und in der NAS-Kart
 In diesem Fall `paths_config.json` korrigieren. Ordner **innerhalb** von `data/` gelten nicht als
 ausgelagert: Sie werden ohne Warnzeile nur über die Positivliste der Hauptkopie behandelt.
 
-**Image-Größe:** `rclone` wird im Image per `apt` installiert (≈ 50–60 MB zusätzlich), unabhängig
+**Image-Größe:** `rclone` (offizielles statisches Binary, Version im `Dockerfile.app` gepinnt) liegt im Image (≈ 60–70 MB zusätzlich), unabhängig
 von `ENABLE_OCR` – betrifft also auch den minimal-Build (`docker-compose.minimal.yml`).
 
 **Übergang vom bisherigen Host-Cronjob:** Den bisherigen, außerhalb der App eingerichteten
@@ -629,7 +629,7 @@ und `docker logs` der App prüfen.
 
 ##### Release-Artefakte, Signatur und Prüfung (AP-24)
 
-Jede Release ab 3.0.57 enthält neben den Images:
+Jede Release ab 3.0.58 enthält neben den Images:
 
 | Datei | Inhalt |
 |---|---|

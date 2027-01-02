@@ -20,11 +20,17 @@ RUN npm ci --no-audit --prefer-offline \
     && npm run build
 
 # ============================================================
+# rclone (NAS-Abgleich): statisches Binary des offiziellen Images, Version und Digest gepinnt.
+# Das Debian-Paket (1.60, Go 1.23) enthält kritische Go-Lücken, die die Release-Prüfung (AP-24) ablehnt.
+# ============================================================
+FROM rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134 AS rclone
+
+# ============================================================
 # Stage 2: PHP-Applikation (Apache)
 # ============================================================
-# Patch-Version gepinnt: PHP >= 8.3.36 behebt die kritischen RCE-Lücken
-# CVE-2026-109618 / CVE-2026-109619 (php.net-Advisory vom 21.10.2026).
-FROM php:8.3.36-apache
+# Patch-Version gepinnt: PHP >= 8.3.38 behebt u. a. die kritischen Lücken CVE-2026-115560,
+# CVE-2026-151113 (gemeldet von der Release-Prüfung, AP-24).
+FROM php:8.3.38-apache
 
 # ============================================================
 # Build-Flags für modulare Installation
@@ -49,14 +55,15 @@ ENV APP_ENABLE_OCR=${ENABLE_OCR}
 ARG BK_PAKETSTAND=lokal
 
 # System-Dependencies
-# rclone (NAS-Abgleich, AP-20261012-datensicherung-nas T4): Debian-Paket in bookworm/trixie
-# (>= 1.60, SMB-Backend). Die Prüfung unten (rclone version / help backend smb) bricht den
-# Build ab, falls rclone fehlt oder das SMB-Backend nicht verfügbar ist.
+# rclone (NAS-Abgleich, AP-20261012-datensicherung-nas T4) kommt aus der Stage `rclone`. Die Prüfung
+# unten (rclone version / help backend smb) bricht den Build ab, falls rclone fehlt oder das
+# SMB-Backend nicht verfügbar ist.
+COPY --from=rclone /usr/local/bin/rclone /usr/bin/rclone
 RUN echo "Paketstand: ${BK_PAKETSTAND}" && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
     libsqlite3-dev libpq-dev libzip-dev libpng-dev libjpeg62-turbo-dev \
-    libfreetype6-dev libonig-dev libxml2-dev unzip git cron rclone \
+    libfreetype6-dev libonig-dev libxml2-dev unzip git cron \
     && if [ "$ENABLE_OCR" = "true" ]; then \
        apt-get install -y --no-install-recommends \
        tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng poppler-utils; \

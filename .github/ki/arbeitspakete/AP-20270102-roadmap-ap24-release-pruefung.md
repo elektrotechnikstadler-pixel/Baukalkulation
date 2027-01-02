@@ -4,9 +4,9 @@
 |---|---|
 | Status | abgeschlossen |
 | Typ | Release / Updater / Sicherheit |
-| Testläufe rot | 0 |
+| Testläufe rot | 2 (ShellCheck-Hinweise im Updater; erster Release-Lauf v3.0.57 von grype gestoppt) |
 | Review-Runden | 0 |
-| Commit | – |
+| Commit | `88222b9`, `4873355`, Release 3.0.58 |
 
 ## 1. Auftrag
 
@@ -33,6 +33,8 @@
 | 5 | Updater: `release_digest` liest das Manifest der Ziel-Release (nur Download-URL genau dieser Release, max. 64 KB, nur https), prüft Schema/Version/Image/Digest-Format, zieht `ghcr.io/<repo>@sha256:…` und taggt lokal; ohne Manifest Abbruch vor Pull/Sicherung; Digest im Verlauf. Doku: Prüfbefehle, Neubau des Updaters, alte Releases |
 
 Actions per Commit-SHA gepinnt (cosign-installer v4.1.4, sbom-action v0.24.4, scan-action v7.4.3); `actionlint` sauber.
+
+Erster Release-Lauf (Tag v3.0.57): grype meldete kritische Lücken in PHP 8.3.36 und im Debian-`rclone` 1.60 (Go 1.23) – keine Release entstanden. Behoben mit `php:8.3.38-apache` und rclone 1.76.1 als gepinnter Stage `rclone/rclone@sha256:…`; Release als 3.0.58.
 
 ## 4. Tests
 
