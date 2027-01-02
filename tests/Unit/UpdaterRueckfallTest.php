@@ -152,6 +152,8 @@ final class UpdaterRueckfallTest extends TestCase
         $treiber = <<<SH
             set -eu
             . '{$updater}'
+            # Der Sidecar läuft als root; im Test (CI ohne root) gelten die Dateien des Testbenutzers als eigene.
+            eigene_datei() { kein_link "\$1"; }
             DIR='{$d}/update'; LOGF=\$DIR/update.log; VERLAUF=\$DIR/verlauf.jsonl
             ENV_FILE='{$d}/compose/.env'; REPO=o/r; APP=app; T_HEALTH={$gesundheitLimit}
             pruefe_projekt() { PROJECT=bk; WD='{$d}/compose'; CFG_FILES='{$d}/compose/docker-compose.yml'; APP_DATA=/host/data; }
