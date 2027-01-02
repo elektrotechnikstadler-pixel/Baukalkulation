@@ -1,6 +1,6 @@
 # Baukalkulation ES (Planning Dashboard)
 
-[![CI](https://github.com/elektrotechnikstadler-pixel/Baukalkulation/actions/workflows/ci.yml/badge.svg)](https://github.com/elektrotechnikstadler-pixel/Baukalkulation/actions/workflows/ci.yml)
+[![CI](https://github.com/elektrotechnikstadler-pixel/Baukalkulation/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/elektrotechnikstadler-pixel/Baukalkulation/actions/workflows/ci.yml?query=branch%3Amain)
 ![PHP](https://img.shields.io/badge/PHP-8.2%20%7C%208.3%20%7C%208.4-777bb4)
 ![Lizenz](https://img.shields.io/badge/Lizenz-propriet%C3%A4r-lightgrey)
 
