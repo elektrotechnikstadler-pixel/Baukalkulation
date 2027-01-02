@@ -152,7 +152,7 @@ jobs:
           cat release-assets/release-manifest.json
 
       # Erst nach Prüfung und Signatur beider Images: eine sichtbare Release hat immer ein ziehbares, geprüftes Image.
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           body_path: RELEASE_NOTES.md
           prerelease: ${{ contains(github.ref_name, '-') }}
