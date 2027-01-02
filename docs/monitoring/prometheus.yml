@@ -1,0 +1,24 @@
+# Beispiel (AP-16): Prometheus ruft die Betriebsmetriken der Baukalkulation ab.
+# Voraussetzung: BK_METRICS_TOKEN (mindestens 32 Zeichen) in der .env der App setzen.
+# Das Token in eine Datei legen (Rechte 600), nicht in diese Konfiguration schreiben:
+#   /etc/prometheus/bk_metrics_token   (nur das Token, ohne Zeilenumbruch)
+global:
+  scrape_interval: 30s
+
+rule_files:
+  - bk-alerts.yml
+
+scrape_configs:
+  - job_name: baukalkulation
+    metrics_path: /api.php
+    params:
+      action: [metrics]
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/bk_metrics_token
+    scheme: https          # nur intern im Docker-Netz: http
+    static_configs:
+      - targets: ['baukalkulation.example.org']
+
+# Langzeitspeicher: Prometheus behält Zeitreihen standardmäßig 15 Tage. Für Trends über Monate
+# beim Start z. B. --storage.tsdb.retention.time=400d setzen (Datenwachstum, Backupalter, Festplatte).

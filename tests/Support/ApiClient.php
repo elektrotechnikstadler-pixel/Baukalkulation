@@ -15,9 +15,10 @@ final class ApiClient
 
     public function __construct(private readonly string $baseUrl) {}
 
-    public function get(string $action, array $query = []): ApiResponse
+    /** @param list<string> $headers zusätzliche Kopfzeilen, z. B. `Authorization: Bearer …` */
+    public function get(string $action, array $query = [], array $headers = []): ApiResponse
     {
-        return $this->request('GET', $action, $query);
+        return $this->request('GET', $action, $query, [], $headers);
     }
 
     /**

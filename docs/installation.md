@@ -223,6 +223,24 @@ sudo chown www-data:www-data data/audit_pepper.txt
   Zugang, solange Zugriff auf den Container besteht. Vorbehalt: Wer direkt auf die Datenbank
   zugreift, kann das Konto trotzdem entfernen.
 
+### Betriebsmetriken für Prometheus/Grafana (optional)
+
+- Mit `BK_METRICS_TOKEN` (mindestens 32 Zeichen, z. B. `openssl rand -hex 32`) in der `.env` liefert
+  `GET /api.php?action=metrics` Metriken im Prometheus-Textformat. Ohne Token (Standard) ist der Endpunkt
+  abgeschaltet (404) und es werden keine Zähler erfasst. Der Abruf ist unabhängig von der Anmeldung und verlangt
+  `Authorization: Bearer <Token>`; ohne oder mit falschem Token antwortet er mit 401. Er sollte nur aus dem internen
+  Netz erreichbar sein (im Reverse-Proxy auf die Prometheus-Adresse beschränken).
+- Enthalten: Anfragen und Laufzeit je API-Gruppe (`bk_http_anfragen_total`, `bk_http_anfrage_dauer_seconds`),
+  Anmeldungen (`bk_anmeldungen_total`: Erfolg, Fehlschlag, gesperrtes Konto, IP-Begrenzung, ausgelöste Sperre),
+  aktive Sitzungen, Datenbank (Größe, offene Migrationen, Verbindungen bei PostgreSQL, langsame Abfragen ab
+  `BK_METRIK_LANGSAM_MS`, Standard 500 ms), Jobs (letzter Lauf/Erfolg, Störung, Dauer, Läufe je Status),
+  Hintergrundwarteschlange, Festplatte, Datenverzeichnis und Alter der neuesten Sicherung.
+  Labels enthalten nur feste Werte (API-Gruppe, Statusklasse, Jobname, Auftragsstatus) – keine Benutzer- oder
+  Kundendaten, Secrets oder Pfade.
+- Zähler liegen in der Datenbank (serverlokal, nicht in der Sicherung) und überstehen Neustarts. Langzeitverläufe
+  speichert Prometheus (`--storage.tsdb.retention.time`).
+- Beispiele für Prometheus, Alarmregeln und ein Grafana-Dashboard: `docs/monitoring/`.
+
 ### Login-Schutz und Reverse-Proxy
 
 - Nach **5 Fehlversuchen** für einen Benutzernamen ist die Anmeldung für **15 Minuten** gesperrt

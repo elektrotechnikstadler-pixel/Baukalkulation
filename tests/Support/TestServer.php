@@ -24,6 +24,9 @@ final class TestServer
     private readonly string $workDir;
     private readonly string $errorLog;
 
+    /** AP-16: schaltet Erfassung und Export der Betriebsmetriken in den Testprozessen ein. */
+    public const METRIK_TOKEN = 'test-metriken-token-0123456789abcdef';
+
     public static function instance(): self
     {
         return self::$instance ??= new self();
@@ -56,6 +59,7 @@ final class TestServer
         $env['BK_HINTERGRUND_SOFORT'] = '0';
         $env['BK_HINTERGRUND_TESTAUFGABEN'] = '1';
         $env['BK_HINTERGRUND_WARTEZEIT_SEK'] = '0';
+        $env['BK_METRICS_TOKEN'] = self::METRIK_TOKEN;
 
         $cmd = [
             ...self::phpCommand(),
@@ -168,6 +172,7 @@ final class TestServer
         $env['BK_HINTERGRUND_SOFORT'] = '0';
         $env['BK_HINTERGRUND_TESTAUFGABEN'] = '1';
         $env['BK_HINTERGRUND_WARTEZEIT_SEK'] = '0';
+        $env['BK_METRICS_TOKEN'] = self::METRIK_TOKEN;
         $proc = proc_open(
             array_merge(self::phpCommand(), [$this->appRoot . DIRECTORY_SEPARATOR . $script], $args),
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],

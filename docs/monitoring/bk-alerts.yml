@@ -1,0 +1,24 @@
+# Beispiel-Regeln (AP-16) für Prometheus; Schwellen an den eigenen Betrieb anpassen.
+groups:
+  - name: baukalkulation
+    rules:
+      - alert: BaukalkulationNichtErreichbar
+        expr: up{job="baukalkulation"} == 0
+        for: 5m
+      - alert: BaukalkulationBackupZuAlt
+        expr: bk_backup_vorhanden == 0 or bk_backup_alter_seconds > 2 * 86400
+        for: 30m
+      - alert: BaukalkulationFestplatteVoll
+        expr: bk_festplatte_frei_bytes / bk_festplatte_gesamt_bytes < 0.10
+        for: 15m
+      - alert: BaukalkulationJobGestoert
+        expr: bk_job_stoerung == 1
+        for: 15m
+      - alert: BaukalkulationServerfehler
+        expr: sum(rate(bk_http_anfragen_total{status="5xx"}[5m])) > 0.05
+        for: 10m
+      - alert: BaukalkulationWarteschlangeStaut
+        expr: bk_hintergrund_aelteste_wartend_seconds > 600
+        for: 10m
+      - alert: BaukalkulationVieleFehlanmeldungen
+        expr: sum(increase(bk_anmeldungen_total{ergebnis=~"fehlschlag|ip_begrenzt"}[10m])) > 30

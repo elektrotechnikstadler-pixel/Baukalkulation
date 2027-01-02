@@ -59,6 +59,9 @@ services:
       BK_OCI_HOOK_FENSTER:   "${BK_OCI_HOOK_FENSTER:-}"
       BK_HINTERGRUND_PARALLEL:   "${BK_HINTERGRUND_PARALLEL:-}"
       BK_HINTERGRUND_SPEICHER_MB: "${BK_HINTERGRUND_SPEICHER_MB:-}"
+      # Betriebsmetriken (Prometheus): Token ≥ 32 Zeichen; leer = aus
+      BK_METRICS_TOKEN:      "${BK_METRICS_TOKEN:-}"
+      BK_METRIK_LANGSAM_MS:  "${BK_METRIK_LANGSAM_MS:-}"
       # Update-Quelle (GitHub owner/name); leer = Update-Prüfung nicht eingerichtet
       BK_UPDATE_REPO: "${BK_UPDATE_REPO:-}"
       # Image-Variante (leer = mit OCR, "-noocr" = ohne); nur Anzeige/Prüfung

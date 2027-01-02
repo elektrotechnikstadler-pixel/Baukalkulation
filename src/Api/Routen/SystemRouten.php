@@ -6,6 +6,7 @@ namespace App\Api\Routen;
 
 use App\Api\Route;
 use App\Api\RoutenGruppe;
+use App\Handlers\MetrikActions;
 use App\Handlers\SystemJobActions;
 use App\Handlers\UeberActions;
 
@@ -15,6 +16,7 @@ final class SystemRouten implements RoutenGruppe
     public static function routen(): array
     {
         return [
+            'metrics'                        => Route::oeffentlich(MetrikActions::class, 'export'),
             'system_jobs_status'             => Route::admin(SystemJobActions::class, 'status'),
             'system_einstellungen_speichern' => Route::admin(SystemJobActions::class, 'einstellungenSpeichern'),
             'job_anfordern'                  => Route::admin(SystemJobActions::class, 'auftragAnfordern'),

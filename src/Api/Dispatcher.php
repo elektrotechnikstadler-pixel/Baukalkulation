@@ -55,6 +55,23 @@ final class Dispatcher
         return self::$routen = $alle;
     }
 
+    /** Metrik-Gruppe einer Aktion (AP-16): feste Menge, nie aus der Anfrage abgeleitet. */
+    public static function gruppe(string $aktion): string
+    {
+        if ($aktion === 'module' || $aktion === 'list_modules') {
+            return 'modul';
+        }
+        if ($aktion === 'features') {
+            return 'system';
+        }
+        foreach (self::GRUPPEN as $gruppe) {
+            if (isset($gruppe::routen()[$aktion])) {
+                return strtolower(substr((new \ReflectionClass($gruppe))->getShortName(), 0, -strlen('Routen')));
+            }
+        }
+        return 'unbekannt';
+    }
+
     /** @param array<mixed> $body */
     public static function ausfuehren(\PDO $db, string $aktion, array $body): void
     {

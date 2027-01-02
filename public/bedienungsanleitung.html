@@ -734,6 +734,15 @@
           Wiederherstellungs-Probe) noch läuft oder gerade einen Fehlversuch wiederholt, wird in dieser Zeit kein
           zusätzliches Ausbleiben gemeldet.</li>
       </ul>
+      <h3 id="ueb-metriken">Externe Betriebsmetriken (optional)</h3>
+      <ul>
+        <li><strong>Für Betreiber:</strong> Wer Prometheus/Grafana einsetzt, kann den Server überwachen lassen:
+          Setzt der Administrator in der <code>.env</code> ein <code>BK_METRICS_TOKEN</code> (mindestens 32 Zeichen),
+          liefert <code>/api.php?action=metrics</code> Betriebskennzahlen (Anfragen und Laufzeit, Anmeldungen, Jobs,
+          Warteschlange, Festplatte, Alter der letzten Sicherung). Der Abruf braucht das Token und keine Anmeldung in
+          der App; Benutzer- oder Kundendaten sind nicht enthalten. Ohne Token ist die Funktion aus. Beispiele:
+          <code>docs/monitoring/</code>.</li>
+      </ul>
       <h3 id="ueb-probe">Wiederherstellungs-Probe</h3>
       <ul>
         <li><strong>Wiederherstellungs-Probe:</strong> läuft automatisch einmal im Monat (ab 04:00 Uhr) und prüft die

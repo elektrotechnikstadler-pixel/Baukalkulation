@@ -18,6 +18,8 @@ final class Connection extends \PDO
         $this->dialect = Dialect::for($this);
         if ($this->dialect instanceof PgsqlDialect) {
             $this->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [PgsqlStatement::class, []]);
+        } elseif (\App\Services\Metriken\MetrikZugriff::aktiv()) {
+            $this->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [ZeitmessStatement::class, []]);
         }
     }
 

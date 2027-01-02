@@ -9,6 +9,7 @@ use App\Services\Jobs\Watchdog;
 use App\Services\LicenseService;
 use App\Services\CsrfSchutz;
 use App\Services\LoginSchutz;
+use App\Services\Metriken\MetrikErfassung;
 
 class AuthActions
 {
@@ -153,12 +154,14 @@ class AuthActions
         $schutz->aufraeumen($now);
 
         if ($schutz->ipGesperrt($ip, $now)) {
+            MetrikErfassung::anmeldung('ip_begrenzt');
             jsonOut(['error' => 'Zu viele Anmeldeversuche. Bitte ' . self::dauerText($schutz->ipFenster) . ' warten.'], 429);
         }
         // Während der Sperrfrist wird das Passwort nicht geprüft und nichts gezählt – gleiche Antwort
         // für bekannte und unbekannte Namen.
         $bis = $schutz->kontoGesperrtBis($name, $now);
         if ($bis !== null) {
+            MetrikErfassung::anmeldung('konto_gesperrt');
             jsonOut(['error' => self::sperrText($bis - $now)], 429);
         }
 
@@ -172,6 +175,7 @@ class AuthActions
         if ($passwortOk) {
             // Altsperre (isLocked aus Vorversion) nur nach richtigem Passwort melden.
             if (!empty($u['isLocked'])) {
+                MetrikErfassung::anmeldung('konto_gesperrt');
                 AuditService::log('login_blocked', 'Konto gesperrt, Username=' . $username . ', IP=' . $ip);
                 jsonOut(['error' => 'Ihr Konto ist gesperrt. Bitte wenden Sie sich an den Systemadministrator.', 'locked' => true], 403);
             }
@@ -188,6 +192,7 @@ class AuthActions
             // K2: Login-Zeitstempel für Session-Invalidierungs-Check
             $_SESSION['_login_time']   = time();
             CsrfSchutz::cookieSetzen(CsrfSchutz::erneuern(), CsrfSchutz::istHttps($_SERVER));
+            MetrikErfassung::anmeldung('erfolg');
             AuditService::log('login', 'Erfolgreich, IP=' . $ip);
             $resp = ['ok' => true];
             if (!empty($u['mustChangePassword'])) $resp['mustChangePassword'] = true;
@@ -195,6 +200,10 @@ class AuthActions
         }
 
         $stand = $schutz->fehlversuch($ip, $name, $now);
+        MetrikErfassung::anmeldung('fehlschlag');
+        if ($stand['kontoGesperrtBis'] !== null) {
+            MetrikErfassung::anmeldung('sperre_ausgeloest');
+        }
         if ($u) {
             $this->db->prepare("UPDATE users SET failedLoginAttempts = failedLoginAttempts + 1 WHERE username = ?")
                      ->execute([$username]);

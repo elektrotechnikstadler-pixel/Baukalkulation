@@ -57,7 +57,12 @@ session_set_cookie_params([
     'httponly'  => true,
     'samesite' => 'Lax',
 ]);
-session_start();
+// Der Metrik-Abruf (AP-16) kommt ohne Cookie; keine Sitzungsdatei pro Scrape anlegen.
+if (($_GET['action'] ?? '') !== 'metrics') {
+    session_start();
+} else {
+    $_SESSION = [];
+}
 
 // Automatische Abmeldung: Die Inaktivitätsprüfung erfolgt weiter unten nach dem
 // DB-Connect, da der Timeout (Minuten) aus den Admin-Einstellungen gelesen wird.
@@ -160,6 +165,11 @@ try {
 // ── Request parsen ───────────────────────────────────────────
 $action = $_GET['action'] ?? '';
 $body   = json_decode(file_get_contents('php://input'), true) ?? [];
+
+// AP-16: Laufzeit/Status je API-Gruppe (nur mit konfiguriertem Metrik-Token; der Abruf selbst zählt nicht mit).
+if ($action !== 'metrics') {
+    \App\Services\Metriken\MetrikErfassung::anfrageBeobachten($db, \App\Api\Dispatcher::gruppe(is_string($action) ? $action : ''));
+}
 
 // ── Wartungsmodus während eines Updates (Marker vom Updater-Sidecar) ──
 if (\App\Services\UpdateAuftrag::wartungSperrt(

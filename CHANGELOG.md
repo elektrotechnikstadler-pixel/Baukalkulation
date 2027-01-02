@@ -45,7 +45,28 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Wiederherstellungs-Probe mit echtem Import (AP-15)
+## Unveröffentlicht – Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+
+### Neu (AP-16)
+- **Geschützter Metrik-Endpunkt:** `GET /api.php?action=metrics` (Prometheus-Textformat) nur mit
+  `Authorization: Bearer <BK_METRICS_TOKEN>`, unabhängig von der Anmeldung (ohne Token 401, Funktion ohne
+  Konfiguration abgeschaltet: 404, keine Sitzungsdatei pro Abruf).
+- **Inhalt:** Anfragen und Laufzeit-Histogramm je API-Gruppe und Statusklasse, Anmeldungen (Erfolg, Fehlschlag,
+  gesperrtes Konto, IP-Begrenzung, ausgelöste Sperre), aktive Sitzungen, Datenbankgröße/Verbindungen/offene
+  Migrationen/langsame Abfragen (`BK_METRIK_LANGSAM_MS`), Jobstatus und -dauer, Hintergrundwarteschlange,
+  Festplatte, Datenverzeichnis und Backupalter. Labels nur aus festen Mengen – keine Benutzerdaten, Secrets, Pfade.
+- **Beispiele:** `docs/monitoring/` (Prometheus, Alarmregeln, Grafana-Dashboard); Einrichtung in `docs/installation.md`.
+
+### Kompatibilität (AP-16)
+- Neue Migration `20270102000000` (Tabellen `metrik_zaehler`, `metrik_zwischenwerte`, serverlokal, vom Import
+  übersprungen): alte Sicherungen bleiben importierbar, API nur additiv, ohne `BK_METRICS_TOKEN` unverändertes
+  Verhalten (keine Erfassung, kein Mehraufwand).
+
+### Behoben
+- Test für `Migrator::manager()` (AP-15): Live-Migrationen setzen kein Phinx-Schema (`public`), nur die
+  Wiederherstellungs-Probe übergibt ein temporäres Schema.
+
+## AP-15 (Fortsetzung)
 
 ### Verbesserungen
 - **Wiederherstellungs-Probe spielt die Sicherung wirklich ein (AP-15):** Die monatliche Probe (und „Probe jetzt

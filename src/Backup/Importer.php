@@ -28,6 +28,8 @@ final class Importer
         'job_status', 'job_laeufe', 'job_auftraege', 'meldungen_outbox',
         // AP-06: Hintergrundaufträge sind serverlokal.
         'hintergrund_auftraege',
+        // AP-16: Betriebsmetriken sind serverlokal.
+        'metrik_zaehler', 'metrik_zwischenwerte',
     ];
     /** Zeiterfassungs-Historie nur bei "Komplett ersetzen". */
     private const REPLACE_ONLY_TABLES = ['zeiterfassung_log', 'zeiterfassung_meta', 'zeiterfassung_papierkorb'];

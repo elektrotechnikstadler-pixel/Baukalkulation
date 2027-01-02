@@ -22,7 +22,12 @@ class PgsqlStatement extends \PDOStatement
             }
         }
         $this->numericColumns = null;
-        return parent::execute($params);
+        $start = microtime(true);
+        try {
+            return parent::execute($params);
+        } finally {
+            \App\Services\Metriken\MetrikErfassung::abfrage($start);
+        }
     }
 
     public function fetch(int $mode = \PDO::FETCH_DEFAULT, int $cursorOrientation = \PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed

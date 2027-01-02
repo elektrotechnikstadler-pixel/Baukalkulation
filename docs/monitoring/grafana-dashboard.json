@@ -1,0 +1,29 @@
+{
+  "title": "Baukalkulation – Betrieb",
+  "uid": "bk-betrieb",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": { "from": "now-24h", "to": "now" },
+  "templating": { "list": [] },
+  "panels": [
+    { "id": 1, "type": "timeseries", "title": "Anfragen je API-Gruppe (pro s)", "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [ { "expr": "sum by (gruppe) (rate(bk_http_anfragen_total[5m]))", "legendFormat": "{{gruppe}}" } ] },
+    { "id": 2, "type": "timeseries", "title": "Laufzeit p95 je API-Gruppe (s)", "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [ { "expr": "histogram_quantile(0.95, sum by (gruppe, le) (rate(bk_http_anfrage_dauer_seconds_bucket[5m])))", "legendFormat": "{{gruppe}}" } ] },
+    { "id": 3, "type": "timeseries", "title": "Fehlerantworten (4xx/5xx pro s)", "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [ { "expr": "sum by (status) (rate(bk_http_anfragen_total{status=~\"4xx|5xx\"}[5m]))", "legendFormat": "{{status}}" } ] },
+    { "id": 4, "type": "timeseries", "title": "Anmeldungen (pro Minute)", "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [ { "expr": "sum by (ergebnis) (increase(bk_anmeldungen_total[1m]))", "legendFormat": "{{ergebnis}}" } ] },
+    { "id": 5, "type": "stat", "title": "Backupalter (h)", "gridPos": { "x": 0, "y": 16, "w": 6, "h": 4 },
+      "targets": [ { "expr": "bk_backup_alter_seconds / 3600" } ] },
+    { "id": 6, "type": "stat", "title": "Aktive Sitzungen", "gridPos": { "x": 6, "y": 16, "w": 6, "h": 4 },
+      "targets": [ { "expr": "bk_sitzungen_aktiv" } ] },
+    { "id": 7, "type": "timeseries", "title": "Festplatte frei / Datenverzeichnis / Datenbank (Bytes)", "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "targets": [ { "expr": "bk_festplatte_frei_bytes", "legendFormat": "frei" }, { "expr": "bk_datenverzeichnis_bytes", "legendFormat": "Daten" }, { "expr": "bk_db_groesse_bytes", "legendFormat": "Datenbank" } ] },
+    { "id": 8, "type": "timeseries", "title": "Hintergrundaufträge je Status", "gridPos": { "x": 0, "y": 20, "w": 12, "h": 8 },
+      "targets": [ { "expr": "bk_hintergrund_auftraege", "legendFormat": "{{status}}" } ] },
+    { "id": 9, "type": "timeseries", "title": "Jobdauer letzter Lauf (s) / langsame Abfragen", "gridPos": { "x": 12, "y": 24, "w": 12, "h": 8 },
+      "targets": [ { "expr": "bk_job_letzte_dauer_seconds", "legendFormat": "{{job}}" }, { "expr": "increase(bk_db_langsame_abfragen_total[5m])", "legendFormat": "langsame Abfragen" } ] }
+  ]
+}

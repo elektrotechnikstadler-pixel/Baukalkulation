@@ -28,7 +28,7 @@ final class ApiRoutenTest extends TestCase
         sort($oeffentlich);
         $this->assertSame([
             'check', 'export_wochenplan_ical', 'get_logo', 'load_wochenplanung_display', 'login', 'logout',
-            'oci_hook', 'oci_start', 'setup',
+            'metrics', 'oci_hook', 'oci_start', 'setup',
         ], $oeffentlich);
     }
 
