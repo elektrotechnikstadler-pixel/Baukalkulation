@@ -45,7 +45,23 @@
 - **Zeiterfassung Stufe 2:** Monats-Mail als `bin/console`-Befehl, `ZeiterfassungActions` verschlanken,
   Offline-Cache-Revision für die Wochenplanung sowie die offenen Prüfpfade ZE003/ZE004. (Stand 2026-10-07)
 
-## Unveröffentlicht – Datenbankwartung automatisieren (AP-19), Update-Rückfall absichern (AP-18), Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+## Unveröffentlicht – Correlation-IDs und strukturierte Logs (AP-17), Datenbankwartung automatisieren (AP-19), Update-Rückfall absichern (AP-18), Konfigurationsprüfung beim Start (AP-23), Betriebsmetriken für Prometheus/Grafana (AP-16), Wiederherstellungs-Probe mit echtem Import (AP-15)
+
+### Neu (AP-17)
+- **Correlation-ID durchgehend:** Die Request-ID (`X-Request-ID`) einer Anfrage läuft weiter in Hintergrundaufträge,
+  manuell angeforderte Jobs (Sicherung, Probe, NAS), das Jobprotokoll und die Audit-Einträge dieser Läufe; Zeitplaner-
+  und Konsolenläufe erhalten je Lauf eine eigene ID. Die Überwachung zeigt die ID je Lauf.
+- **Strukturierte Logs** (`Logeintrag`): `[quelle][req id] ereignis stufe=… schlüssel=wert`, mit
+  `BK_LOG_FORMAT=json` als JSON-Zeile. Passwörter, Tokens, Schlüssel, Cookies, E-Mail-Adressen, IBANs und lange
+  Zufallswerte werden maskiert, Steuerzeichen entwertet, Fehlerorte relativ zur Installation ausgegeben.
+  Umgestellt: Fehlerausgabe (API), Zeitplaner, NAS-Abgleich, Hintergrundaufträge.
+
+### Kompatibilität (AP-17)
+- Migration `20270102000100`: Spalte `requestId` (Standard leer) in `job_laeufe` und `job_auftraege` – additiv; beide
+  Tabellen sind nicht Teil der Sicherung, alte Sicherungen bleiben unverändert importierbar. Altläufe zeigen keine ID.
+- API: Feld `requestId` in `system_jobs_status.laeufe` nur additiv.
+- Logzeilen der umgestellten Stellen haben ein neues Format (vorher Freitext); wer Logs per Muster auswertet, muss
+  die Muster anpassen. Ziel bleibt `error_log` (Rückfall wie bisher), Standard `BK_LOG_FORMAT=text`.
 
 ### Neu (AP-19)
 - **Tägliche Datenbankwartung** (`db_wartung`) im Zeitplaner nach der Serversicherung: SQLite Integritätsprüfung,

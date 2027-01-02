@@ -19,7 +19,7 @@ function funktion(quelle, name) {
 
 const ctx = { esc: (s) => String(s), uebFormatZeitpunkt: (s) => s, UEB_JOB_LABEL: { probe_wiederherstellung: 'Wiederherstellungs-Probe' } };
 vm.createContext(ctx);
-vm.runInContext(['uebProbeBericht', 'uebLaufZeile'].map(n => funktion(app, n)).join('\n'), ctx);
+vm.runInContext(['uebProbeBericht', 'uebLaufIdText', 'uebLaufZeile'].map(n => funktion(app, n)).join('\n'), ctx);
 
 test('Bericht nennt Ziel, Tabellen, Zeilen und Benutzer', () => {
   const text = ctx.uebProbeBericht({ sicherungTag: '2027-01-01', ziel: 'pgsql', tabellenGeprueft: 42, zeilenGeprueft: 12345, benutzerGeprueft: 3 });

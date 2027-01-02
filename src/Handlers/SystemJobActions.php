@@ -472,9 +472,9 @@ final class SystemJobActions
         $id = bin2hex(random_bytes(16));
         $ablaufAm = date('Y-m-d H:i:s', time() + self::AUFTRAG_GUELTIGKEIT_SEKUNDEN);
         $this->db->prepare(
-            "INSERT INTO job_auftraege (id, job, status, erstelltAm, ablaufAm, aktualisiertAm, angefordertVon, payload, ergebnis)
-             VALUES (?, ?, 'wartend', ?, ?, ?, ?, '', '{}')"
-        )->execute([$id, $job, $jetzt, $ablaufAm, $jetzt, (string)($_SESSION['username'] ?? '')]);
+            "INSERT INTO job_auftraege (id, job, status, erstelltAm, ablaufAm, aktualisiertAm, angefordertVon, payload, ergebnis, requestId)
+             VALUES (?, ?, 'wartend', ?, ?, ?, ?, '', '{}', ?)"
+        )->execute([$id, $job, $jetzt, $ablaufAm, $jetzt, (string)($_SESSION['username'] ?? ''), \App\Services\RequestKontext::id()]);
         AuditService::log('job_angefordert', 'Job=' . $job . ' Auftrag=' . $id);
         jsonOut(['ok' => true, 'id' => $id]);
     }

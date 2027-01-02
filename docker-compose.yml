@@ -62,6 +62,8 @@ services:
       # Betriebsmetriken (Prometheus): Token ≥ 32 Zeichen; leer = aus
       BK_METRICS_TOKEN:      "${BK_METRICS_TOKEN:-}"
       BK_METRIK_LANGSAM_MS:  "${BK_METRIK_LANGSAM_MS:-}"
+      # Logformat: text (Standard) oder json
+      BK_LOG_FORMAT:         "${BK_LOG_FORMAT:-}"
       # Update-Quelle (GitHub owner/name); leer = Update-Prüfung nicht eingerichtet
       BK_UPDATE_REPO: "${BK_UPDATE_REPO:-}"
       # Image-Variante (leer = mit OCR, "-noocr" = ohne); nur Anzeige/Prüfung

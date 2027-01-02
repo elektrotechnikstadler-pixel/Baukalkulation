@@ -281,6 +281,16 @@ sudo chown www-data:www-data data/audit_pepper.txt
   `requestId` (in der Oberfläche als „Fehler-ID“). Mit dieser ID findet man den Eintrag im PHP-Fehlerlog
   (`[req <id>]`) und im Audit-Log (Spalte „Request-ID“). Ein Reverse-Proxy darf eine eigene `X-Request-ID`
   mitgeben (8–64 Zeichen `A-Z a-z 0-9 . _ -`), sie wird dann durchgereicht.
+- **Durchgehende Verfolgung (AP-17):** Die ID der anfordernden Anfrage läuft weiter in Hintergrundaufträge, manuell
+  angeforderte Jobs (Sicherung, Probe, NAS) und deren Einträge im Jobprotokoll (`job_laeufe.requestId`, in der
+  Überwachung als „ID …“) sowie in deren Audit-Einträge. Zeitplaner- und Konsolenläufe bekommen je Lauf eine eigene ID.
+- **Logformat:** Logzeilen sind strukturiert, z. B.
+  `[planer][req 3f2a…] sicherung_fehlgeschlagen stufe=fehler job=sicherung klasse=RuntimeException meldung="…" ort=src/…:42`.
+  Mit `BK_LOG_FORMAT=json` schreibt die App je Zeile ein JSON-Objekt (`zeit`, `stufe`, `quelle`, `ereignis`,
+  `requestId`, `aktion`, Felder) – geeignet für Loki/Promtail, Fluent Bit oder den Docker-Logtreiber; Suche z. B.
+  `{container="baukalkulation"} | json | requestId="3f2a…"`. Passwörter, Tokens, Schlüssel, Cookies, E-Mail-Adressen,
+  IBANs und lange Zufallswerte werden vor dem Schreiben maskiert, Pfade relativ zur Installation ausgegeben. Ziel bleibt
+  PHPs `error_log` (Docker: stderr) – das bisherige Verhalten gilt als Rückfall.
 
 ---
 

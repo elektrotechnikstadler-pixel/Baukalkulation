@@ -37,6 +37,7 @@ Die Prüfung gibt nie den Wert einer Variable aus. Manuell: `docker exec <APP_NA
 | `BK_HINTERGRUND_SOFORT` | `1` | nein | `0` oder `1` (Warnung) | – | `0` = Aufträge nur per Cron starten |
 | `BK_METRICS_TOKEN` | leer = Metriken aus | nein | mindestens 32 Zeichen (Warnung) | **Geheimnis** – Zugriff auf Betriebsmetriken | Bearer-Token für `?action=metrics` |
 | `BK_METRIK_LANGSAM_MS` | `500` | nein | ganze Zahl ≥ 1 (Warnung) | – | Schwelle „langsame Abfrage“ |
+| `BK_LOG_FORMAT` | `text` | nein | `text` oder `json` (Warnung) | – | Format der strukturierten Logzeilen (AP-17) |
 | `BK_UPDATE_REPO` | leer = Updateprüfung aus | für Updates | `owner/name` (Warnung) | bestimmt die Update-Quelle | GitHub-Repository |
 | `BK_RCLONE_BIN` | `rclone` | nein | ausführbar (Warnung) | – | rclone für den NAS-Abgleich |
 | `BK_PHP_BINARY` | erkannt | nein | ausführbar (Warnung) | – | PHP-CLI für Hintergrundaufträge |

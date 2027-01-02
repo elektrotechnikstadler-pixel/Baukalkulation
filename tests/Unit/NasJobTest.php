@@ -466,7 +466,8 @@ final class NasJobTest extends TestCase
             status TEXT NOT NULL DEFAULT '',
             fehlerCode TEXT NOT NULL DEFAULT '',
             meldung TEXT NOT NULL DEFAULT '',
-            kennzahlen TEXT NOT NULL DEFAULT '{}'
+            kennzahlen TEXT NOT NULL DEFAULT '{}',
+            requestId TEXT NOT NULL DEFAULT ''
         )");
         $db->exec("CREATE TABLE IF NOT EXISTS job_auftraege (
             id TEXT NOT NULL PRIMARY KEY,
@@ -477,7 +478,8 @@ final class NasJobTest extends TestCase
             aktualisiertAm TEXT NOT NULL DEFAULT '',
             angefordertVon TEXT NOT NULL DEFAULT '',
             payload TEXT NOT NULL DEFAULT '',
-            ergebnis TEXT NOT NULL DEFAULT '{}'
+            ergebnis TEXT NOT NULL DEFAULT '{}',
+            requestId TEXT NOT NULL DEFAULT ''
         )");
         $db->exec("CREATE TABLE IF NOT EXISTS meldungen_outbox (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

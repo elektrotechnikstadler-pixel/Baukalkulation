@@ -1,6 +1,8 @@
 <?php
 namespace App\Services\Jobs;
 
+use App\Services\RequestKontext;
+
 /**
  * Laufprotokoll der System-Jobs (sicherung, backupmail, planer, später nas, …).
  *
@@ -35,6 +37,7 @@ final class JobProtokoll
      * Legt einen job_status-Datensatz an, falls noch keiner existiert.
      * $tageslaufSchluessel ist optional und dient Jobs ohne eigene Tages-Orchestrierung
      * (z. B. backupmail) als Zyklus-Kennung für die Fehler-Entdopplung in status().
+     * AP-17: Der Lauf übernimmt die Request-/Correlation-ID des aktuellen Kontexts (RequestKontext).
      */
     public function start(string $job, string $ausloeser, ?string $tageslaufSchluessel = null): int
     {
@@ -42,9 +45,9 @@ final class JobProtokoll
         $this->sicherstellen($job);
 
         $this->db->prepare(
-            "INSERT INTO job_laeufe (job, ausloeser, gestartetAm, beendetAm, status, fehlerCode, meldung, kennzahlen)
-             VALUES (?, ?, ?, '', 'laufend', '', '', '{}')"
-        )->execute([$job, $ausloeser, $jetzt]);
+            "INSERT INTO job_laeufe (job, ausloeser, gestartetAm, beendetAm, status, fehlerCode, meldung, kennzahlen, requestId)
+             VALUES (?, ?, ?, '', 'laufend', '', '', '{}', ?)"
+        )->execute([$job, $ausloeser, $jetzt, RequestKontext::id()]);
         $laufId = (int)$this->db->lastInsertId();
 
         if ($tageslaufSchluessel !== null) {

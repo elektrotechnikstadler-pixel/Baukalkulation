@@ -776,6 +776,17 @@
         <li><strong>Für Betreiber:</strong> manuell mit <code>php bin/console db:wartung</code> (mit <code>--vacuum</code>
           auch Aufräumen bei SQLite).</li>
       </ul>
+      <h3 id="ueb-fehler-id">Fehler-ID und Nachverfolgung</h3>
+      <ul>
+        <li>Fehlermeldungen nennen eine <strong>Fehler-ID</strong>. Dieselbe ID steht im Audit-Log (Spalte
+          „Request-ID“) und im Serverprotokoll – bitte bei Rückfragen an den Administrator mitgeben.</li>
+        <li>Im Laufprotokoll der Überwachung steht hinter jedem Lauf klein „ID …“. Bei einer über „Jetzt ausführen“
+          angeforderten Sicherung, Probe oder einem NAS-Abgleich ist das die ID der Anforderung; so lässt sich ein Fehler
+          vom Klick bis zum Joblauf und Audit-Eintrag verfolgen. Planmäßige Läufe haben eine eigene ID je
+          Zeitplaner-Durchlauf.</li>
+        <li><strong>Für Betreiber:</strong> Serverprotokolle enthalten keine Passwörter, Schlüssel, E-Mail-Adressen oder
+          IBANs. Mit <code>BK_LOG_FORMAT=json</code> lassen sie sich in Log-Systeme (z. B. Grafana Loki) übernehmen.</li>
+      </ul>
       <h3 id="ueb-probe">Wiederherstellungs-Probe</h3>
       <ul>
         <li><strong>Wiederherstellungs-Probe:</strong> läuft automatisch einmal im Monat (ab 04:00 Uhr) und prüft die

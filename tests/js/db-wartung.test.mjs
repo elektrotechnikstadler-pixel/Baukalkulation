@@ -19,7 +19,7 @@ function funktion(quelle, name) {
 
 const ctx = { esc: (s) => String(s), uebFormatZeitpunkt: (s) => s, UEB_JOB_LABEL: { db_wartung: 'Datenbankwartung' } };
 vm.createContext(ctx);
-vm.runInContext(['uebProbeBericht', 'uebWartungBericht', 'uebLaufZeile', 'uebUebersprungenText'].map(n => funktion(app, n)).join('\n'), ctx);
+vm.runInContext(['uebProbeBericht', 'uebWartungBericht', 'uebLaufZeile', 'uebLaufIdText', 'uebUebersprungenText'].map(n => funktion(app, n)).join('\n'), ctx);
 
 test('SQLite-Bericht nennt Größe, freien Anteil und VACUUM-Ergebnis', () => {
   assert.equal(ctx.uebWartungBericht({ treiber: 'sqlite', groesseKb: 2048, freiAnteilProzent: 3, vacuum: 'nein' }),
@@ -44,4 +44,11 @@ test('Laufzeile zeigt den Wartungsbericht nur bei Erfolg', () => {
 test('Baseline-Text unterscheidet Wartung und Probe', () => {
   assert.equal(ctx.uebUebersprungenText('db_wartung'), 'Wartung ab morgen');
   assert.equal(ctx.uebUebersprungenText('probe_wiederherstellung'), 'Probe ab nächstem Monat');
+});
+
+// AP-17: Laufzeile nennt die Request-/Correlation-ID, wenn vorhanden (Altläufe ohne ID unverändert).
+test('Laufzeile zeigt die Anfrage-ID nur, wenn der Lauf eine hat', () => {
+  const lauf = { job: 'sicherung', status: 'fehler', meldung: 'Tagessicherung fehlgeschlagen.' };
+  assert.match(ctx.uebLaufZeile({ ...lauf, requestId: '0123456789abcdef' }), /ID 0123456789abcdef/);
+  assert.doesNotMatch(ctx.uebLaufZeile(lauf), /ID /);
 });

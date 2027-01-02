@@ -17,7 +17,11 @@ use App\Console\Command\SicherungErstellenCommand;
 use App\Console\Command\SystemPlanerCommand;
 use App\Console\Command\UserResetPasswordCommand;
 use App\Console\Command\ZeitErinnerungCommand;
+use App\Services\RequestKontext;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
 
 final class Kernel extends Application
 {
@@ -42,6 +46,16 @@ final class Kernel extends Application
             new HintergrundAbarbeitenCommand(),
             new HintergrundAusfuehrenCommand(),
         ]);
+    }
+
+    /**
+     * AP-17: Jeder Konsolenlauf (Cron: Zeitplaner, NAS-Abgleich, Hintergrundarbeiter …) bekommt eine eigene
+     * Correlation-ID; Jobläufe, Audit-Einträge und Logzeilen des Laufs tragen sie.
+     */
+    protected function doRunCommand(Command $command, InputInterface $input, OutputInterface $output): int
+    {
+        RequestKontext::fortsetzen('', 'konsole_' . strtolower((string)preg_replace('/[^a-z0-9]+/i', '_', (string)$command->getName())));
+        return parent::doRunCommand($command, $input, $output);
     }
 
     /** Definiert die Laufzeit-Konstanten wie public/api.php (Datenverzeichnis per BK_DATA_DIR). */

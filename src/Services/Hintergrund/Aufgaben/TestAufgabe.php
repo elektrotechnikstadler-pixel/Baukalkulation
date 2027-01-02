@@ -30,6 +30,7 @@ final class TestAufgabe implements Aufgabe
             'wiederholbar' => throw new AufgabeFehler('test_wiederholbar', 'Vorübergehender Testfehler.', true),
             'intern'       => throw new \RuntimeException('geheimes Detail /pfad/zur/db'),
             'absturz'      => exit(3),
+            'kontext'      => ['requestId' => \App\Services\RequestKontext::id()],
             'schlafen'     => (static function (): array { sleep(30); return ['ok' => true]; })(),
             default        => ['ok' => true, 'echo' => (string)($payload['echo'] ?? '')],
         };

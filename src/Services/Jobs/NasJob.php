@@ -66,6 +66,11 @@ final class NasJob
 
         $jetztStr = $jetzt->format('Y-m-d H:i:s');
         $auftragId = $this->auftragAnnehmen($jetztStr);
+        // AP-17: ein manueller Auftrag führt die Request-ID der anfordernden Anfrage fort (eigener Prozess).
+        $auftragRequestId = Planer::auftragRequestId($this->db, $auftragId);
+        if ($auftragRequestId !== '') {
+            \App\Services\RequestKontext::fortsetzen($auftragRequestId, 'nas_abgleich');
+        }
 
         if (!$aktiv && $auftragId === null) {
             return null; // Vertrag Punkt 5.2: "ist nas.aktiv false und kein Auftrag offen -> Ende".
@@ -104,7 +109,7 @@ final class NasJob
             $kennzahlen = $nasAbgleich->abgleichen();
         } catch (\Throwable $e) {
             $code = $e instanceof NasAbgleichFehler ? $e->fehlerCode : 'NAS_TRANSFER';
-            error_log('[NasJob] NAS-Abgleich fehlgeschlagen: ' . $e->getMessage());
+            \App\Services\Logeintrag::ausnahme('nas', 'abgleich_fehlgeschlagen', $e, ['job' => 'nas', 'lauf' => $laufId, 'fehlerCode' => $code]);
             $protokoll->fehler($laufId, $code, self::FEHLER_TEXTE[$code] ?? 'Der NAS-Abgleich ist fehlgeschlagen.');
             // Reviewbefund 5: aktuelle Uhr neu abfragen statt des eingefrorenen Startzeitpunkts
             // – abgleichen() kann Stunden gedauert haben, der Backoff zählt ab jetzt.

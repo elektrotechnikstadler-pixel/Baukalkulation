@@ -9,6 +9,8 @@ use App\Services\Hintergrund\AufgabeFehler;
 use App\Services\Hintergrund\Aufgaben;
 use App\Services\Hintergrund\Fortschritt;
 use App\Services\Hintergrund\Warteschlange;
+use App\Services\Logeintrag;
+use App\Services\RequestKontext;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -34,6 +36,8 @@ final class HintergrundAusfuehrenCommand extends Command
             $output->writeln('<error>Auftrag nicht gefunden oder nicht laufend.</error>');
             return Command::FAILURE;
         }
+        // AP-17: Log, Audit und Jobläufe des Auftrags tragen die Request-ID der anlegenden Anfrage.
+        RequestKontext::fortsetzen((string)($row['requestId'] ?? ''), 'hintergrund_' . (string)$row['typ']);
         $aufgabe = Aufgaben::fuer((string)$row['typ']);
         if ($aufgabe === null) {
             $schlange->fehler($id, 'unbekannt', 'Unbekannter Auftragstyp.', false);
@@ -51,7 +55,7 @@ final class HintergrundAusfuehrenCommand extends Command
             }
         } catch (\Throwable $e) {
             // Details nur ins Log (E-014); Anwender sehen eine feste Meldung.
-            error_log('[Hintergrund] ' . $row['typ'] . ' ' . $id . ': ' . $e::class . ': ' . $e->getMessage());
+            Logeintrag::ausnahme('hintergrund', 'auftrag_fehlgeschlagen', $e, ['typ' => (string)$row['typ'], 'auftrag' => $id]);
             $schlange->fehler($id, 'intern', 'Interner Fehler im Hintergrundauftrag.', false);
         }
         return Command::FAILURE;

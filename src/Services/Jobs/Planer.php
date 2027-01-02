@@ -2,6 +2,8 @@
 namespace App\Services\Jobs;
 
 use App\Services\LicenseService;
+use App\Services\Logeintrag;
+use App\Services\RequestKontext;
 
 /**
  * Zeitgesteuerter Tageslauf „sicherung“ (F8) mit bis zu 3 Wiederholungen alle 30 min (F10).
@@ -73,7 +75,7 @@ final class Planer
                     $zeilen[] = $ergebnis;
                 }
             } catch (\Throwable $e) {
-                error_log("[Planer] Schritt '{$name}' fehlgeschlagen: " . $e->getMessage());
+                Logeintrag::ausnahme('planer', 'schritt_fehlgeschlagen', $e, ['schritt' => $name]);
             } finally {
                 // Herzschlag nach jedem Schritt erneuern (nicht nur zu Laufbeginn) – wichtig für
                 // lange Läufe (z. B. NAS-Abgleich in T4), damit der Watchdog den Planer
@@ -81,7 +83,7 @@ final class Planer
                 try {
                     $protokoll->herzschlag('planer');
                 } catch (\Throwable $e) {
-                    error_log("[Planer] Herzschlag nach Schritt '{$name}' fehlgeschlagen: " . $e->getMessage());
+                    Logeintrag::ausnahme('planer', 'herzschlag_fehlgeschlagen', $e, ['schritt' => $name]);
                 }
             }
         };
@@ -115,7 +117,10 @@ final class Planer
             $status = $protokoll->status('sicherung');
             $faellig = self::faelligkeit($status, $uhrzeit, $jetzt);
             if ($auftragSicherung !== null || $faellig !== null) {
-                return $this->sicherungAusfuehren($db, $protokoll, $jetzt, $status, $auftragSicherung, $faellig);
+                return RequestKontext::mit(
+                    self::auftragRequestId($db, $auftragSicherung),
+                    fn() => $this->sicherungAusfuehren($db, $protokoll, $jetzt, $status, $auftragSicherung, $faellig),
+                );
             }
             return null;
         });
@@ -127,7 +132,10 @@ final class Planer
 
         // 5. Wiederherstellungs-Probe (monatlich, O5)
         $schritt('probe_wiederherstellung', function () use ($db, $protokoll, $jetzt, &$auftragProbe) {
-            return $this->probeAusfuehren($db, $protokoll, $jetzt, $auftragProbe);
+            return RequestKontext::mit(
+                self::auftragRequestId($db, $auftragProbe),
+                fn() => $this->probeAusfuehren($db, $protokoll, $jetzt, $auftragProbe),
+            );
         });
 
         // 5b. Lexware Office: Belege offener Projekte spiegeln (Modul lexoffice, stündlich, nur lesend – AP-20261126 B6)
@@ -190,7 +198,7 @@ final class Planer
         try {
             $ergebnis = Tagessicherung::erstelle($db, $jetzt, self::SPERR_WARTE_SEKUNDEN);
         } catch (\Throwable $e) {
-            error_log('[Planer] Tagessicherung fehlgeschlagen: ' . $e->getMessage());
+            Logeintrag::ausnahme('planer', 'sicherung_fehlgeschlagen', $e, ['job' => 'sicherung', 'lauf' => $laufId]);
             $this->tageslaufFehlschlagBehandeln($db, 'sicherung', $protokoll, $jetzt, $heute, $laufId, $faellig, $auftragId, $neueVersuche, 'SICHERUNG_FEHLER', 'Tagessicherung fehlgeschlagen.');
             return 'sicherung: fehlgeschlagen';
         }
@@ -272,6 +280,17 @@ final class Planer
             ->execute([$jetztStr, $ergebnisAbgebrochen, $grenze]);
     }
 
+    /** AP-17: Request-ID der Anfrage, die den manuellen Auftrag angelegt hat ('' ohne Auftrag). */
+    public static function auftragRequestId(\PDO $db, ?string $auftragId): string
+    {
+        if ($auftragId === null) {
+            return '';
+        }
+        $stmt = $db->prepare('SELECT requestId FROM job_auftraege WHERE id = ?');
+        $stmt->execute([$auftragId]);
+        return (string)($stmt->fetchColumn() ?: '');
+    }
+
     /** UPDATE … WHERE id = ? AND status = 'wartend' + rowCount()-Prüfung (E-003) gegen gleichzeitige Planer-Läufe. */
     private function auftragAnnehmen(\PDO $db, string $job, string $jetztStr): ?string
     {
@@ -338,7 +357,7 @@ final class Planer
                 $code = WiederherstellungsProbe::FEHLER_DEFEKT;
             }
             $text = WiederherstellungsProbe::FEHLER_TEXTE[$code];
-            error_log('[Planer] Wiederherstellungs-Probe fehlgeschlagen: ' . $e->getMessage());
+            Logeintrag::ausnahme('planer', 'probe_fehlgeschlagen', $e, ['job' => 'probe_wiederherstellung', 'lauf' => $laufId]);
             $this->tageslaufFehlschlagBehandeln($db, 'probe_wiederherstellung', $protokoll, $jetzt, $periodenSchluessel, $laufId, $faellig, $auftragId, $neueVersuche, $code, $text);
             return 'probe_wiederherstellung: fehlgeschlagen';
         }
@@ -392,7 +411,7 @@ final class Planer
         } catch (\Throwable $e) {
             $code = isset(DbWartung::FEHLER_TEXTE[$e->getMessage()]) ? $e->getMessage() : DbWartung::FEHLER_ALLGEMEIN;
             if ($code === DbWartung::FEHLER_ALLGEMEIN) {
-                error_log('[Planer] Datenbankwartung fehlgeschlagen: ' . $e->getMessage());
+                Logeintrag::ausnahme('planer', 'db_wartung_fehlgeschlagen', $e, ['job' => 'db_wartung', 'lauf' => $laufId]);
             }
             // Beschädigte Datenbank wird durch Wiederholen nicht besser – sofort melden.
             $versuche = $code === DbWartung::FEHLER_INTEGRITAET ? self::MAX_VERSUCHE : $neueVersuche;

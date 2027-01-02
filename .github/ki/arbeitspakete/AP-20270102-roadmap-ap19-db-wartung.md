@@ -6,7 +6,7 @@
 | Typ | Betrieb / Jobs |
 | Testläufe rot | 1 (cs-fixer: fehlendes Komma) |
 | Review-Runden | 0 |
-| Commit | – |
+| Commit | `4f3a966` |
 
 ## 1. Auftrag
 

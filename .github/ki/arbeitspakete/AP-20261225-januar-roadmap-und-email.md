@@ -112,7 +112,7 @@ Rechtefundament des Moduls vor Funktionen, riskante Funktionen (Versand, Upload,
 | W1 | Januar, Woche 2 | `AP-04` ✅ (2027-01-01, `AP-20270101-roadmap-ap04-upload-pruefung`; Quoten je Benutzer offen), `V1`, EM-1.1 → EM-1.3 | `AP-04` vor EM-2.10; V1 vor EM-1.8; Migrationsfundament |
 | W2 | Januar, Woche 3–4 (Rest Februar) | EM-1.4 → EM-1.9, EM-2.x, EM-4.x, EM-6.x (Teil A), Mail-Teil `AP-25` (EM-O1/EM-O2) | **EM-Release A** (Lesen und Zuordnen); Datenschutz-Hinweis vor Freigabe |
 | W3 | Februar | `AP-03` ✅ (2027-01-01, vorgezogen, `AP-20270101-roadmap-ap03-oci-haertung`; HMAC nur für künftige Server-Webhooks), `AP-05` ✅ (2027-01-01, `AP-20270101-roadmap-ap05-request-fehler-audit`), `AP-06` ✅ (2027-01-01, `AP-20270101-roadmap-ap06-hintergrundauftraege`), **EM-Release C** (EM-5.x), Anschluss K5 | `AP-03` nach `AP-02`; `AP-05` nach `AP-02`; Rechnung/Upload braucht Trockenlauf EM-5.12 |
-| W4 | Februar/März | **EM-Release B** (EM-3.x), **EM-Release D** (EM-7.x), `AP-07` ✅ (2027-01-01, vorgezogen, `AP-20270101-roadmap-ap07-api-dispatcher`), `AP-17` | D braucht Azure-Registrierung (EM-O8) und A/B; `AP-07` nach `AP-05`; `AP-17` nach `AP-05` |
+| W4 | Februar/März | **EM-Release B** (EM-3.x), **EM-Release D** (EM-7.x), `AP-07` ✅ (2027-01-01, vorgezogen, `AP-20270101-roadmap-ap07-api-dispatcher`), `AP-17` ✅ (2027-01-02, vorgezogen, `AP-20270102-roadmap-ap17-correlation-ids`) | D braucht Azure-Registrierung (EM-O8) und A/B; `AP-07` nach `AP-05`; `AP-17` nach `AP-05` |
 | W5 | März – April | `AP-08` ✅ (2027-01-01, vorgezogen, `AP-20270101-roadmap-ap08-klassen-aufteilen`), `AP-09` + `AP-10` als Vite V2–V4, `AP-11`, `AP-12` (nach Klärung G-4), `AP-13`, `AP-14` | Fahrplan Reihenfolge 3 und 4 |
 | W6 | Mai – Juli | `AP-15` ✅ (2027-01-02, vorgezogen, `AP-20270102-roadmap-ap15-restore-proben`), `AP-16` ✅ (2027-01-02, `AP-20270102-roadmap-ap16-betriebsmetriken`), `AP-18` ✅ (2027-01-02, `AP-20270102-roadmap-ap18-update-rueckfall`), `AP-19` ✅ (2027-01-02, `AP-20270102-roadmap-ap19-db-wartung`), `AP-23` ✅ (2027-01-02, `AP-20270102-roadmap-ap23-konfig-pruefung`), `AP-24`, `AP-21` (nach `AP-05`, `AP-07`), `AP-20` (nach `AP-07`), `AP-22` (nach `AP-09`, `AP-12`), `AP-25` (Rest), `AP-26` (nach `AP-11`), `AP-27` (nach `AP-06`) | Fahrplan Reihenfolge 6 und 7 |
 | W7 | nach `AP-25` und EM-O13 | **EM-Release E** (EM-Phase 8, Gemini, optional) | erst nach Datenschutz-/Tarifprüfung |
@@ -298,6 +298,7 @@ Bekannte Widersprüche:
 | AP-15/16 | siehe Abschnitt „Backup-Restore und Monitoring“ im Fahrplan; Bestand: AP-20261012-datensicherung-nas, AP-20261001-update | Ergänzung |
 | AP-18 | Updater mit Sicherung + Healthprüfung vorhanden (AP-20261001-update) | ✅ 2027-01-02 (Verlauf, Schnellrückfall, Schemafall) |
 | AP-19 | Zeitplaner mit Sicherung/Probe/Überwachung vorhanden (AP-20261012-datensicherung-nas, AP-15) | ✅ 2027-01-02 (Job `db_wartung`, `db:wartung`) |
+| AP-17 | Request-ID in Antwort, Fehlerlog und Audit seit AP-05; Hintergrundaufträge speichern sie (AP-06); Jobs, Zeitplaner und Konsole ohne ID, Logs Freitext | ✅ 2027-01-02 (ID bis Joblauf, `Logeintrag`, `BK_LOG_FORMAT`) |
 
 **Bezug zu bestehenden APs:** AP-20261221-vite-umstieg (AP-09, AP-10, AP-22),
 AP-20261119-testabdeckung-klicktests (AP-12), AP-20261001-update (AP-18, AP-24),

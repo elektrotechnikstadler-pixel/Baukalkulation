@@ -50,18 +50,10 @@ final class Fehlerausgabe
         return (string)preg_replace('~(?:[A-Za-z]:)?(?:[/\\\\][\w.\-]+)+\.php(?::\d+)?~u', '…', $meldung);
     }
 
+    /** AP-17: strukturiert über Logeintrag (Request-ID, maskiert, Ort relativ zur Installation). */
     public static function protokollieren(\Throwable $e, string $quelle): void
     {
-        $id = RequestKontext::id();
-        error_log(sprintf(
-            '[%s]%s %s: %s in %s:%d',
-            $quelle,
-            $id !== '' ? "[req {$id}]" : '',
-            get_class($e),
-            $e->getMessage(),
-            $e->getFile(),
-            $e->getLine(),
-        ));
+        Logeintrag::ausnahme($quelle, 'ausnahme', $e);
     }
 
     /** Globaler Exception-Handler für api.php/din1090_api.php (auch Module). */

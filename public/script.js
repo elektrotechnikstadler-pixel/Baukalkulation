@@ -22057,8 +22057,14 @@ function uebLaufZeile(lauf) {
     <td style="padding:3px 8px">${esc(uebFormatZeitpunkt(lauf.gestartetAm))}</td>
     <td style="padding:3px 8px">${esc(UEB_JOB_LABEL[lauf.job] || lauf.job)}</td>
     <td style="padding:3px 8px">${icon}</td>
-    <td style="padding:3px 8px">${esc(hinweis)}</td>
+    <td style="padding:3px 8px">${esc(hinweis)}${uebLaufIdText(lauf)}</td>
   </tr>`;
+}
+
+// AP-17: Request-/Correlation-ID des Laufs – dieselbe ID steht in Fehlermeldung, Audit-Protokoll und Server-Log.
+function uebLaufIdText(lauf) {
+  const id = String((lauf && lauf.requestId) || '');
+  return id ? ` <span style="color:var(--text-muted,#888);font-size:.8em;user-select:all" title="Anfrage-ID (Audit-Protokoll, Server-Log)">ID ${esc(id)}</span>` : '';
 }
 
 function renderUeberwachung(card, j) {

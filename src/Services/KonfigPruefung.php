@@ -44,6 +44,7 @@ final class KonfigPruefung
         'BK_HINTERGRUND_SOFORT'          => ['typ' => 'auswahl', 'werte' => ['0', '1']],
         'BK_METRICS_TOKEN'               => ['typ' => 'geheim', 'mindestlaenge' => 32],
         'BK_METRIK_LANGSAM_MS'           => ['typ' => 'ganzzahl', 'min' => 1],
+        'BK_LOG_FORMAT'                  => ['typ' => 'auswahl', 'werte' => ['text', 'json']],
         'BK_UPDATE_REPO'                 => ['typ' => 'repo'],
         'BK_RCLONE_BIN'                  => ['typ' => 'programm'],
         'BK_PHP_BINARY'                  => ['typ' => 'programm'],
